@@ -53,7 +53,7 @@ public struct VocabularyBook: Codable, Hashable, Sendable {
         return groups.filter(\.isEnabled).flatMap(\.words).filter { seen.insert($0.lowercased()).inserted }
     }
 
-    public var hotwords: Hotwords { Hotwords(words: effectiveWords) }
+    public var hotwords: Hotwords { Hotwords(words: entries.map(\.text)) }
 
     public func contains(_ word: String) -> Bool {
         let key = word.lowercased()

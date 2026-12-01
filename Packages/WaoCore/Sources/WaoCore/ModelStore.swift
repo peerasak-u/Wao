@@ -24,28 +24,56 @@ public struct RemoteFile: Sendable, Equatable {
     public let name: String
     public let url: URL
     public let size: UInt64
+    /// Checked once the download is complete, where the source publishes one worth pinning.
+    public let sha256: String?
 
-    public init(name: String, url: URL, size: UInt64) {
+    public init(name: String, url: URL, size: UInt64, sha256: String? = nil) {
         self.name = name
         self.url = url
         self.size = size
+        self.sha256 = sha256
     }
 }
 
 /// What a ready model directory holds and where each piece comes from.
 public struct ModelManifest: Sendable {
-    public let weights: RemoteFile
-    public let archive: RemoteFile
-    /// Entries of `archive`, extracted beside `weights`, with their sizes.
-    public let archiveEntries: [String: UInt64]
+    /// A download that other files are made from, and that is then removed.
+    public struct Packed: Sendable {
+        public let file: RemoteFile
+        /// The files made from it, with their sizes.
+        public let outputs: [String: UInt64]
+        public let unpacking: Unpacking
 
-    public init(weights: RemoteFile, archive: RemoteFile, archiveEntries: [String: UInt64]) {
-        self.weights = weights
-        self.archive = archive
-        self.archiveEntries = archiveEntries
+        public init(file: RemoteFile, outputs: [String: UInt64], unpacking: Unpacking) {
+            self.file = file
+            self.outputs = outputs
+            self.unpacking = unpacking
+        }
     }
 
-    public var files: [RemoteFile] { [weights, archive] }
+    public enum Unpacking: Sendable {
+        case storedZip
+        case recipe([RangeRecipe.Output])
+    }
+
+    /// Downloads used as they are.
+    public let kept: [RemoteFile]
+    public let packed: [Packed]
+
+    public init(kept: [RemoteFile], packed: [Packed]) {
+        self.kept = kept
+        self.packed = packed
+    }
+
+    /// One weights file, and a zip of the rest.
+    public init(weights: RemoteFile, archive: RemoteFile, archiveEntries: [String: UInt64]) {
+        self.init(kept: [weights], packed: [Packed(file: archive, outputs: archiveEntries, unpacking: .storedZip)])
+    }
+
+    public var weights: RemoteFile { kept[0] }
+    public var archive: RemoteFile { packed[0].file }
+    public var archiveEntries: [String: UInt64] { packed[0].outputs }
+    public var files: [RemoteFile] { kept + packed.map(\.file) }
 
     public static let openThaiInt8: ModelManifest = {
         let base = URL(string: "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/resolve/main/")!
@@ -109,6 +137,9 @@ public struct ModelStore: Sendable {
         return progress.received > 0 ? .paused(progress) : .missing
     }
 
+    /// True from the start of a first download, whose bytes are not here until it lands or pauses, to a `delete`.
+    public var hasDirectory: Bool { FileManager.default.fileExists(atPath: directory.path) }
+
     public func progress(inFlight: [String: UInt64] = [:]) -> DownloadProgress {
         let total = manifest.files.reduce(0) { $0 + $1.size }
         let received = manifest.files.reduce(UInt64(0)) { sum, file in
@@ -119,7 +150,9 @@ public struct ModelStore: Sendable {
         return DownloadProgress(received: received, total: total)
     }
 
-    public var isReady: Bool { missingEntries().isEmpty && has(manifest.weights.name, size: manifest.weights.size) }
+    public var isReady: Bool {
+        manifest.kept.allSatisfy { has($0.name, size: $0.size) } && manifest.packed.allSatisfy { missing(from: $0).isEmpty }
+    }
 
     public func pending() -> [RemoteFile] { manifest.files.filter { !isDone($0) } }
 
@@ -130,6 +163,9 @@ public struct ModelStore: Sendable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try root.setResourceValues(values)
+        for name in manifest.files.map(\.name) + manifest.packed.flatMap(\.outputs.keys) where name.contains("/") {
+            try FileManager.default.createDirectory(at: url(name).deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
         for file in pending() {
             let part = size(of: partURL(file))
             if part == file.size { try promote(file) }
@@ -180,18 +216,20 @@ public struct ModelStore: Sendable {
         try promote(file)
     }
 
-    /// Extracts what the archive holds once every download has landed.
+    /// Makes what is still missing from the packed downloads once every download has landed.
     public func finish() throws {
-        let missing = missingEntries()
-        if !missing.isEmpty {
-            let zip = try StoredZip(url: url(manifest.archive.name))
-            for name in missing {
-                guard let entry = zip.entry(named: name) else { throw StoredZipError.unsupported("no \(name) in archive") }
-                try zip.extract(entry, to: url(name))
-            }
+        for packed in manifest.packed {
+            let missing = missing(from: packed)
+            if !missing.isEmpty { try unpack(packed, missing) }
+            if self.missing(from: packed).isEmpty { try? FileManager.default.removeItem(at: url(packed.file.name)) }
         }
-        if missingEntries().isEmpty { try? FileManager.default.removeItem(at: url(manifest.archive.name)) }
         guard isReady else { throw StoreError("Model files are incomplete after download") }
+    }
+
+    /// Frees everything the model takes on disk, finished or not.
+    public func delete() throws {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        try FileManager.default.removeItem(at: directory)
     }
 
     public func keptBytes(_ file: RemoteFile) -> UInt64 { size(of: partURL(file)) }
@@ -210,11 +248,27 @@ public struct ModelStore: Sendable {
     }
 
     private func isDone(_ file: RemoteFile) -> Bool {
-        has(file.name, size: file.size) || (file == manifest.archive && missingEntries().isEmpty)
+        has(file.name, size: file.size) || manifest.packed.contains { $0.file == file && missing(from: $0).isEmpty }
     }
 
-    private func missingEntries() -> [String] {
-        manifest.archiveEntries.filter { !has($0.key, size: $0.value) }.map(\.key).sorted()
+    private func missing(from packed: ModelManifest.Packed) -> [String] {
+        packed.outputs.filter { !has($0.key, size: $0.value) }.map(\.key).sorted()
+    }
+
+    private func unpack(_ packed: ModelManifest.Packed, _ names: [String]) throws {
+        let source = url(packed.file.name)
+        switch packed.unpacking {
+        case .storedZip:
+            let zip = try StoredZip(url: source)
+            for name in names {
+                guard let entry = zip.entry(named: name) else { throw StoredZipError.unsupported("no \(name) in archive") }
+                try zip.extract(entry, to: url(name))
+            }
+        case .recipe(let outputs):
+            for output in outputs where names.contains(output.path) {
+                try output.assemble(from: source, to: url(output.path))
+            }
+        }
     }
 
     private func resumeInfo(_ file: RemoteFile) -> ResumeInfo? {
@@ -224,6 +278,10 @@ public struct ModelStore: Sendable {
     private func promote(_ file: RemoteFile) throws {
         let part = partURL(file)
         guard size(of: part) == file.size else { return }
+        if let expected = file.sha256, try part.sha256() != expected {
+            discardPartial(file)
+            throw StoreError("\(file.name): SHA-256 does not match")
+        }
         try? FileManager.default.removeItem(at: url(file.name))
         try FileManager.default.moveItem(at: part, to: url(file.name))
     }

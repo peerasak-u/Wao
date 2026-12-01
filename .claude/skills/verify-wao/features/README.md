@@ -35,4 +35,5 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Keyboard dictation](./keyboard-dictation.md) — dictate into another app's text field through the เว่า keyboard.
 - [Typing layouts](./typing-layouts.md) — Kedmanee, symbols and the emoji panel, with and without Full Access.
 - [Model download](./model-download.md) — fresh install, download, pause, resume, ready.
+- [Model choice](./model-choice.md) — switch between OpenThai and Typhoon; download, cancel and delete Typhoon.
 - [Vocabulary](./vocabulary.md) — groups, words, bulk import, reset; biases transcription toward English spellings.

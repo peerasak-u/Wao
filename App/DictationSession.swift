@@ -14,12 +14,18 @@ actor DictationSession {
         var lastResult: Transcription?
     }
 
+    /// A model that is ready on disk.
+    struct Source: Equatable, Sendable {
+        let model: SpeechModel
+        let directory: URL
+    }
+
     private(set) var state: SessionState = .off
     private var lastResult: Transcription?
-    private var transcriber: Transcriber?
-    private var loading: Task<Transcriber, Error>?
-    private var modelDirectory: URL?
-    private var hotwords: Hotwords
+    private var transcriber: (any SpeechRecognizer)?
+    private var loading: Task<any SpeechRecognizer, Error>?
+    private var source: Source?
+    private var lexicon: Lexicon
     private var idleTimer: Task<Void, Never>?
     private var preview: Task<Void, Never>?
     private var lastCommandID: UUID?
@@ -29,9 +35,9 @@ actor DictationSession {
     private let capture = AudioCapture()
     private let onChange: @Sendable (Snapshot) -> Void
 
-    init(bridge: Bridge?, hotwords: Hotwords, onChange: @escaping @Sendable (Snapshot) -> Void) {
+    init(bridge: Bridge?, lexicon: Lexicon, onChange: @escaping @Sendable (Snapshot) -> Void) {
         self.bridge = bridge
-        self.hotwords = hotwords
+        self.lexicon = lexicon
         self.onChange = onChange
         try? bridge?.write(SessionState.off)
         bridge?.writeLevel(0)
@@ -48,11 +54,20 @@ actor DictationSession {
         }
     }
 
-    var isModelLoaded: Bool { transcriber != nil }
+    func isLoaded(_ source: Source) -> Bool { transcriber != nil && self.source == source }
 
-    func load(from directory: URL) async throws {
-        modelDirectory = directory
+    /// Loads another model than the one in use in its place; an utterance being transcribed finishes with the old one.
+    func load(_ source: Source) async throws {
+        if source != self.source { forgetModel() }
+        self.source = source
         _ = try await model()
+    }
+
+    /// For a model that was switched away from or deleted. Nothing can be dictated until another is loaded.
+    func forgetModel() {
+        source = nil
+        transcriber = nil
+        loading = nil
     }
 
     /// The model costs hundreds of MB while iOS keeps the app alive in the background, so it is dropped when the
@@ -66,14 +81,12 @@ actor DictationSession {
         }
     }
 
-    private func model() async throws -> Transcriber {
+    private func model() async throws -> any SpeechRecognizer {
         if let transcriber { return transcriber }
-        guard let modelDirectory else { throw SessionError.modelNotLoaded }
-        let hotwords = hotwords
+        guard let source else { throw SessionError.modelNotLoaded }
+        let lexicon = lexicon
         let task = loading ?? Task.detached(priority: .userInitiated) {
-            try Transcriber(
-                modelDirectory: modelDirectory, threads: 1, hotwords: hotwords,
-                cleanup: TextCleanup(hotwords: hotwords, corrections: .bundled))
+            try source.model.load(from: source.directory, lexicon: lexicon)
         }
         loading = task
         do {
@@ -81,7 +94,8 @@ actor DictationSession {
             if loading == task {
                 loading = nil
                 transcriber = loaded
-                use(hotwords: hotwords)
+                // The words may have changed while it loaded.
+                loaded.use(self.lexicon)
             }
             return loaded
         } catch {
@@ -91,9 +105,9 @@ actor DictationSession {
     }
 
     /// Reaches the loaded model without reloading it; a transcription already running finishes with the old list.
-    func use(hotwords: Hotwords) {
-        self.hotwords = hotwords
-        transcriber?.use(hotwords: hotwords, cleanup: TextCleanup(hotwords: hotwords, corrections: .bundled))
+    func use(_ lexicon: Lexicon) {
+        self.lexicon = lexicon
+        transcriber?.use(lexicon)
     }
 
     /// Opens the mic. Must be called while the app is in the foreground; iOS refuses to start recording otherwise.
@@ -157,7 +171,7 @@ actor DictationSession {
                 guard let self else { return }
                 let event: SessionEvent
                 do {
-                    let result = try await model().transcribe(audio, language: language)
+                    let result = try await model().transcribe(audio, language: language, decoding: .beam)
                     await record(result)
                     event = .transcribed(id: id, text: result.text, now: Date())
                 } catch {

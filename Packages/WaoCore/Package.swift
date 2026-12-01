@@ -20,13 +20,16 @@ let package = Package(
         .target(name: "WaoTyping", resources: [.process("Resources")], swiftSettings: optimizedInDebug),
         // Built by tools/fetch_onnxruntime.sh; only the app links it, never the keyboard.
         .binaryTarget(name: "onnxruntime", path: "Vendor/onnxruntime.xcframework"),
+        // Built by tools/build_typhoon.sh, likewise for the app only. Code, no weights.
+        .binaryTarget(name: "WaoTyphoon", path: "Vendor/WaoTyphoon.xcframework"),
         .target(
             name: "WaoInference",
-            dependencies: ["WaoCore", "onnxruntime"],
+            dependencies: ["WaoCore", "onnxruntime", "WaoTyphoon"],
             resources: [.process("Resources")],
             swiftSettings: optimizedInDebug,
             linkerSettings: [
                 .linkedLibrary("c++"),
+                .linkedFramework("Accelerate"),
                 .linkedLibrary("z", .when(platforms: [.iOS])),
                 .linkedLibrary("sqlite3", .when(platforms: [.iOS])),
                 .linkedFramework("CoreML", .when(platforms: [.iOS])),

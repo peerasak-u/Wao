@@ -1,0 +1,27 @@
+[package]
+name = "wao-typhoon"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+name = "wao_typhoon"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# typhoon-asr 0.1.1 from crates.io with engine.patch, put here by tools/build_typhoon.sh.
+typhoon-asr = { path = "engine", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Unwinding, unlike the engine's own profile: a panic must become an error, not end the app.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+
+# The engine is a dependency, not a member, so its own default features (a server, a command line) stay out.
+[workspace]
+exclude = ["engine"]

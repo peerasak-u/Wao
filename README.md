@@ -34,7 +34,8 @@ Wao writes the English words in Latin letters. The speech model runs on the phon
 
 | | Feature |
 | :-: | --- |
-| 🎙️ | **Offline Thai–English dictation.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming) runs on the device with ONNX Runtime. |
+| 🎙️ | **Offline Thai–English dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
+| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
@@ -46,8 +47,8 @@ Wao writes the English words in Latin letters. The speech model runs on the phon
 
 ## How it works
 
-An iOS keyboard extension cannot record audio, and its memory limit is far below the 0.88 GB of int8 encoder
-weights. So the keyboard is UI only. The container app holds the mic and runs the speech model. The two talk through files in the shared App Group, and a
+An iOS keyboard extension cannot record audio, and its memory limit is far below what either speech
+model takes. So the keyboard is UI only. The container app holds the mic and runs the speech model. The two talk through files in the shared App Group, and a
 Darwin notification tells the other side to re-read. Each file has exactly one writer.
 
 ```mermaid
@@ -63,7 +64,7 @@ flowchart TB
     end
 
     subgraph APP["Container app"]
-        session["DictationSession<br/>holds the microphone"] --> asr["OpenThai2.0-ASR<br/>int8 ONNX on the CPU"]
+        session["DictationSession<br/>holds the microphone"] --> asr["Typhoon ASR Edge<br/>or OpenThai2.0-ASR"]
     end
 
     mic -- writes --> cmd
@@ -92,6 +93,7 @@ Bug reports and ideas are welcome, in Thai or English.
 
 ```sh
 tools/fetch_onnxruntime.sh   # ONNX Runtime 1.32.0 xcframework from Microsoft's NuGet package, pinned by hash
+tools/build_typhoon.sh       # the Typhoon engine as an xcframework, from crates.io, pinned by hash; needs Rust 1.90+
 xcodegen generate            # Wao.xcodeproj from project.yml
 open Wao.xcodeproj
 ```
@@ -103,6 +105,8 @@ cd Packages/WaoCore && swift test     # model tests skip unless .model-cache/int
 ```
 
 To run the model tests, put `encoder.int8.onnx.data` and the extracted `.asr.zip` in `.model-cache/int8`.
+For Typhoon's, run `wao-transcribe --fetch-typhoon .model-cache/typhoon-asr-edge`, which downloads it the way the app
+does. `cd native/typhoon && cargo test --release` tests the C ABI.
 `tools/reference_transcribe.py` is the Python reference the Swift fixtures in
 `Packages/WaoCore/Tests/WaoCoreTests/Fixtures` come from; `tools/make_samples.sh` regenerates `samples/`.
 
@@ -116,6 +120,35 @@ cd Packages/WaoCore && swift build -c release --product wao-transcribe
 `tools/asr_eval.py` runs it over PoodPim's Thai/English eval set and writes results its `eval.py report` scores.
 `tools/reference_beam.py` is PoodPim's beam search transcribed to Python on the reference encoder; its tokens match
 the Swift beam's exactly (`wao-transcribe` prints `tokens` too).
+
+## Speech models
+
+| | OpenThai2.0-ASR | Typhoon ASR Edge (default) |
+| --- | --- | --- |
+| Engine | ONNX Runtime | typhoon-asr, a Rust crate, behind the C ABI in `native/typhoon` |
+| Download | 1 GB | 150 MB |
+| English words | heard by the model, favoured from the vocabulary | seldom heard by the model, written from the vocabulary where the keyword verifier is sure (0.8) |
+| Licence of the weights | OpenMDW-1.1 | CC-BY-SA-4.0 |
+
+No weights ship in the app. A chosen model is downloaded from its makers, pinned to a revision and SHA-256 (Typhoon)
+or to its sizes (OpenThai). `SpeechModel` lists the models, `ModelManifest` their files, and `SpeechRecognizer` is
+what both engines look like to `DictationSession`. Until someone chooses, the app uses Typhoon, or OpenThai if that is
+the only one with anything on the phone.
+
+Typhoon is published as a `.nemo`: an uncompressed tar around a torch checkpoint, which the engine does not read. The
+app makes the engine's files on the phone by copying byte ranges that
+`Packages/WaoCore/Sources/WaoInference/Resources/typhoon-edge-recipe.json` lists, and checks the result's SHA-256. It
+never reads the pickle inside, and nobody has to host a converted copy. `tools/build_typhoon_recipe.py` writes the
+recipe; for a new revision, run it with `--check` against the engine's own export, then update the pins in
+`SpeechModel.swift`.
+
+The engine splices keywords into Thai without spaces and sometimes through a syllable, so `engine.patch` makes it
+report the span instead and `KeywordSplice` writes the word. A vocabulary word may carry the way it is said:
+`Linux = ลินุกซ์ | ลีนุกซ์`. Spell it the way the model writes it without the word in the list.
+
+```sh
+wao-transcribe --engine typhoon --hotwords words.txt --memory *.wav
+```
 
 ## Typing model
 
@@ -146,8 +179,14 @@ cd Packages/WaoCore && swift build -c release --product wao-typing-eval
   by **iApp Technology**, launched with **AIEAT** and released free under
   [OpenMDW-1.1](https://openmdw.ai/license/1-1/). It is part of OpenThai (formerly OpenThaiGPT) and built on NVIDIA's
   Nemotron ASR streaming model. The app downloads the int8 files of its ONNX export,
-  [iapp/OpenThai2.0-ASR-Streaming-ONNX](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX), at setup.
+  [iapp/OpenThai2.0-ASR-Streaming-ONNX](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX), when you choose it.
   Thank you to iApp and AIEAT for opening it up.
+- **Typhoon ASR Edge.** [typhoon-asr-edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by **Typhoon**
+  (typhoon-ai), released under [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app downloads it
+  from typhoon-ai at setup, and rearranges its tensors, unaltered, on the phone.
+- **[typhoon-asr](https://github.com/pongib/typhoon-asr-inference) 0.1.1** (Apache-2.0) runs Typhoon and ships inside
+  the app, patched by `native/typhoon/engine.patch`. The app downloads its description of the model (configuration,
+  tokenizer, keyword verifiers) from the same repository.
 - **[ONNX Runtime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) 1.32.0** (Microsoft, MIT) runs
   the model and ships inside the app.
 - **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The beam search with hotword

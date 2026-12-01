@@ -8,6 +8,8 @@ public struct Transcription: Equatable, Sendable {
     public let featureSeconds: Double
     public let encoderSeconds: Double
     public let decoderSeconds: Double
+    /// The vocabulary words the recognizer wrote in on purpose, where it knows.
+    public var keywords: [String] = []
 
     public var totalSeconds: Double { featureSeconds + encoderSeconds + decoderSeconds }
     public var realTimeFactor: Double { audioSeconds > 0 ? totalSeconds / audioSeconds : 0 }
@@ -43,7 +45,7 @@ public enum Decoding: String, Sendable, CaseIterable {
 
 /// OpenThai2.0-ASR-Streaming (int8 ONNX) run whole-utterance on the CPU: log-mel features, the FastConformer
 /// encoder with its language prompt, then an RNN-T decode over `decoder_joint.onnx` and the text clean-up.
-public final class Transcriber: @unchecked Sendable {
+public final class Transcriber: SpeechRecognizer, @unchecked Sendable {
     static let maxSymbolsPerFrame = 2
     static let encoderWidth = 1024
     static let lstmLayers = 2
@@ -80,6 +82,10 @@ public final class Transcriber: @unchecked Sendable {
     /// Takes effect from the next `transcribe`; one already running keeps the lists it started with.
     public func use(hotwords: Hotwords, cleanup: TextCleanup) {
         lexiconLock.withLock { lexicon = (hotwords, cleanup) }
+    }
+
+    public func use(_ lexicon: Lexicon) {
+        use(hotwords: lexicon.hotwords, cleanup: lexicon.cleanup)
     }
 
     /// `audio` is 16 kHz mono in [-1, 1).

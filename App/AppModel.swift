@@ -6,7 +6,10 @@ import WaoInference
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var model: ModelState
+    @Published private(set) var speechModel: SpeechModel
+    @Published private(set) var models: [SpeechModel: ModelState]
+    /// What the chosen model's files are up to.
+    var model: ModelState { models[speechModel] ?? .missing }
     enum MicTest: Equatable {
         case ready
         case recording(since: Date, heard: Heard?)
@@ -23,7 +26,8 @@ final class AppModel: ObservableObject {
     @Published var micPermission = AVAudioApplication.shared.recordPermission
     @Published var vocabulary = VocabularyStore.load()
 
-    private let downloader = AppDelegate.downloader
+    private let choice = SpeechModelChoice()
+    private var downloader: ModelDownloader { AppDelegate.downloaders[speechModel]! }
     private var dictation: DictationSession!
     private var interruptionObserver: NSObjectProtocol?
     private var memoryWarningObserver: NSObjectProtocol?
@@ -32,12 +36,15 @@ final class AppModel: ObservableObject {
     private var testStartedAt = Date()
 
     init() {
-        model = downloader.store.state()
-        downloader.observe { state in
-            DispatchQueue.main.async { [weak self] in self?.model = state }
+        speechModel = choice.model { AppDelegate.downloaders[$0]!.store.hasDirectory }
+        models = AppDelegate.downloaders.mapValues { $0.store.state() }
+        for (model, downloader) in AppDelegate.downloaders {
+            downloader.observe { state in
+                DispatchQueue.main.async { [weak self] in self?.models[model] = state }
+            }
         }
         let bridge = try? Bridge.shared()
-        dictation = DictationSession(bridge: bridge, hotwords: vocabulary.hotwords) { [weak self] snapshot in
+        dictation = DictationSession(bridge: bridge, lexicon: vocabulary.lexicon) { [weak self] snapshot in
             Task { @MainActor in self?.observe(snapshot) }
         }
         Task { await dictation.listenForKeyboard() }
@@ -70,12 +77,35 @@ final class AppModel: ObservableObject {
         } catch {
             self.error = "บันทึกคลังคำศัพท์ไม่สำเร็จ: \(error.localizedDescription)"
         }
-        let hotwords = book.hotwords
-        Task { await dictation.use(hotwords: hotwords) }
+        let lexicon = book.lexicon
+        Task { await dictation.use(lexicon) }
     }
 
     var isSessionLive: Bool { session != .off }
     var isKeyboardSessionOn: Bool { isSessionLive && !testOwnsSession }
+
+    /// The choice waits for an utterance or a load under way to end.
+    var canSwitchModel: Bool { !isLoading && !session.isBusy }
+
+    /// Takes effect at once when the model is on disk; otherwise the setup step asks to download it. A download of
+    /// the model switched away from goes on.
+    func choose(_ new: SpeechModel) async {
+        guard new != speechModel, canSwitchModel else { return }
+        choice.chosen = new
+        speechModel = new
+        if isSessionLive, model.isReady { return await loadModel() }
+        // An open session would wait for words nothing could transcribe.
+        if isSessionLive { await dictation.end() }
+        await dictation.forgetModel()
+    }
+
+    /// Cancels the chosen model's download, or deletes it from the phone.
+    func removeModel() async {
+        guard canSwitchModel else { return }
+        if isSessionLive { await dictation.end() }
+        await dictation.forgetModel()
+        downloader.remove()
+    }
 
     /// Starts, resumes, or retries; whatever is on disk is kept.
     func download() {
@@ -92,11 +122,13 @@ final class AppModel: ObservableObject {
     }
 
     func loadModel() async {
-        guard case .ready(let directory) = model, !isLoading, await !dictation.isModelLoaded else { return }
+        guard case .ready(let directory) = model, !isLoading else { return }
+        let source = DictationSession.Source(model: speechModel, directory: directory)
+        guard await !dictation.isLoaded(source) else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            try await dictation.load(from: directory)
+            try await dictation.load(source)
         } catch {
             self.error = "Model load failed: \(error)"
         }
