@@ -55,7 +55,7 @@ struct ModelCard: View {
             .disabled(!model.canSwitchModel)
             .accessibilityAddTraits(chosen ? .isSelected : [])
             .accessibilityIdentifier("model-\(choice.rawValue)")
-            if chosen, choice == .typhoonEdge { removal.padding(.leading, 28 + 14) }
+            if chosen { removal.padding(.leading, 28 + 14) }
         }
         .padding(18)
     }
@@ -128,7 +128,7 @@ extension SpeechModel {
     var strength: String {
         switch self {
         case .openThai: "ไทยปนอังกฤษ"
-        case .typhoonEdge: "เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์ · CC-BY-SA-4.0"
+        case .typhoonEdge: "แนะนำ · เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์ · CC-BY-SA-4.0"
         }
     }
 

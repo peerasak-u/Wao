@@ -36,7 +36,7 @@ final class AppModel: ObservableObject {
     private var testStartedAt = Date()
 
     init() {
-        speechModel = choice.model
+        speechModel = choice.model { AppDelegate.downloaders[$0]!.store.hasDirectory }
         models = AppDelegate.downloaders.mapValues { $0.store.state() }
         for (model, downloader) in AppDelegate.downloaders {
             downloader.observe { state in
@@ -91,7 +91,7 @@ final class AppModel: ObservableObject {
     /// the model switched away from goes on.
     func choose(_ new: SpeechModel) async {
         guard new != speechModel, canSwitchModel else { return }
-        choice.model = new
+        choice.chosen = new
         speechModel = new
         if isSessionLive, model.isReady { return await loadModel() }
         // An open session would wait for words nothing could transcribe.

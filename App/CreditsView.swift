@@ -99,7 +99,7 @@ private struct CreditsScreen: View {
                 Credit(
                     title: "Typhoon ASR Edge",
                     byline: "Typhoon (typhoon-ai) · CC-BY-SA-4.0",
-                    detail: "โมเดลถอดเสียงอีกตัวที่เลือกใช้ได้ ดาวน์โหลดจาก typhoon-ai โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล",
+                    detail: "โมเดลถอดเสียงเริ่มต้น ดาวน์โหลดจาก typhoon-ai โดยตรงตอนตั้งค่า ไม่ได้รวมไว้ในแอป แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล",
                     links: [
                         .web("Hugging Face · typhoon-asr-edge", "https://huggingface.co/typhoon-ai/typhoon-asr-edge"),
                         .web("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
@@ -205,7 +205,7 @@ private struct ModelCredit: View {
                 Fact("ผู้พัฒนา", "iApp Technology (iApp) เปิดตัวร่วมกับ AIEAT")
                 Fact("โครงการ", "OpenThai (เดิมคือ OpenThaiGPT)")
                 Fact("พื้นฐาน", "Nemotron ASR streaming ของ NVIDIA")
-                Fact("ไฟล์ที่ใช้", "iapp/OpenThai2.0-ASR-Streaming-ONNX (int8) ดาวน์โหลดตอนตั้งค่า ไม่ได้รวมไว้ในแอป")
+                Fact("ไฟล์ที่ใช้", "iapp/OpenThai2.0-ASR-Streaming-ONNX (int8) ดาวน์โหลดเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป")
                 Fact("สัญญาอนุญาต", "OpenMDW-1.1")
             }
             Links(links: [

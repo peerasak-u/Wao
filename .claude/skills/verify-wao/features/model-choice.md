@@ -1,9 +1,10 @@
 # Model choice
 
-The `โมเดลที่ใช้` card on the main screen chooses the speech model: OpenThai2.0 ASR (the default) or Typhoon ASR Edge. The choice is kept across launches. Choosing a model that is not on the phone downloads nothing by itself; setup step 1 then offers it. Typhoon can be cancelled and deleted from the card.
+The `โมเดลที่ใช้` card on the main screen chooses the speech model: Typhoon ASR Edge (the default) or OpenThai2.0 ASR. Until something is chosen, OpenThai is used if it is the only one with anything on the phone. The choice is kept across launches. Choosing a model that is not on the phone downloads nothing by itself; setup step 1 then offers it. The chosen model can be cancelled and deleted from the card.
 
 ## Sub-features
 
+- `choice-fresh` starts on Typhoon after `prepare --no-model` on a clean install.
 - `choice-switch` taps a row; the radio mark moves and step 1 shows that model.
 - `choice-persist` keeps the choice after a relaunch.
 - `choice-missing` shows `ยังไม่ได้ดาวน์โหลด · เริ่มได้ที่ขั้นที่ 1`, and the mic test and session are off until it is there.
@@ -19,7 +20,7 @@ The `โมเดลที่ใช้` card on the main screen chooses the spee
 
 Preconditions:
 
-- Baseline from `README.md`. `prepare` seeds OpenThai only; Typhoon starts missing.
+- Baseline from `README.md`. `prepare` seeds OpenThai only, so the app starts on OpenThai, as after an update; Typhoon starts missing.
 - Network access to huggingface.co and raw.githubusercontent.com for the download.
 
 - **Choose.** Press `id=model-typhoon-asr-edge`. Step 1 shows `ดาวน์โหลด`; `id=mic-test` and `id=session-toggle` are disabled.

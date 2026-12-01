@@ -117,6 +117,8 @@ public final class ModelDownloader: NSObject, @unchecked Sendable {
                 written[file.name] = ResumeInfo(data)?.bytesReceived ?? 0
             case .range(let offset):
                 var request = URLRequest(url: file.url)
+                // GitHub would gzip the text files, and then count a range in compressed bytes.
+                request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
                 if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
                 task = session.downloadTask(with: request)
                 written[file.name] = 0

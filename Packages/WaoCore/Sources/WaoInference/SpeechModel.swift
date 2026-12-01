@@ -3,10 +3,10 @@ import WaoCore
 
 /// The speech models the user can choose between. None ships in the app; each is downloaded once chosen.
 public enum SpeechModel: String, CaseIterable, Codable, Sendable {
-    case openThai = "openthai2.0-asr-streaming-int8"
     case typhoonEdge = "typhoon-asr-edge"
+    case openThai = "openthai2.0-asr-streaming-int8"
 
-    public static let standard = SpeechModel.openThai
+    public static let standard = SpeechModel.typhoonEdge
 
     public var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -32,9 +32,17 @@ public struct SpeechModelChoice {
         self.defaults = defaults
     }
 
-    public var model: SpeechModel {
-        get { defaults.string(forKey: Self.key).flatMap(SpeechModel.init) ?? .standard }
-        nonmutating set { defaults.set(newValue.rawValue, forKey: Self.key) }
+    public var chosen: SpeechModel? {
+        get { defaults.string(forKey: Self.key).flatMap(SpeechModel.init) }
+        nonmutating set { defaults.set(newValue?.rawValue, forKey: Self.key) }
+    }
+
+    /// Until the user chooses, the standard model, unless only another one has anything on the phone. People who set
+    /// the app up when OpenThai was the standard can then keep dictating after an update.
+    public func model(onPhone: (SpeechModel) -> Bool) -> SpeechModel {
+        if let chosen { return chosen }
+        if onPhone(.standard) { return .standard }
+        return SpeechModel.allCases.first(where: onPhone) ?? .standard
     }
 }
 

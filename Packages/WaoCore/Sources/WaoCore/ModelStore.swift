@@ -137,6 +137,9 @@ public struct ModelStore: Sendable {
         return progress.received > 0 ? .paused(progress) : .missing
     }
 
+    /// True from the start of a first download, whose bytes are not here until it lands or pauses, to a `delete`.
+    public var hasDirectory: Bool { FileManager.default.fileExists(atPath: directory.path) }
+
     public func progress(inFlight: [String: UInt64] = [:]) -> DownloadProgress {
         let total = manifest.files.reduce(0) { $0 + $1.size }
         let received = manifest.files.reduce(UInt64(0)) { sum, file in

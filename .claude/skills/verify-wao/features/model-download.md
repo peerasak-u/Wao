@@ -1,6 +1,6 @@
 # Model download
 
-On first launch the app has no model. Setup step 1 downloads the 1 GB int8 OpenThai2.0 ASR files from Hugging Face in a background URLSession, with pause, resume across launches and retry, and then shows `พร้อมใช้บนเครื่อง`.
+On first launch the app has no model. Setup step 1 downloads the chosen model: Typhoon ASR Edge by default (150 MB), or the 1 GB int8 OpenThai2.0 ASR files, in a background URLSession, with pause, resume across launches and retry, and then shows `พร้อมใช้บนเครื่อง`.
 
 ## Sub-features
 
@@ -19,8 +19,8 @@ On first launch the app has no model. Setup step 1 downloads the 1 GB int8 OpenT
 
 Preconditions:
 
-- `$S prepare $U --no-model` (removes the model directory), app relaunched.
-- Network access to huggingface.co. The full download is about 1 GB.
+- `$S prepare $U --no-model` (removes every model), app relaunched, and `id=model-openthai2.0-asr-streaming-int8` pressed. The steps below are for OpenThai; `model-choice.md` downloads Typhoon.
+- Network access to huggingface.co. The full OpenThai download is about 1 GB.
 
 - **Missing.** Capture `01-missing.*`: step 1 shows `ดาวน์โหลด`; the hero shows `ไปที่ขั้นที่ 1`.
 - **Start.** Run `$AD press 'label=ดาวน์โหลด' --settle`. The button becomes `หยุด` and a progress bar appears.

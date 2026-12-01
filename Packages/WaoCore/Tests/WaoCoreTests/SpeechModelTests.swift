@@ -19,14 +19,38 @@ final class SpeechModelTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    func testChoiceDefaultsToOpenThaiAndPersists() {
-        XCTAssertEqual(SpeechModelChoice(defaults: defaults).model, .openThai)
-        SpeechModelChoice(defaults: defaults).model = .typhoonEdge
-        XCTAssertEqual(SpeechModelChoice(defaults: UserDefaults(suiteName: suite)!).model, .typhoonEdge)
-        SpeechModelChoice(defaults: defaults).model = .openThai
-        XCTAssertEqual(SpeechModelChoice(defaults: defaults).model, .openThai)
+    private func standing(_ onPhone: Set<SpeechModel>) -> SpeechModel {
+        SpeechModelChoice(defaults: UserDefaults(suiteName: suite)!).model { onPhone.contains($0) }
+    }
+
+    func testAFreshInstallStartsWithTyphoon() {
+        XCTAssertEqual(standing([]), .typhoonEdge)
+        XCTAssertEqual(standing([.typhoonEdge]), .typhoonEdge)
+    }
+
+    func testAnUpdateKeepsTheModelAlreadyOnThePhone() {
+        XCTAssertEqual(standing([.openThai]), .openThai)
+        XCTAssertEqual(standing([.openThai, .typhoonEdge]), .typhoonEdge)
+    }
+
+    func testAChoicePersistsWhateverIsOnThePhone() {
+        SpeechModelChoice(defaults: defaults).chosen = .openThai
+        XCTAssertEqual(standing([.typhoonEdge]), .openThai)
+        SpeechModelChoice(defaults: defaults).chosen = .typhoonEdge
+        XCTAssertEqual(standing([.openThai]), .typhoonEdge)
         defaults.set("a-model-of-the-future", forKey: SpeechModelChoice.key)
-        XCTAssertEqual(SpeechModelChoice(defaults: defaults).model, .openThai, "an unknown choice is the standard one")
+        XCTAssertEqual(standing([.openThai]), .openThai, "an unknown choice is no choice")
+    }
+
+    /// An update in the middle of a first OpenThai download finds its bytes nowhere in the store yet.
+    func testADownloadUnderWayCountsAsOnThePhone() throws {
+        let store = ModelStore(directory: root.appendingPathComponent("Models/t"))
+        XCTAssertFalse(store.hasDirectory)
+        try store.prepare()
+        XCTAssertTrue(store.hasDirectory)
+        XCTAssertEqual(store.state(), .missing)
+        try store.delete()
+        XCTAssertFalse(store.hasDirectory)
     }
 
     func testOpenThaiIsWhereAndWhatItAlwaysWas() {

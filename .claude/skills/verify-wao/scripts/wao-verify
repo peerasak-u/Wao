@@ -87,7 +87,7 @@ cmd_prepare() {
     done
     echo "model seeded from $cache"
   else
-    rm -rf "$data/$MODEL_SUBDIR"
+    rm -rf "$data/$(dirname "$MODEL_SUBDIR")"
     echo "model removed (fresh-install state)"
   fi
   xcrun simctl privacy "$udid" grant microphone "$BUNDLE"
