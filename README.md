@@ -4,8 +4,8 @@
 
 # เว่า · Wao
 
-**คีย์บอร์ดพิมพ์ด้วยเสียง พูดไทยปนอังกฤษ ถอดเสียงบนเครื่อง**<br>
-An offline Thai–English dictation keyboard for iPhone.
+**คีย์บอร์ดภาษาไทย ถอดเสียงเร็ว ทำงานในเครื่อง ไม่ส่งเสียงและข้อความออกนอกเครื่อง**<br>
+A fast, private Thai dictation keyboard that runs on your iPhone.
 
 [![Platform: iOS 17+](https://img.shields.io/badge/platform-iOS%2017%2B-000000?logo=apple&logoColor=white)](#build)
 [![Swift 5.10](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)](Packages/WaoCore/Package.swift)
@@ -29,12 +29,12 @@ An offline Thai–English dictation keyboard for iPhone.
 
 ## What it does
 
-Wao is a keyboard for iPhone that turns speech into text in any app. Speak Thai with English words mixed in, and
-Wao writes the English words in Latin letters. The speech model runs on the phone. No audio leaves it.
+Wao is a keyboard for iPhone that turns Thai speech into text in any app. A small speech model runs on the
+phone, so dictation is fast and works offline. Wao never sends your voice or your text off the device.
 
 | | Feature |
 | :-: | --- |
-| 🎙️ | **Offline Thai–English dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
+| 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
 | 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
