@@ -48,6 +48,7 @@ model_cache() {
 
 cmd_build() {
   "$ROOT/tools/fetch_onnxruntime.sh"
+  "$ROOT/tools/build_typhoon.sh"
   (cd "$ROOT" && xcodegen generate --quiet)
   local dest
   dest="${WAO_VERIFY_UDID:+id=$WAO_VERIFY_UDID}"

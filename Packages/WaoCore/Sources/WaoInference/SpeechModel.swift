@@ -1,0 +1,80 @@
+import Foundation
+import WaoCore
+
+/// The speech models the user can choose between. None ships in the app; each is downloaded once chosen.
+public enum SpeechModel: String, CaseIterable, Codable, Sendable {
+    case openThai = "openthai2.0-asr-streaming-int8"
+    case typhoonEdge = "typhoon-asr-edge"
+
+    public static let standard = SpeechModel.openThai
+
+    public var directory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Models/\(rawValue)", isDirectory: true)
+    }
+
+    public var manifest: ModelManifest {
+        switch self {
+        case .openThai: .openThaiInt8
+        case .typhoonEdge: .typhoonEdge()
+        }
+    }
+}
+
+/// Which model the user chose, kept across launches. Only the container app runs a model, so it lives in the app's
+/// own defaults and not in the App Group.
+public struct SpeechModelChoice {
+    public static let key = "speechModel"
+
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public var model: SpeechModel {
+        get { defaults.string(forKey: Self.key).flatMap(SpeechModel.init) ?? .standard }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Self.key) }
+    }
+}
+
+extension ModelManifest {
+    /// typhoon-ai's own files, pinned to a revision, and the engine's description of the model: its configuration,
+    /// tokenizer and keyword verifiers. `typhoonAI` and `engine` can point at a mirror or a test server.
+    public static func typhoonEdge(
+        typhoonAI: URL = URL(string: "https://huggingface.co/typhoon-ai/typhoon-asr-edge/resolve/da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8/")!,
+        engine: URL = URL(string: "https://raw.githubusercontent.com/pongib/typhoon-asr-inference/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge/")!
+    ) -> ModelManifest {
+        func packed(_ name: String, at path: String) -> Packed {
+            let source = RangeRecipe.typhoonEdge.sources[name]!
+            return Packed(
+                file: RemoteFile(name: name, url: typhoonAI.appendingPathComponent(path), size: source.size, sha256: source.sha256),
+                outputs: Dictionary(uniqueKeysWithValues: source.outputs.map { ($0.path, $0.size) }),
+                unpacking: .recipe(source.outputs))
+        }
+        func kept(_ name: String, _ size: UInt64, _ sha256: String) -> RemoteFile {
+            RemoteFile(name: "edge/\(name)", url: engine.appendingPathComponent(name), size: size, sha256: sha256)
+        }
+        return ModelManifest(
+            kept: [
+                kept("config.json", 1330, "b4db5767e8d2b81215966e0676901c3c0c0ca3b3f27a33072b136ea36b627419"),
+                kept("vocab.json", 29149, "c524fa728033dd2c1d88dbecda90706582eabbb28b4370a41381cd2705c7dfdc"),
+                kept("tokenizer.json", 46585, "2468eed7cc48d209e2d1afb5c8a18a234321107766a6893d538672091e5f46ea"),
+                kept("kws_verifier.json", 500036, "22b68627adc75ccf83ff733207ee148157691cd431fd9befbca1a81e939da9c8"),
+                kept("kws_verifier_stage1.json", 498012, "da6fdacba778683f2686534b48d2394e6bb455def9b8dfb8ce7d629abfcc5d41"),
+            ],
+            packed: [
+                packed("typhoon_asr_edge.nemo", at: "typhoon_asr_edge.nemo"),
+                packed("translit_nn.pt", at: "keyword_boosting/translit_nn.pt"),
+            ])
+    }
+}
+
+extension RangeRecipe {
+    static let typhoonEdge: RangeRecipe = {
+        guard let url = Bundle.module.url(forResource: "typhoon-edge-recipe", withExtension: "json"),
+              let data = try? Data(contentsOf: url), let recipe = try? JSONDecoder().decode(RangeRecipe.self, from: data)
+        else { preconditionFailure("typhoon-edge-recipe.json missing from the WaoInference bundle") }
+        return recipe
+    }()
+}

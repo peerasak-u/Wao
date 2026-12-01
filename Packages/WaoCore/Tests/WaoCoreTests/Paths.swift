@@ -17,6 +17,16 @@ enum Paths {
         }
         return url
     }
+
+    /// Typhoon laid out as the app lays it out, from `WAO_TYPHOON_DIR` or `.model-cache/typhoon-asr-edge`.
+    static func typhoonDirectory() throws -> URL {
+        let url = ProcessInfo.processInfo.environment["WAO_TYPHOON_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? repo.appendingPathComponent(".model-cache/typhoon-asr-edge")
+        guard FileManager.default.fileExists(atPath: url.appendingPathComponent("edge/model.safetensors").path) else {
+            throw XCTSkip("no Typhoon model at \(url.path); wao-transcribe --fetch-typhoon puts it there")
+        }
+        return url
+    }
 }
 
 struct ReferenceFixture: Decodable {

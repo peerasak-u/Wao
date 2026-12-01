@@ -3,13 +3,18 @@ import WaoCore
 import WaoInference
 
 let usage = """
-    wao-transcribe [--model DIR] [--language th-TH|th-mix] [--decoding greedy|beam] [--hotwords FILE] [--no-cleanup] [--threads N]
+    wao-transcribe [--engine openthai|typhoon] [--model DIR] [--language th-TH|th-mix] [--decoding greedy|beam] [--hotwords FILE] [--no-cleanup] [--threads N]
         [--beam-width N] [--hotword-bonus X] [--beam-blank-bias X]
         [--deletion-guard SHARE | --no-deletion-guard] WAV...
+    wao-transcribe --fetch-typhoon DIR
 
     Prints one JSON line per file: file, text, tokens, audio_seconds, seconds (features + encoder + decoder),
     encoder_seconds, decoder_seconds. --hotwords replaces the bundled vocabulary with FILE, one term per line
-    (an empty file turns biasing off). The model defaults to $WAO_MODEL_DIR or .model-cache/int8.
+    (an empty file turns biasing off). The model defaults to $WAO_MODEL_DIR or .model-cache/int8, and for typhoon to
+    $WAO_TYPHOON_DIR or .model-cache/typhoon-asr-edge, laid out as the app lays it out (edge/ and translit/).
+    --threshold X (typhoon) is the verifier probability a keyword needs; lines then also hold keywords.
+    --fetch-typhoon downloads it there, the way the app does.
+    --memory prints the process's memory footprint to stderr at the end.
     """
 
 func fail(_ message: String) -> Never {
@@ -17,10 +22,28 @@ func fail(_ message: String) -> Never {
     exit(2)
 }
 
-var model = ProcessInfo.processInfo.environment["WAO_MODEL_DIR"] ?? ".model-cache/int8"
+func fetchTyphoon(into directory: URL) -> Never {
+    let downloader = ModelDownloader(
+        store: ModelStore(directory: directory, manifest: SpeechModel.typhoonEdge.manifest), configuration: .default)
+    downloader.observe { state in
+        print(state)
+        switch state {
+        case .ready: exit(0)
+        case .failed: exit(1)
+        case .missing, .paused, .downloading: break
+        }
+    }
+    downloader.start()
+    dispatchMain()
+}
+
+var engine = "openthai"
+var model: String?
+var threshold: Float?
+var memory = false
 var language = Language.thaiEnglishMix
 var decoding = Decoding.beam
-var hotwords = Hotwords.bundled
+var words = Hotwords.bundled.words
 var cleanup: TextCleanup?
 var threads = 2
 var beam = BeamSettings.poodPim
@@ -32,10 +55,14 @@ while let arg = args.popFirst() {
         return v
     }
     switch arg {
+    case "--engine": engine = value { ["openthai", "typhoon"].contains($0) ? $0 : nil }
     case "--model": model = value { $0 }
+    case "--threshold": threshold = value { Float($0) }
+    case "--memory": memory = true
+    case "--fetch-typhoon": fetchTyphoon(into: URL(fileURLWithPath: value { $0 }))
     case "--language": language = value(Language.init(rawValue:))
     case "--decoding": decoding = value(Decoding.init(rawValue:))
-    case "--hotwords": hotwords = Hotwords(list: value { try? String(contentsOfFile: $0, encoding: .utf8) })
+    case "--hotwords": words = Hotwords(list: value { try? String(contentsOfFile: $0, encoding: .utf8) }).words
     case "--no-cleanup": cleanup = TextCleanup.none
     case "--threads": threads = value { Int($0) }
     case "--beam-width": beam.width = value { Int($0) }
@@ -61,17 +88,37 @@ struct Line: Encodable {
     let seconds: Double
     let encoder_seconds: Double
     let decoder_seconds: Double
+    let keywords: [String]?
 }
 
-let transcriber = try Transcriber(
-    modelDirectory: URL(fileURLWithPath: model), threads: threads, hotwords: hotwords,
-    cleanup: cleanup ?? TextCleanup(hotwords: hotwords, corrections: .bundled), beam: beam)
+let environment = ProcessInfo.processInfo.environment
+let transcriber: any SpeechRecognizer
+if engine == "typhoon" {
+    let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
+    transcriber = try TyphoonTranscriber(
+        modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_TYPHOON_DIR"] ?? ".model-cache/typhoon-asr-edge"),
+        lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, threshold: threshold)
+} else {
+    let hotwords = Hotwords(words: words)
+    transcriber = try Transcriber(
+        modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_MODEL_DIR"] ?? ".model-cache/int8"), threads: threads,
+        hotwords: hotwords, cleanup: cleanup ?? TextCleanup(hotwords: hotwords, corrections: .bundled), beam: beam)
+}
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
 for file in files {
     let audio = try AudioFile.load16kMono(URL(fileURLWithPath: file))
     let r = try transcriber.transcribe(audio, language: language, decoding: decoding)
     let line = Line(file: file, text: r.text, tokens: r.tokens, audio_seconds: r.audioSeconds, seconds: r.totalSeconds,
-                    encoder_seconds: r.encoderSeconds, decoder_seconds: r.decoderSeconds)
+                    encoder_seconds: r.encoderSeconds, decoder_seconds: r.decoderSeconds,
+                    keywords: engine == "typhoon" ? r.keywords : nil)
     print(String(decoding: try encoder.encode(line), as: UTF8.self))
+}
+if memory {
+    var info = rusage_info_v4()
+    _ = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
+    }
+    let text = "footprint \(info.ri_phys_footprint / 1_000_000) MB, peak \(info.ri_lifetime_max_phys_footprint / 1_000_000) MB\n"
+    FileHandle.standardError.write(Data(text.utf8))
 }

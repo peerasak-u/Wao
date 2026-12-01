@@ -17,7 +17,7 @@ Two tools, never mixed up:
 ## Launch
 
 1. Pick a simulator from `device_list` that no other thread has open (the `open` list). Use an existing one: a simulator made with `simctl create` does not appear in T3's device list. Call `device_open` with its `id` and `hostId`; it boots it. Set `U=<udid>` and `AD=<agent-device path>`.
-2. Build once per code change (about 25 s warm; the first run downloads ONNX Runtime 1.32.0 from NuGet into the gitignored `Packages/WaoCore/Vendor`):
+2. Build once per code change (about 25 s warm; the first run downloads ONNX Runtime 1.32.0 from NuGet and compiles the Typhoon engine with Rust, about 2 minutes, into the gitignored `Packages/WaoCore/Vendor`):
    ```sh
    S=.claude/skills/verify-wao/scripts/wao-verify
    WAO_VERIFY_UDID=$U $S build          # -> build/verify-dd/Build/Products/Debug-iphonesimulator/Wao.app
@@ -53,6 +53,8 @@ Use snapshot refs or selectors, not coordinates, in the app. Stable handles in t
 | `id=result-text` | Mic-test transcription text |
 | `id=session-toggle` | Keyboard session pill (`เปิด` / `ปิด`) |
 | `id=vocabulary-card` | Opens คลังคำศัพท์ |
+| `id=model-openthai2.0-asr-streaming-int8`, `id=model-typhoon-asr-edge` | Choose a speech model |
+| `id=model-remove` | Cancel Typhoon's download, or delete it |
 | `id=credits-footer` | Opens เครดิต |
 | `id=import-summary` | Import preview line in นำเข้าหลายคำ |
 

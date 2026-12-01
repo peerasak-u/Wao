@@ -60,6 +60,7 @@ struct ContentView: View {
                     Hero { withAnimation(.snappy) { proxy.scrollTo(SetupCard.anchor, anchor: .top) } }
                     SessionCard()
                     HapticsCard()
+                    ModelCard()
                     SetupCard().id(SetupCard.anchor)
                     VocabularyCard()
                     CreditsFooter()
@@ -506,10 +507,10 @@ private struct SetupCard: View {
 
     private var modelDetail: String {
         switch model.model {
-        case .missing: "OpenThai2.0 ASR โดย iApp Technology · ประมาณ 1 GB"
+        case .missing: "\(model.speechModel.title) โดย \(model.speechModel.maker) · \(model.speechModel.size)"
         case .downloading(let progress): "กำลังดาวน์โหลด · \(progress.megabytes)"
         case .paused(let progress): "หยุดไว้ · \(progress.megabytes)"
-        case .ready: "OpenThai2.0 ASR โดย iApp Technology\nพร้อมใช้บนเครื่อง"
+        case .ready: "\(model.speechModel.title) โดย \(model.speechModel.maker)\nพร้อมใช้บนเครื่อง"
         case .failed(let reason, let progress): progress.received > 0 ? "\(reason)\n\(progress.megabytes)" : reason
         }
     }

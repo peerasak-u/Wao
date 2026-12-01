@@ -15,6 +15,8 @@ enum CreditsRoute: Hashable {
 
 /// On the main screen itself, so the model's makers are credited without anyone opening a menu.
 struct CreditsFooter: View {
+    @EnvironmentObject private var model: AppModel
+
     var body: some View {
         VStack(spacing: 4) {
             link
@@ -25,7 +27,7 @@ struct CreditsFooter: View {
     private var link: some View {
         NavigationLink(value: CreditsRoute.credits) {
             VStack(spacing: 6) {
-                Text("ถอดเสียงด้วย OpenThai2.0-ASR · iApp Technology")
+                Text(model.speechModel.credit)
                     .foregroundStyle(Palette.secondary)
                 Text("เครดิตและสัญญาอนุญาต")
                     .foregroundStyle(Palette.ink)
@@ -94,6 +96,25 @@ private struct CreditsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ModelCredit()
+                Credit(
+                    title: "Typhoon ASR Edge",
+                    byline: "Typhoon (typhoon-ai) · CC-BY-SA-4.0",
+                    detail: "โมเดลถอดเสียงอีกตัวที่เลือกใช้ได้ ดาวน์โหลดจาก typhoon-ai โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล",
+                    links: [
+                        .web("Hugging Face · typhoon-asr-edge", "https://huggingface.co/typhoon-ai/typhoon-asr-edge"),
+                        .web("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+                        .licence("สัญญาอนุญาตและที่มา", .typhoonASR),
+                    ]
+                )
+                Credit(
+                    title: "typhoon-asr 0.1.1",
+                    byline: "typhoon-asr-inference · Apache-2.0",
+                    detail: "รันโมเดล Typhoon และใส่คำจากคลังคำศัพท์ ฝังอยู่ในแอป ปรับแก้ให้ทำงานบน iOS",
+                    links: [
+                        .web("GitHub", "https://github.com/pongib/typhoon-asr-inference"),
+                        .licence("Apache-2.0 และ third-party notices", .typhoonEngine),
+                    ]
+                )
                 Credit(
                     title: "ONNX Runtime 1.32.0",
                     byline: "Microsoft · MIT",
@@ -342,6 +363,8 @@ private extension Notice {
     var title: String {
         switch self {
         case .openThaiASR: "OpenThai2.0-ASR · OpenMDW-1.1"
+        case .typhoonASR: "Typhoon ASR Edge · CC-BY-SA-4.0"
+        case .typhoonEngine: "typhoon-asr · Apache-2.0"
         case .onnxRuntime: "ONNX Runtime · MIT"
         case .onnxRuntimeThirdParty: "ONNX Runtime · Third-party"
         case .poodPim: "PoodPim · MIT"

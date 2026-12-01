@@ -105,6 +105,12 @@ struct VocabularyScreen: View {
                 .font(.ink(14))
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if model.speechModel == .typhoonEdge {
+                Text("บอกคำอ่านได้ด้วย เช่น Linux = ลินุกซ์ | ลีนุกซ์\nคำสั้นที่เสียงคล้ายคำไทยอาจโผล่มาในที่ที่ไม่ได้พูด")
+                    .font(.ink(13))
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(count)").font(.ink(44, .bold).monospacedDigit())
                 Text("คำที่ใช้อยู่").font(.ink(15)).foregroundStyle(Palette.secondary)
