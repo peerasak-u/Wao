@@ -102,7 +102,7 @@ private struct Hero: View {
                 .padding(.top, 8)
                 Spacer(minLength: 0)
             }
-            Text("พูดไทยปนอังกฤษ พิมพ์ได้ทุกแอป\nถอดเสียงบนเครื่อง ไม่ส่งเสียงออกนอกเครื่อง")
+            Text("ถอดเสียงเร็ว ทำงานในเครื่อง ใช้ได้ทุกแอป\nไม่ส่งเสียงและข้อความออกนอกเครื่อง")
                 .font(.ink(15))
                 .multilineTextAlignment(.leading)
                 .foregroundStyle(Palette.secondary)
