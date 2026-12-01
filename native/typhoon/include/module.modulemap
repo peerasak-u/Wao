@@ -1,0 +1,4 @@
+module WaoTyphoon {
+  header "wao_typhoon.h"
+  export *
+}

@@ -1,0 +1,149 @@
+diff -ru a/src/features.rs b/src/features.rs
+--- a/src/features.rs	2026-12-01 17:09:23
++++ b/src/features.rs	2026-12-01 17:09:23
+@@ -119,9 +119,9 @@
+         for (p, c) in sc.power.iter_mut().zip(sc.spec.iter()) {
+             *p = c.re * c.re + c.im * c.im;
+         }
+-        #[cfg(target_os = "macos")]
++        #[cfg(target_vendor = "apple")]
+         let vforce = crate::accel::available();
+-        #[cfg(not(target_os = "macos"))]
++        #[cfg(not(target_vendor = "apple"))]
+         let vforce = false;
+         for m in 0..self.n_mels {
+             let (lo, hi) = self.fb_range[m];
+@@ -133,7 +133,7 @@
+             out[m] = if vforce { s + self.log_guard } else { (s + self.log_guard).ln() };
+         }
+         // Apple Silicon: the frame's 80 logs in one vForce call instead of 80 libm calls
+-        #[cfg(target_os = "macos")]
++        #[cfg(target_vendor = "apple")]
+         if vforce {
+             crate::accel::ln_inplace(out);
+         }
+diff -ru a/src/kws.rs b/src/kws.rs
+--- a/src/kws.rs	2026-12-01 17:09:23
++++ b/src/kws.rs	2026-12-01 17:09:23
+@@ -88,6 +88,9 @@
+     pub end_s: f32,
+     /// the spot's score (per-piece mean log-prob by default; compared with `tau`)
+     pub score: f32,
++    /// verified pipeline: the characters of the plain transcript the entry replaces, `[start, end)`
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub span: Option<(usize, usize)>,
+ }
+ 
+ /// One entry of a keyword list as a client writes it: the text to put in the transcript, the
+diff -ru a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2026-12-01 17:09:23
++++ b/src/lib.rs	2026-12-01 17:09:23
+@@ -30,7 +30,7 @@
+ //! # }
+ //! ```
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ pub mod accel;
+ pub mod aligned;
+ pub mod amx;
+diff -ru a/src/model.rs b/src/model.rs
+--- a/src/model.rs	2026-12-01 17:09:23
++++ b/src/model.rs	2026-12-01 17:09:23
+@@ -702,6 +702,7 @@
+                     start_s: s.start as f32 * fs,
+                     end_s: (s.end + 1) as f32 * fs,
+                     score: s.score,
++                    span: None,
+                 }
+             })
+             .collect();
+diff -ru a/src/pipeline.rs b/src/pipeline.rs
+--- a/src/pipeline.rs	2026-12-01 17:09:23
++++ b/src/pipeline.rs	2026-12-01 17:09:23
+@@ -381,6 +381,7 @@
+             } else {
+                 transplant::edit_for(&u.cf, &u.al, &u.base_chars, c.spot.t0, c.spot.t1, &c.text, self.cfg.snap, None)
+             };
++            let span = e.as_ref().map(|e| (e.start, e.end));
+             if let Some(e) = e {
+                 edits.push(e);
+             }
+@@ -390,6 +391,7 @@
+                 start_s: c.spot.t0 as f32 * fs,
+                 end_s: (c.spot.t1 + 1) as f32 * fs,
+                 score: c.p.unwrap_or(c.spot.score),
++                span,
+             });
+         }
+         let text = if edits.is_empty() { u.base_chars.iter().collect::<String>() } else { transplant::apply(&u.base_chars, &edits) };
+diff -ru a/src/pool.rs b/src/pool.rs
+--- a/src/pool.rs	2026-12-01 17:09:23
++++ b/src/pool.rs	2026-12-01 17:09:23
+@@ -82,13 +82,13 @@
+ /// Apple Silicon has performance and efficiency cores and no thread affinity; a pool thread that
+ /// lands on an efficiency core makes every fork-join wait for it. The user-interactive QoS class
+ /// asks the scheduler to keep the thread on the performance cores.
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn prefer_performance_cores() {
+     unsafe {
+         libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0);
+     }
+ }
+-#[cfg(not(target_os = "macos"))]
++#[cfg(not(target_vendor = "apple"))]
+ fn prefer_performance_cores() {}
+ 
+ /// Pin the calling thread to vCPU `cpu` (Linux; no-op elsewhere).
+@@ -161,7 +161,7 @@
+ /// spin (M2 Pro).
+ pub fn default_threads() -> usize {
+     let n = thread::available_parallelism().map_or(1, |n| n.get());
+-    if cfg!(target_os = "macos") {
++    if cfg!(target_vendor = "apple") {
+         n.min(2)
+     } else {
+         n
+diff -ru a/src/sgemm.rs b/src/sgemm.rs
+--- a/src/sgemm.rs	2026-12-01 17:09:23
++++ b/src/sgemm.rs	2026-12-01 17:09:23
+@@ -96,7 +96,7 @@
+     debug_assert!(a.len() >= (m - 1) * a_rs + k);
+     debug_assert!(b.len() >= (k - 1) * b_rs + n);
+     debug_assert!(c.len() >= (m - 1) * c_rs + n);
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     if crate::accel::available() {
+         crate::accel::sgemm(m, n, k, a, a_rs, b, b_rs, false, c, c_rs, accumulate);
+         return;
+diff -ru a/src/tensor.rs b/src/tensor.rs
+--- a/src/tensor.rs	2026-12-01 17:09:23
++++ b/src/tensor.rs	2026-12-01 17:09:23
+@@ -109,7 +109,7 @@
+     debug_assert!(a.len() >= (m - 1) * a_rs + (k.max(1) - 1) * a_cs + 1);
+     debug_assert!(b.len() >= (k.max(1) - 1) * b_rs + (n - 1) * b_cs + 1);
+     debug_assert!(c.len() >= (m - 1) * c_rs + (n - 1) * c_cs + 1);
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     if k > 0 && a_cs == 1 && c_cs == 1 && (b_cs == 1 || b_rs == 1) && crate::accel::available() {
+         // row-major A and C; B either [k][n] (b_cs == 1) or a [n][k] weight read transposed (b_rs == 1)
+         let _ = par;
+@@ -189,7 +189,7 @@
+     /// and release the [out_f][in_f] original (no-op elsewhere or with TYPHOON_NO_ACCELERATE=1).
+     pub fn enable_accelerate(&mut self, staged: bool) -> bool {
+         self.staged = staged;
+-        #[cfg(target_os = "macos")]
++        #[cfg(target_vendor = "apple")]
+         if crate::accel::available() && self.w_t.is_none() && !self.w.is_empty() {
+             let (n, k) = (self.out_f, self.in_f);
+             let mut wt = crate::aligned::AVec::<f32>::zeroed(n * k);
+@@ -314,7 +314,7 @@
+         assert_eq!(x.cols, self.in_f);
+         assert_eq!(y.rows, x.rows);
+         assert_eq!(y.cols, self.out_f);
+-        #[cfg(target_os = "macos")]
++        #[cfg(target_vendor = "apple")]
+         if let Some(wt) = &self.w_t {
+             if self.staged {
+                 crate::accel::sgemm_staged(x.rows, self.out_f, self.in_f, &x.data, self.in_f, wt, &mut y.data, self.out_f);

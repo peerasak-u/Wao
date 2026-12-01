@@ -10,3 +10,5 @@ Wao.xcodeproj/
 Packages/WaoCore/Vendor/
 site/.wrangler/
 .asc/
+native/typhoon/engine/
+native/typhoon/target/
