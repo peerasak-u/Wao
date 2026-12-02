@@ -116,6 +116,24 @@ private struct CreditsScreen: View {
                     ]
                 )
                 Credit(
+                    title: "Lomasub-open",
+                    byline: "lomasub · Apache-2.0",
+                    detail: "โมเดลถอดเสียงภาษาไทย ปรับจาก Whisper small ของ OpenAI ดาวน์โหลดไฟล์ whisper.cpp ของ lomasub โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป และไม่ได้แก้ไขไฟล์",
+                    links: [
+                        .web("Hugging Face · lomasub-open", "https://huggingface.co/lomasub/lomasub-open"),
+                        .licence("สัญญาอนุญาตและที่มา", .lomasubOpen),
+                    ]
+                )
+                Credit(
+                    title: "whisper.cpp",
+                    byline: "The ggml authors · MIT",
+                    detail: "รันโมเดล Lomasub-open บน CPU ของเครื่อง ฝังอยู่ในแอป",
+                    links: [
+                        .web("GitHub", "https://github.com/ggml-org/whisper.cpp"),
+                        .licence("สัญญาอนุญาต MIT", .whisperCpp),
+                    ]
+                )
+                Credit(
                     title: "ONNX Runtime 1.32.0",
                     byline: "Microsoft · MIT",
                     detail: "รันโมเดลบนเครื่อง ฝังอยู่ในแอป",
@@ -365,6 +383,8 @@ private extension Notice {
         case .openThaiASR: "OpenThai2.0-ASR · OpenMDW-1.1"
         case .typhoonASR: "Typhoon ASR Edge · CC-BY-SA-4.0"
         case .typhoonEngine: "typhoon-asr · Apache-2.0"
+        case .lomasubOpen: "Lomasub-open · Apache-2.0"
+        case .whisperCpp: "whisper.cpp · MIT"
         case .onnxRuntime: "ONNX Runtime · MIT"
         case .onnxRuntimeThirdParty: "ONNX Runtime · Third-party"
         case .poodPim: "PoodPim · MIT"

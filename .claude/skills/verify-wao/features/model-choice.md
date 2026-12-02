@@ -1,6 +1,6 @@
 # Model choice
 
-The `โมเดลที่ใช้` card on the main screen chooses the speech model: Typhoon ASR Edge (the default) or OpenThai2.0 ASR. Until something is chosen, OpenThai is used if it is the only one with anything on the phone. The choice is kept across launches. Choosing a model that is not on the phone downloads nothing by itself; setup step 1 then offers it. The chosen model can be cancelled and deleted from the card.
+The `โมเดลที่ใช้` card on the main screen chooses the speech model: Typhoon ASR Edge (the default), OpenThai2.0 ASR or Lomasub-open. Until something is chosen, another model is used only if it is the only one with anything on the phone. The choice is kept across launches. Choosing a model that is not on the phone downloads nothing by itself; setup step 1 then offers it. The chosen model can be cancelled and deleted from the card.
 
 ## Sub-features
 
@@ -9,6 +9,7 @@ The `โมเดลที่ใช้` card on the main screen chooses the spee
 - `choice-persist` keeps the choice after a relaunch.
 - `choice-missing` shows `ยังไม่ได้ดาวน์โหลด · เริ่มได้ที่ขั้นที่ 1`, and the mic test and session are off until it is there.
 - `choice-download` downloads Typhoon (150 MB) with progress, pause and resume.
+- `choice-lomasub` downloads Lomasub-open (one 103 MB file) and transcribes with it.
 - `choice-remove` shows `ยกเลิกและลบที่โหลดไว้` while downloading or paused and `ลบโมเดล` (with a confirmation) when ready.
 - `choice-live` switches while the keyboard session is on: it stays on if the new model is on the phone and closes if it is not.
 
@@ -27,6 +28,7 @@ Preconditions:
 - **Download.** Press `ดาวน์โหลด` and wait for `พร้อมใช้บนเครื่อง`. `<data>/Library/Application Support/Models/typhoon-asr-edge/` holds `edge/` (6 files) and `translit/` (3 files) and no `.nemo` or `.pt`.
 - **Use.** Run the mic test. `greeting.wav` gives `สวัสดีครับวันนี้อากาศดีมาก`.
 - **Persisted.** Relaunch; the Typhoon row is selected.
+- **Lomasub-open.** Press `id=model-lomasub-open`, then `ดาวน์โหลด`. `Models/lomasub-open/` holds only `ggml-lomasub-open-q4_0.bin` (102,627,514 bytes). The mic test on `greeting.wav` gives `สวัสดีครับ วันนี้อากาศดีมาก` after several seconds: whisper.cpp encodes a whole 30 s window on the CPU every time.
 - **Back.** Press `id=model-openthai2.0-asr-streaming-int8` and run the mic test again.
 - **Delete.** With Typhoon chosen press `id=model-remove`, confirm `ลบโมเดล`; the directory is gone and the row says `ยังไม่ได้ดาวน์โหลด`.
 

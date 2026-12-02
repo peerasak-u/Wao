@@ -5,6 +5,7 @@ import WaoCore
 public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     case typhoonEdge = "typhoon-asr-edge"
     case openThai = "openthai2.0-asr-streaming-int8"
+    case lomasubOpen = "lomasub-open"
 
     public static let standard = SpeechModel.typhoonEdge
 
@@ -17,6 +18,7 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
         switch self {
         case .openThai: .openThaiInt8
         case .typhoonEdge: .typhoonEdge()
+        case .lomasubOpen: .lomasubOpen()
         }
     }
 }
@@ -75,6 +77,21 @@ extension ModelManifest {
                 packed("typhoon_asr_edge.nemo", at: "typhoon_asr_edge.nemo"),
                 packed("translit_nn.pt", at: "keyword_boosting/translit_nn.pt"),
             ])
+    }
+}
+
+extension ModelManifest {
+    /// lomasub's own whisper.cpp file, pinned to a revision. `lomasub` can point at a mirror or a test server.
+    public static func lomasubOpen(
+        lomasub: URL = URL(string: "https://huggingface.co/lomasub/lomasub-open/resolve/59c72dbddac3e4cb800b4503a88fc126d60b5a1a/")!
+    ) -> ModelManifest {
+        ModelManifest(
+            kept: [
+                RemoteFile(
+                    name: WhisperTranscriber.weights, url: lomasub.appendingPathComponent(WhisperTranscriber.weights),
+                    size: 102_627_514, sha256: "cd9eaddff5ab9dee62267a62a92292f87efdfbcd89725bef24941931bd18661d"),
+            ],
+            packed: [])
     }
 }
 

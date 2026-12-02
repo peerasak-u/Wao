@@ -70,6 +70,45 @@ final class SpeechModelTests: XCTestCase {
         XCTAssertEqual(nemo.url.absoluteString, "https://huggingface.co/typhoon-ai/typhoon-asr-edge/resolve/da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8/typhoon_asr_edge.nemo")
     }
 
+    func testLomasubIsPinned() throws {
+        let files = SpeechModel.lomasubOpen.manifest.files
+        XCTAssertEqual(files.count, 1)
+        let weights = try XCTUnwrap(files.first)
+        XCTAssertEqual(weights.name, "ggml-lomasub-open-q4_0.bin")
+        XCTAssertEqual(weights.size, 102_627_514)
+        XCTAssertEqual(weights.sha256, "cd9eaddff5ab9dee62267a62a92292f87efdfbcd89725bef24941931bd18661d")
+        XCTAssertEqual(weights.url.absoluteString, "https://huggingface.co/lomasub/lomasub-open/resolve/59c72dbddac3e4cb800b4503a88fc126d60b5a1a/ggml-lomasub-open-q4_0.bin")
+    }
+
+    func testEveryModelHasItsOwnDirectory() {
+        XCTAssertEqual(Set(SpeechModel.allCases.map(\.directory)).count, SpeechModel.allCases.count)
+        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .openThai, .lomasubOpen])
+    }
+
+    /// Choosing lomasub-open is kept like any choice; it is never picked unasked except as the only model on the phone.
+    func testLomasubIsUsedOnlyWhenChosenOrAlone() {
+        XCTAssertEqual(standing([.lomasubOpen, .typhoonEdge]), .typhoonEdge)
+        XCTAssertEqual(standing([.lomasubOpen, .openThai]), .openThai)
+        XCTAssertEqual(standing([.lomasubOpen]), .lomasubOpen)
+        SpeechModelChoice(defaults: defaults).chosen = .lomasubOpen
+        XCTAssertEqual(standing([.typhoonEdge]), .lomasubOpen)
+    }
+
+    func testLomasubDownloadsIntoALoadableDirectory() async throws {
+        let weights = Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+        let server = try RangeServer(files: ["ggml-lomasub-open-q4_0.bin": weights], expiresIn: 3600)
+        defer { withExtendedLifetime(server) {} }
+        let url = root.appendingPathComponent(UUID().uuidString)
+        try weights.write(to: url)
+        let pinned = SpeechModel.lomasubOpen.manifest.kept[0]
+        let manifest = ModelManifest(kept: [RemoteFile(name: pinned.name, url: server.url(pinned.name), size: UInt64(weights.count), sha256: try url.sha256())], packed: [])
+        let store = ModelStore(directory: root.appendingPathComponent("Models/lomasub"), manifest: manifest)
+        let state = await run(ModelDownloader(store: store, configuration: .ephemeral))
+        XCTAssertEqual(state, .ready(directory: store.directory))
+        XCTAssertEqual(try Data(contentsOf: store.directory.appendingPathComponent(pinned.name)), weights)
+        XCTAssertEqual(ModelManifest.lomasubOpen(lomasub: server.url("")).kept[0].url, server.url(pinned.name))
+    }
+
     func testTheRecipeCopiesNoMoreThanItsSourceHolds() {
         for (name, source) in RangeRecipe.typhoonEdge.sources {
             for output in source.outputs {

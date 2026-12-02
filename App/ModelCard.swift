@@ -108,6 +108,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "OpenThai2.0 ASR"
         case .typhoonEdge: "Typhoon ASR Edge"
+        case .lomasubOpen: "Lomasub-open"
         }
     }
 
@@ -115,6 +116,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "iApp Technology"
         case .typhoonEdge: "Typhoon (typhoon-ai)"
+        case .lomasubOpen: "lomasub"
         }
     }
 
@@ -122,6 +124,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "ประมาณ 1 GB"
         case .typhoonEdge: "ประมาณ 150 MB"
+        case .lomasubOpen: "ประมาณ 100 MB"
         }
     }
 
@@ -129,6 +132,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "ไทยปนอังกฤษ"
         case .typhoonEdge: "แนะนำ · เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์ · CC-BY-SA-4.0"
+        case .lomasubOpen: "Whisper small ปรับมาสำหรับภาษาไทย แม่นกับภาษาไทยล้วน ไม่ใช้คลังคำศัพท์ · Apache-2.0"
         }
     }
 
@@ -136,6 +140,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "ถอดเสียงด้วย OpenThai2.0-ASR · iApp Technology"
         case .typhoonEdge: "ถอดเสียงด้วย Typhoon ASR Edge · typhoon-ai · CC-BY-SA-4.0"
+        case .lomasubOpen: "ถอดเสียงด้วย Lomasub-open · lomasub · Apache-2.0"
         }
     }
 }
