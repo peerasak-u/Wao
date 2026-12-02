@@ -33,6 +33,7 @@ body {
   font-family: "Anuphan", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 17px;
   line-height: 1.7;
+  overflow-x: clip;
 }
 
 /* Dot-grid paper that fades out down the first screen, like the app. */
@@ -157,6 +158,41 @@ nav .brand img { width: 30px; height: 30px; border-radius: 7px; border: 1px soli
 .cta:active { transform: scale(0.97); }
 .cta.secondary { background: var(--canvas); color: var(--ink); font-weight: 500; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.75rem; }
+
+/* Real screens from the simulator, wider than the text column, in a row that scrolls on a phone. */
+.shots {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(11.5rem, 1fr);
+  gap: 1.25rem;
+  width: min(62rem, 100vw);
+  margin: 1rem 0 2.5rem 50%;
+  transform: translateX(-50%);
+  padding: 0.25rem 1rem 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
+}
+.shots::-webkit-scrollbar { display: none; }
+.shots figure { margin: 0; scroll-snap-align: start; text-align: center; }
+.shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: 1.6rem;
+  background: #fff;
+}
+.shots figure:nth-child(even) img { border-radius: 1.5rem 1.7rem 1.55rem 1.65rem; }
+.shots figcaption {
+  margin-top: 0.7rem;
+  font-family: "Itim", "Anuphan", cursive;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--secondary);
+}
+@media (max-width: 40rem) { .shots { grid-auto-columns: 55%; } }
 
 .cards { display: grid; gap: 0.9rem; margin: 2rem 0; }
 @media (min-width: 40rem) { .cards { grid-template-columns: 1fr 1fr; } }
