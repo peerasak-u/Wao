@@ -35,7 +35,7 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | | Feature |
 | :-: | --- |
 | 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
-| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. |
+| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is the third choice, for Thai on its own. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
@@ -64,7 +64,7 @@ flowchart TB
     end
 
     subgraph APP["Container app"]
-        session["DictationSession<br/>holds the microphone"] --> asr["Typhoon ASR Edge<br/>or OpenThai2.0-ASR"]
+        session["DictationSession<br/>holds the microphone"] --> asr["Typhoon ASR Edge,<br/>OpenThai2.0-ASR or Lomasub-open"]
     end
 
     mic -- writes --> cmd
@@ -94,6 +94,7 @@ Bug reports and ideas are welcome, in Thai or English.
 ```sh
 tools/fetch_onnxruntime.sh   # ONNX Runtime 1.32.0 xcframework from Microsoft's NuGet package, pinned by hash
 tools/build_typhoon.sh       # the Typhoon engine as an xcframework, from crates.io, pinned by hash; needs Rust 1.90+
+tools/fetch_whisper.sh       # whisper.cpp's own xcframework release, pinned by hash, for Lomasub-open
 xcodegen generate            # Wao.xcodeproj from project.yml
 open Wao.xcodeproj
 ```
@@ -106,7 +107,7 @@ cd Packages/WaoCore && swift test     # model tests skip unless .model-cache/int
 
 To run the model tests, put `encoder.int8.onnx.data` and the extracted `.asr.zip` in `.model-cache/int8`.
 For Typhoon's, run `wao-transcribe --fetch-typhoon .model-cache/typhoon-asr-edge`, which downloads it the way the app
-does. `cd native/typhoon && cargo test --release` tests the C ABI.
+does, and for Lomasub-open's, `wao-transcribe --fetch-lomasub .model-cache/lomasub-open`. `cd native/typhoon && cargo test --release` tests the C ABI.
 `tools/reference_transcribe.py` is the Python reference the Swift fixtures in
 `Packages/WaoCore/Tests/WaoCoreTests/Fixtures` come from; `tools/make_samples.sh` regenerates `samples/`.
 
@@ -123,16 +124,16 @@ the Swift beam's exactly (`wao-transcribe` prints `tokens` too).
 
 ## Speech models
 
-| | OpenThai2.0-ASR | Typhoon ASR Edge (default) |
-| --- | --- | --- |
-| Engine | ONNX Runtime | typhoon-asr, a Rust crate, behind the C ABI in `native/typhoon` |
-| Download | 1 GB | 150 MB |
-| English words | heard by the model, favoured from the vocabulary | seldom heard by the model, written from the vocabulary where the keyword verifier is sure (0.8) |
-| Licence of the weights | OpenMDW-1.1 | CC-BY-SA-4.0 |
+| | OpenThai2.0-ASR | Typhoon ASR Edge (default) | Lomasub-open |
+| --- | --- | --- | --- |
+| Engine | ONNX Runtime | typhoon-asr, a Rust crate, behind the C ABI in `native/typhoon` | whisper.cpp b5454, on the CPU |
+| Download | 1 GB | 150 MB | 100 MB (`ggml-lomasub-open-q4_0.bin`, 4-bit) |
+| English words | heard by the model, favoured from the vocabulary | seldom heard by the model, written from the vocabulary where the keyword verifier is sure (0.8) | written in Latin by the model now and then; the vocabulary only fixes their case |
+| Licence of the weights | OpenMDW-1.1 | CC-BY-SA-4.0 | Apache-2.0 |
 
-No weights ship in the app. A chosen model is downloaded from its makers, pinned to a revision and SHA-256 (Typhoon)
-or to its sizes (OpenThai). `SpeechModel` lists the models, `ModelManifest` their files, and `SpeechRecognizer` is
-what both engines look like to `DictationSession`. Until someone chooses, the app uses Typhoon, or OpenThai if that is
+No weights ship in the app. A chosen model is downloaded from its makers, pinned to a revision and SHA-256 (Typhoon,
+Lomasub-open) or to its sizes (OpenThai). `SpeechModel` lists the models, `ModelManifest` their files, and
+`SpeechRecognizer` is what the engines look like to `DictationSession`. Until someone chooses, the app uses Typhoon, or OpenThai if that is
 the only one with anything on the phone.
 
 Typhoon is published as a `.nemo`: an uncompressed tar around a torch checkpoint, which the engine does not read. The
@@ -187,6 +188,12 @@ cd Packages/WaoCore && swift build -c release --product wao-typing-eval
 - **[typhoon-asr](https://github.com/pongib/typhoon-asr-inference) 0.1.1** (Apache-2.0) runs Typhoon and ships inside
   the app, patched by `native/typhoon/engine.patch`. The app downloads its description of the model (configuration,
   tokenizer, keyword verifiers) from the same repository.
+- **Lomasub-open.** [lomasub-open](https://huggingface.co/lomasub/lomasub-open) by **lomasub** (Nawawit Kessaraphong,
+  with Innovative Extremist Co., Ltd.), a fine-tune of OpenAI's Whisper small, released under
+  [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). The app downloads its 4-bit whisper.cpp file from lomasub
+  when you choose it, and uses it unchanged.
+- **[whisper.cpp](https://github.com/ggml-org/whisper.cpp) b5454** (the ggml authors, MIT) runs Lomasub-open and
+  ships inside the app, from its own release build.
 - **[ONNX Runtime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) 1.32.0** (Microsoft, MIT) runs
   the model and ships inside the app.
 - **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The beam search with hotword
@@ -199,13 +206,14 @@ cd Packages/WaoCore && swift build -c release --product wao-typing-eval
   matches the Thai names and keywords in its `annotations/th.xml` and `annotationsDerived/th.xml`.
 
 The app shows all of this, with each licence in full, under เครดิตและสัญญาอนุญาต at the foot of its main screen.
-The texts live in `Packages/WaoCore/Sources/WaoInference/Resources` (the model's notice of origin with OpenMDW-1.1,
-and ONNX Runtime's LICENSE and ThirdPartyNotices, which `tools/fetch_onnxruntime.sh` copies from the NuGet package)
+The texts live in `Packages/WaoCore/Sources/WaoInference/Resources` (each model's notice of origin with its licence,
+ONNX Runtime's LICENSE and ThirdPartyNotices, which `tools/fetch_onnxruntime.sh` copies from the NuGet package, and
+whisper.cpp's LICENSE, which `tools/fetch_whisper.sh` fetches)
 and `Packages/WaoCore/Sources/WaoCore/Resources/THIRD_PARTY_NOTICES` (PoodPim, the typing data and Unicode).
 
 ## License
 
-The code is [MIT](LICENSE). The model, the ONNX Runtime binaries, the typing data and the emoji data keep their
+The code is [MIT](LICENSE). The models, the ONNX Runtime and whisper.cpp binaries, the typing data and the emoji data keep their
 own licences, listed under Credits.
 
 <br>

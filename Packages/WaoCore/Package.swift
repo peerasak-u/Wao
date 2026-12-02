@@ -22,9 +22,11 @@ let package = Package(
         .binaryTarget(name: "onnxruntime", path: "Vendor/onnxruntime.xcframework"),
         // Built by tools/build_typhoon.sh, likewise for the app only. Code, no weights.
         .binaryTarget(name: "WaoTyphoon", path: "Vendor/WaoTyphoon.xcframework"),
+        // From tools/fetch_whisper.sh, likewise for the app only: whisper.cpp, which runs lomasub-open.
+        .binaryTarget(name: "whisper", path: "Vendor/whisper.xcframework"),
         .target(
             name: "WaoInference",
-            dependencies: ["WaoCore", "onnxruntime", "WaoTyphoon"],
+            dependencies: ["WaoCore", "onnxruntime", "WaoTyphoon", "whisper"],
             resources: [.process("Resources")],
             swiftSettings: optimizedInDebug,
             linkerSettings: [

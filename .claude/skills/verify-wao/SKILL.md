@@ -53,7 +53,7 @@ Use snapshot refs or selectors, not coordinates, in the app. Stable handles in t
 | `id=result-text` | Mic-test transcription text |
 | `id=session-toggle` | Keyboard session pill (`เปิด` / `ปิด`) |
 | `id=vocabulary-card` | Opens คลังคำศัพท์ |
-| `id=model-openthai2.0-asr-streaming-int8`, `id=model-typhoon-asr-edge` | Choose a speech model |
+| `id=model-openthai2.0-asr-streaming-int8`, `id=model-typhoon-asr-edge`, `id=model-lomasub-open` | Choose a speech model |
 | `id=model-remove` | Cancel the chosen model's download, or delete it |
 | `id=credits-footer` | Opens เครดิต |
 | `id=import-summary` | Import preview line in นำเข้าหลายคำ |

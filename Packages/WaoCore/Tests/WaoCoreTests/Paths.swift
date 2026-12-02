@@ -27,6 +27,16 @@ enum Paths {
         }
         return url
     }
+
+    /// lomasub-open laid out as the app lays it out, from `WAO_LOMASUB_DIR` or `.model-cache/lomasub-open`.
+    static func lomasubDirectory() throws -> URL {
+        let url = ProcessInfo.processInfo.environment["WAO_LOMASUB_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? repo.appendingPathComponent(".model-cache/lomasub-open")
+        guard FileManager.default.fileExists(atPath: url.appendingPathComponent("ggml-lomasub-open-q4_0.bin").path) else {
+            throw XCTSkip("no lomasub-open model at \(url.path); wao-transcribe --fetch-lomasub puts it there")
+        }
+        return url
+    }
 }
 
 struct ReferenceFixture: Decodable {
