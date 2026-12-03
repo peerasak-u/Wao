@@ -5,10 +5,13 @@ final class NoticeTests: XCTestCase {
     func testEveryNoticeShipsWithItsLicence() {
         XCTAssertTrue(Notice.openThaiASR.text().contains("OpenMDW License Agreement, version 1.1"))
         XCTAssertTrue(Notice.openThaiASR.text().contains("iApp Technology"))
+        XCTAssertTrue(Notice.openThaiASR.text().contains("9f142a43e4d35a422c1c7dac40772ef707387ebc"))
+        XCTAssertTrue(Notice.openThaiASR.text().contains("OpenThai2.1-ASR-Streaming-20261202/tree/v2.0"))
         XCTAssertTrue(Notice.onnxRuntime.text().contains("Copyright (c) Microsoft Corporation"))
         XCTAssertTrue(Notice.onnxRuntimeThirdParty.text().contains("THIRD PARTY SOFTWARE NOTICES"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("Attribution-ShareAlike 4.0 International"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("typhoon-ai"))
+        XCTAssertTrue(Notice.typhoonASR.text().contains("Typhoon ASR Edge by pongib"))
         XCTAssertTrue(Notice.typhoonEngine.text().contains("typhoon-asr 0.1.1, Apache-2.0"))
         XCTAssertTrue(Notice.typhoonEngine.text().contains("Apache License"))
         XCTAssertTrue(Notice.lomasubOpen.text().contains("Apache License"))

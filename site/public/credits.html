@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>เครดิตและสัญญาอนุญาต · เว่า</title>
+  <meta name="description" content="โมเดลถอดเสียง ตัวรันโมเดล และข้อมูลที่เว่าใช้ พร้อมสัญญาอนุญาต · The models, runtimes and data Wao uses, with their licences.">
+  <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Itim&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a class="brand" href="./"><picture><source srcset="icon-dark.png" media="(prefers-color-scheme: dark)"><img src="icon.png" alt=""></picture>เว่า</a>
+    <a href="support">ช่วยเหลือ</a>
+    <a href="privacy">ความเป็นส่วนตัว</a>
+    <a href="#en">English</a>
+  </nav>
+
+  <h1 class="page">เครดิตและสัญญาอนุญาต</h1>
+  <p class="updated">ปรับปรุงล่าสุด 3 ธันวาคม 2569</p>
+
+  <p><strong>เว่าถอดเสียงด้วยโมเดลเปิด</strong> ไม่มีโมเดลไหนรวมไว้ในแอป แอปดาวน์โหลดโมเดลที่คุณเลือกจากผู้พัฒนาโดยตรง ล็อกไว้ที่รุ่นไฟล์ที่ระบุ ในแอปดูสัญญาอนุญาตฉบับเต็มของทุกรายการได้ที่ "เครดิตและสัญญาอนุญาต" ท้ายหน้าแรก</p>
+
+  <h2>โมเดลถอดเสียง</h2>
+  <div class="cards credits">
+    <div class="card">
+      <h3>Typhoon ASR Edge <span class="tag">ค่าเริ่มต้น</span></h3>
+      <p class="by">Typhoon (typhoon-ai) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+      <p>ประมาณ 150 MB ดาวน์โหลดจาก typhoon-ai (รุ่น <code>da33d5b</code>) แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล ค่าตั้ง ตัวตัดคำ และตัวตรวจคำจากคลังคำศัพท์ ดัดแปลงจาก Typhoon ASR Edge โดย pongib (typhoon-asr-inference, รุ่น <code>b224881</code>) ใช้สัญญาอนุญาต CC BY-SA 4.0 เช่นกัน</p>
+      <p class="links"><a href="https://huggingface.co/typhoon-ai/typhoon-asr-edge">Hugging Face</a> · <a href="https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge">typhoon-asr-inference</a></p>
+    </div>
+    <div class="card">
+      <h3>OpenThai2.0-ASR-Streaming</h3>
+      <p class="by">iApp Technology ร่วมกับ AIEAT · <a href="https://openmdw.ai/license/1-1/">OpenMDW-1.1</a> (รุ่น 2.0)</p>
+      <p>ประมาณ 1 GB ไฟล์ ONNX (int8) ของ iApp (รุ่น <code>9f142a4</code>) ส่วนหนึ่งของโครงการ OpenThai สร้างบน Nemotron ASR streaming ของ NVIDIA เว่าใช้รุ่น 2.0 เท่านั้น รุ่น 2.1 ใช้สัญญาอนุญาตอื่น</p>
+      <p class="links"><a href="https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc">Hugging Face · ONNX</a> · <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0">Hugging Face · NeMo (รุ่น 2.0)</a></p>
+    </div>
+    <div class="card">
+      <h3>Lomasub-open</h3>
+      <p class="by">lomasub (Nawawit Kessaraphong) ร่วมกับ Innovative Extremist · <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a></p>
+      <p>ประมาณ 100 MB ปรับจาก Whisper small ของ OpenAI ไฟล์ 4 บิตสำหรับ whisper.cpp ของ lomasub (รุ่น <code>59c72db</code>) ใช้ตามที่เผยแพร่ ไม่ได้แก้ไข</p>
+      <p class="links"><a href="https://huggingface.co/lomasub/lomasub-open">Hugging Face</a></p>
+    </div>
+  </div>
+
+  <h2>ตัวรันโมเดล</h2>
+  <p>ฝังอยู่ในแอป เป็นโค้ด ไม่มีน้ำหนักโมเดล</p>
+  <div class="cards credits">
+    <div class="card">
+      <h3>typhoon-asr 0.1.1</h3>
+      <p class="by">pongib · <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a></p>
+      <p>รัน Typhoon ASR Edge และใส่คำจากคลังคำศัพท์ ปรับแก้ให้ทำงานบน iOS</p>
+      <p class="links"><a href="https://github.com/pongib/typhoon-asr-inference">GitHub</a></p>
+    </div>
+    <div class="card">
+      <h3>whisper.cpp b5454</h3>
+      <p class="by">The ggml authors · MIT</p>
+      <p>รัน Lomasub-open บน CPU ของเครื่อง</p>
+      <p class="links"><a href="https://github.com/ggml-org/whisper.cpp">GitHub</a></p>
+    </div>
+    <div class="card">
+      <h3>ONNX Runtime 1.32.0</h3>
+      <p class="by">Microsoft · MIT</p>
+      <p>รัน OpenThai2.0-ASR บนเครื่อง</p>
+      <p class="links"><a href="https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0">NuGet</a></p>
+    </div>
+  </div>
+
+  <h2>โค้ด ข้อมูล และฟอนต์</h2>
+  <div class="cards credits">
+    <div class="card">
+      <h3>PoodPim</h3>
+      <p class="by">Thirawat Sutalungka · MIT</p>
+      <p>การถอดรหัส การเกลาข้อความ และรายการคำเริ่มต้น ดัดแปลงมาจาก PoodPim</p>
+      <p class="links"><a href="https://github.com/thirawat/PoodPim">GitHub</a></p>
+    </div>
+    <div class="card">
+      <h3>ข้อความภาษาไทยสำหรับแป้นพิมพ์</h3>
+      <p class="by">Common Voice · wisesight-sentiment · PyThaiNLP · CC0</p>
+      <p>สถิติตัวอักษรและรายการคำ ใช้เดาปุ่มที่ตั้งใจกดและแนะนำคำ</p>
+      <p class="links"><a href="https://github.com/common-voice/common-voice">Common Voice</a> · <a href="https://github.com/PyThaiNLP/wisesight-sentiment">wisesight-sentiment</a> · <a href="https://github.com/PyThaiNLP/pythainlp">PyThaiNLP</a></p>
+    </div>
+    <div class="card">
+      <h3>Unicode Emoji 15.0 และ CLDR 47</h3>
+      <p class="by">Unicode, Inc. · Unicode License V3</p>
+      <p>อีโมจิ ชื่อ สีผิว และคำค้นภาษาไทยในแป้นอีโมจิ</p>
+      <p class="links"><a href="https://www.unicode.org/Public/emoji/15.0/emoji-test.txt">emoji-test.txt</a> · <a href="https://github.com/unicode-org/cldr">CLDR</a></p>
+    </div>
+    <div class="card">
+      <h3>ฟอนต์ Anuphan และ Itim</h3>
+      <p class="by">Cadson Demak · <a href="https://scripts.sil.org/OFL">SIL Open Font License 1.1</a></p>
+      <p>Anuphan เป็นตัวอักษรหลักของแอปและเว็บนี้ Itim ใช้กับโน้ตลายมือ</p>
+      <p class="links"><a href="https://github.com/cadsondemak/Anuphan">Anuphan</a> · <a href="https://github.com/cadsondemak/itim">Itim</a></p>
+    </div>
+  </div>
+
+  <p>โค้ดของเว่าใช้สัญญาอนุญาต <a href="https://github.com/peerasak-u/Wao/blob/main/LICENSE">MIT</a> ข้อความสัญญาอนุญาตทั้งหมดอยู่ใน<a href="https://github.com/peerasak-u/Wao#credits">ซอร์สโค้ดบน GitHub</a> เว่าไม่ได้รับการรับรองจากผู้พัฒนาโมเดลรายใด</p>
+
+  <section class="lang" id="en" lang="en">
+    <h1 class="page">Credits and licences</h1>
+    <p class="updated">Last updated 3 December 2026</p>
+
+    <p><strong>Wao transcribes with open models.</strong> None ships in the app: it downloads the model you choose straight from its makers, pinned to a revision. In the app, every licence is shown in full under เครดิตและสัญญาอนุญาต at the foot of the main screen.</p>
+
+    <h2>Speech models</h2>
+    <ul>
+      <li><strong>Typhoon ASR Edge</strong> (default, about 150 MB) by Typhoon (typhoon-ai), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, revision <code>da33d5b</code>. The app rearranges its tensors, unaltered, on the phone. Its configuration, tokenizer and keyword verifiers are derived from Typhoon ASR Edge by pongib (<a href="https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge">typhoon-asr-inference</a>, revision <code>b224881</code>), also under CC BY-SA 4.0. <a href="https://huggingface.co/typhoon-ai/typhoon-asr-edge">Hugging Face</a></li>
+      <li><strong>OpenThai2.0-ASR-Streaming</strong> (about 1 GB) by iApp Technology, launched with AIEAT, <a href="https://openmdw.ai/license/1-1/">OpenMDW-1.1</a> (version 2.0). The int8 ONNX export at revision <code>9f142a4</code>, built on NVIDIA's Nemotron ASR streaming model. Wao uses version 2.0 only; version 2.1 is under other terms. <a href="https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc">ONNX</a> · <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0">NeMo (version 2.0)</a></li>
+      <li><strong>Lomasub-open</strong> (about 100 MB) by lomasub (Nawawit Kessaraphong, with Innovative Extremist Co., Ltd.), <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a>, a fine-tune of OpenAI's Whisper small. Its 4-bit whisper.cpp file at revision <code>59c72db</code>, used unchanged. <a href="https://huggingface.co/lomasub/lomasub-open">Hugging Face</a></li>
+    </ul>
+
+    <h2>Runtimes</h2>
+    <ul>
+      <li><strong>typhoon-asr 0.1.1</strong> (pongib, Apache-2.0) runs Typhoon ASR Edge, patched for iOS. <a href="https://github.com/pongib/typhoon-asr-inference">GitHub</a></li>
+      <li><strong>whisper.cpp b5454</strong> (the ggml authors, MIT) runs Lomasub-open. <a href="https://github.com/ggml-org/whisper.cpp">GitHub</a></li>
+      <li><strong>ONNX Runtime 1.32.0</strong> (Microsoft, MIT) runs OpenThai2.0-ASR. <a href="https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0">NuGet</a></li>
+    </ul>
+
+    <h2>Code, data and fonts</h2>
+    <ul>
+      <li><strong>PoodPim</strong> (Thirawat Sutalungka, MIT): beam search, text clean-up and default word lists. <a href="https://github.com/thirawat/PoodPim">GitHub</a></li>
+      <li><strong>Typing data</strong> (CC0): Common Voice Thai sentences, wisesight-sentiment and PyThaiNLP.</li>
+      <li><strong>Unicode Emoji 15.0 and CLDR 47</strong> (Unicode, Inc., Unicode License V3): the emoji keyboard and its Thai search.</li>
+      <li><strong>Anuphan and Itim</strong> (Cadson Demak, <a href="https://scripts.sil.org/OFL">SIL Open Font License 1.1</a>).</li>
+    </ul>
+
+    <p>Wao's own code is <a href="https://github.com/peerasak-u/Wao/blob/main/LICENSE">MIT</a>. The full licence texts are in the <a href="https://github.com/peerasak-u/Wao#credits">source on GitHub</a>. No model maker endorses Wao.</p>
+  </section>
+
+  <footer><a href="./">เว่า · Wao</a></footer>
+</main>
+</body>
+</html>

@@ -35,7 +35,7 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | | Feature |
 | :-: | --- |
 | 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
-| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is the third choice, for Thai on its own. |
+| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is the third choice, for Thai on its own. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
@@ -131,8 +131,9 @@ the Swift beam's exactly (`wao-transcribe` prints `tokens` too).
 | English words | heard by the model, favoured from the vocabulary | seldom heard by the model, written from the vocabulary where the keyword verifier is sure (0.8) | written in Latin by the model now and then; the vocabulary only fixes their case |
 | Licence of the weights | OpenMDW-1.1 | CC-BY-SA-4.0 | Apache-2.0 |
 
-No weights ship in the app. A chosen model is downloaded from its makers, pinned to a revision and SHA-256 (Typhoon,
-Lomasub-open) or to its sizes (OpenThai). `SpeechModel` lists the models, `ModelManifest` their files, and
+No weights ship in the app. A chosen model is downloaded from its makers, pinned to a revision, and checked by SHA-256
+(Typhoon, Lomasub-open) or by its sizes (OpenThai). `SpeechModel` lists the models, `ModelManifest` their files,
+`ModelCredit` (`SpeechModel.credit`) their makers, licences, links, notices and pinned revisions, and
 `SpeechRecognizer` is what the engines look like to `DictationSession`. Until someone chooses, the app uses Typhoon, or OpenThai if that is
 the only one with anything on the phone.
 
@@ -150,6 +151,25 @@ report the span instead and `KeywordSplice` writes the word. A vocabulary word m
 ```sh
 wao-transcribe --engine typhoon --hotwords words.txt --memory *.wav
 ```
+
+### Adding a model
+
+A model is only added once its licence is credited everywhere Wao names its models. Read the licence first: a
+revenue-gated or "community" licence (such as OpenThai 2.1's) is not one to ship without written terms from the maker,
+and a share-alike one (such as Typhoon's CC-BY-SA-4.0) rules out bundling the weights in the app.
+
+1. **Manifest.** Pin every download URL to a revision (`/resolve/<commit>/`, never `main`), with a SHA-256 where the
+   source publishes one.
+2. **Notice.** Add `<Model>-LICENSE.txt` to `Packages/WaoCore/Sources/WaoInference/Resources`: where the files come
+   from and at which revision, the makers and their citation, what the app changes, no endorsement, and the licence in
+   full. Add a `Notice` case and its title in `App/CreditsView.swift`.
+3. **Credit.** Fill in the model's `ModelCredit` in `SpeechModel.credit`. `ModelCreditTests` fails until the notice
+   names the licence and every pinned revision, and every manifest URL is pinned to one of them; assert anything else
+   the licence requires in `NoticeTests`.
+4. **README.** The feature table, [Speech models](#speech-models) and [Credits](#credits).
+5. **Website.** `site/public/credits.html`, and the download sizes in `site/public/privacy.html`, in both languages.
+6. **App Store.** The speech-recognition credit line at the end of the description in every
+   `metadata/version/*/*.json`.
 
 ## Typing model
 
@@ -176,26 +196,29 @@ cd Packages/WaoCore && swift build -c release --product wao-typing-eval
 
 ## Credits
 
-- **Speech recognition model.** [OpenThai2.0-ASR-Streaming](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming)
+- **OpenThai2.0-ASR-Streaming.** [Version 2.0](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0)
   by **iApp Technology**, launched with **AIEAT** and released free under
-  [OpenMDW-1.1](https://openmdw.ai/license/1-1/). It is part of OpenThai (formerly OpenThaiGPT) and built on NVIDIA's
-  Nemotron ASR streaming model. The app downloads the int8 files of its ONNX export,
-  [iapp/OpenThai2.0-ASR-Streaming-ONNX](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX), when you choose it.
-  Thank you to iApp and AIEAT for opening it up.
+  [OpenMDW-1.1](https://openmdw.ai/license/1-1/) (version 2.0). It is part of OpenThai (formerly OpenThaiGPT) and built
+  on NVIDIA's Nemotron ASR streaming model. The app downloads the int8 files of its ONNX export,
+  [iapp/OpenThai2.0-ASR-Streaming-ONNX](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc)
+  at revision `9f142a4`, when you choose it. Version 2.1 is under the OpenThai Community License 1.0 instead, and the
+  app does not use it. Thank you to iApp and AIEAT for opening it up.
 - **Typhoon ASR Edge.** [typhoon-asr-edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by **Typhoon**
   (typhoon-ai), released under [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app downloads it
-  from typhoon-ai at setup, and rearranges its tensors, unaltered, on the phone.
+  from typhoon-ai at setup (revision `da33d5b`), and rearranges its tensors, unaltered, on the phone. Its configuration,
+  tokenizer and keyword verifiers in the engine's format are derived from Typhoon ASR Edge by **pongib**
+  ([typhoon-asr-inference](https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge),
+  revision `b224881`), under CC-BY-SA-4.0 as well, and the app downloads them unchanged.
 - **[typhoon-asr](https://github.com/pongib/typhoon-asr-inference) 0.1.1** (Apache-2.0) runs Typhoon and ships inside
-  the app, patched by `native/typhoon/engine.patch`. The app downloads its description of the model (configuration,
-  tokenizer, keyword verifiers) from the same repository.
+  the app, patched by `native/typhoon/engine.patch`.
 - **Lomasub-open.** [lomasub-open](https://huggingface.co/lomasub/lomasub-open) by **lomasub** (Nawawit Kessaraphong,
   with Innovative Extremist Co., Ltd.), a fine-tune of OpenAI's Whisper small, released under
   [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). The app downloads its 4-bit whisper.cpp file from lomasub
-  when you choose it, and uses it unchanged.
+  (revision `59c72db`) when you choose it, and uses it unchanged.
 - **[whisper.cpp](https://github.com/ggml-org/whisper.cpp) b5454** (the ggml authors, MIT) runs Lomasub-open and
   ships inside the app, from its own release build.
 - **[ONNX Runtime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) 1.32.0** (Microsoft, MIT) runs
-  the model and ships inside the app.
+  OpenThai2.0-ASR and ships inside the app.
 - **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The beam search with hotword
   biasing, the text clean-up and the default vocabulary and corrections lists are adapted from it.
 - **Typing data** (CC0). Common Voice Thai sentences, wisesight-sentiment and PyThaiNLP's word list and Thai
@@ -205,7 +228,8 @@ cd Packages/WaoCore && swift build -c release --product wao-typing-eval
 - **[Unicode CLDR 47](https://github.com/unicode-org/cldr)** (Unicode, Inc., Unicode License V3). Emoji search
   matches the Thai names and keywords in its `annotations/th.xml` and `annotationsDerived/th.xml`.
 
-The app shows all of this, with each licence in full, under เครดิตและสัญญาอนุญาต at the foot of its main screen.
+The app shows all of this, with each licence in full, under เครดิตและสัญญาอนุญาต at the foot of its main screen,
+and so does the website's [credits page](site/public/credits.html).
 The texts live in `Packages/WaoCore/Sources/WaoInference/Resources` (each model's notice of origin with its licence,
 ONNX Runtime's LICENSE and ThirdPartyNotices, which `tools/fetch_onnxruntime.sh` copies from the NuGet package, and
 whisper.cpp's LICENSE, which `tools/fetch_whisper.sh` fetches)

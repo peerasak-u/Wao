@@ -18,8 +18,15 @@ reads. The converted files stay on your phone.
 
 The model's configuration and tokenizer in the engine's format, and the keyword
 verifiers, are downloaded from the engine's repository
-(https://github.com/pongib/typhoon-asr-inference, Apache-2.0). The app has no
-endorsement from Typhoon.
+(https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge),
+at revision b22488108e9bd7123aa94327f377cf78fa41d2dc. They are derived from
+Typhoon ASR Edge by pongib (typhoon-asr-inference), who exported the
+configuration and tokenizer and fitted the keyword verifiers to these weights,
+and are licensed under CC-BY-SA-4.0, the licence of the model they come from,
+not under the Apache-2.0 licence of the engine's code. The app uses them
+unchanged.
+
+The app has no endorsement from Typhoon or pongib.
 
 =======================================================================
 

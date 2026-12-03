@@ -27,7 +27,7 @@ struct CreditsFooter: View {
     private var link: some View {
         NavigationLink(value: CreditsRoute.credits) {
             VStack(spacing: 6) {
-                Text(model.speechModel.credit)
+                Text(model.speechModel.footerCredit)
                     .foregroundStyle(Palette.secondary)
                 Text("เครดิตและสัญญาอนุญาต")
                     .foregroundStyle(Palette.ink)
@@ -92,20 +92,24 @@ struct AppVersionLabel: View {
 }
 
 private struct CreditsScreen: View {
+    @EnvironmentObject private var model: AppModel
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                ModelCredit()
-                Credit(
-                    title: "Typhoon ASR Edge",
-                    byline: "Typhoon (typhoon-ai) · CC-BY-SA-4.0",
-                    detail: "โมเดลถอดเสียงเริ่มต้น ดาวน์โหลดจาก typhoon-ai โดยตรงตอนตั้งค่า ไม่ได้รวมไว้ในแอป แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล",
-                    links: [
-                        .web("Hugging Face · typhoon-asr-edge", "https://huggingface.co/typhoon-ai/typhoon-asr-edge"),
-                        .web("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
-                        .licence("สัญญาอนุญาตและที่มา", .typhoonASR),
-                    ]
-                )
+                ActiveModelCredit(speechModel: model.speechModel)
+                SectionTitle("โมเดลถอดเสียง")
+                ForEach(SpeechModel.allCases, id: \.self) { choice in
+                    let credit = choice.credit
+                    Credit(
+                        title: credit.title,
+                        byline: choice == model.speechModel ? "\(credit.byline) · ใช้อยู่" : credit.byline,
+                        detail: credit.summary,
+                        links: credit.links.map { .web($0.title, $0.url.absoluteString) }
+                            + [.licence("สัญญาอนุญาตและที่มา", credit.notice)]
+                    )
+                }
+                SectionTitle("ตัวรันโมเดล")
                 Credit(
                     title: "typhoon-asr 0.1.1",
                     byline: "typhoon-asr-inference · Apache-2.0",
@@ -113,15 +117,6 @@ private struct CreditsScreen: View {
                     links: [
                         .web("GitHub", "https://github.com/pongib/typhoon-asr-inference"),
                         .licence("Apache-2.0 และ third-party notices", .typhoonEngine),
-                    ]
-                )
-                Credit(
-                    title: "Lomasub-open",
-                    byline: "lomasub · Apache-2.0",
-                    detail: "โมเดลถอดเสียงภาษาไทย ปรับจาก Whisper small ของ OpenAI ดาวน์โหลดไฟล์ whisper.cpp ของ lomasub โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป และไม่ได้แก้ไขไฟล์",
-                    links: [
-                        .web("Hugging Face · lomasub-open", "https://huggingface.co/lomasub/lomasub-open"),
-                        .licence("สัญญาอนุญาตและที่มา", .lomasubOpen),
                     ]
                 )
                 Credit(
@@ -136,13 +131,14 @@ private struct CreditsScreen: View {
                 Credit(
                     title: "ONNX Runtime 1.32.0",
                     byline: "Microsoft · MIT",
-                    detail: "รันโมเดลบนเครื่อง ฝังอยู่ในแอป",
+                    detail: "รันโมเดล OpenThai2.0-ASR บนเครื่อง ฝังอยู่ในแอป",
                     links: [
                         .web("NuGet · Microsoft.ML.OnnxRuntime", "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0"),
                         .licence("สัญญาอนุญาต MIT", .onnxRuntime),
                         .licence("Third-party notices", .onnxRuntimeThirdParty),
                     ]
                 )
+                SectionTitle("โค้ดและข้อมูล")
                 Credit(
                     title: "PoodPim",
                     byline: "Thirawat Sutalungka · MIT",
@@ -202,39 +198,57 @@ private struct CreditsScreen: View {
     }
 }
 
-private struct ModelCredit: View {
+/// The model in use, credited in full. Every model, this one included, is also listed below it.
+private struct ActiveModelCredit: View {
+    let speechModel: SpeechModel
+
     var body: some View {
+        let credit = speechModel.credit
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("โมเดลถอดเสียง")
+                Text("โมเดลถอดเสียงที่ใช้อยู่")
                     .font(.ink(13, .medium))
                     .foregroundStyle(Palette.tertiary)
-                Text("OpenThai2.0-ASR-Streaming")
+                Text(credit.title)
                     .font(.ink(24, .bold))
-                Text("โดย iApp Technology")
+                Text("โดย \(credit.maker)")
                     .font(.ink(15, .medium))
                     .foregroundStyle(Palette.secondary)
             }
-            Text("ขอบคุณ iApp Technology และ AIEAT ที่เปิดโมเดลถอดเสียงภาษาไทยให้ใช้ฟรี")
+            Text(credit.thanks)
                 .font(.ink(17, .medium))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 10) {
-                Fact("ผู้พัฒนา", "iApp Technology (iApp) เปิดตัวร่วมกับ AIEAT")
-                Fact("โครงการ", "OpenThai (เดิมคือ OpenThaiGPT)")
-                Fact("พื้นฐาน", "Nemotron ASR streaming ของ NVIDIA")
-                Fact("ไฟล์ที่ใช้", "iapp/OpenThai2.0-ASR-Streaming-ONNX (int8) ดาวน์โหลดเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป")
-                Fact("สัญญาอนุญาต", "OpenMDW-1.1")
+                ForEach(credit.facts.indices, id: \.self) { i in
+                    Fact(credit.facts[i].0, credit.facts[i].1)
+                }
+                Fact("สัญญาอนุญาต", credit.licence)
+                Fact("รุ่นไฟล์", credit.sources.map { "\($0.repository) @ \($0.revision.prefix(7))" }.joined(separator: "\n"))
             }
-            Links(links: [
-                .web("Hugging Face · ONNX", "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX"),
-                .web("Hugging Face · NeMo", "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming"),
-                .web("OpenMDW-1.1 · openmdw.ai", "https://openmdw.ai/license/1-1/"),
-                .licence("สัญญาอนุญาตและที่มา", .openThaiASR),
-            ])
+            Links(links: credit.links.map { .web($0.title, $0.url.absoluteString) }
+                + [.licence("สัญญาอนุญาตและที่มา", credit.notice)])
         }
         .padding(20)
         .card(lit: true)
+        .accessibilityIdentifier("credits-active-model")
+    }
+}
+
+private struct SectionTitle: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.ink(13, .medium))
+            .foregroundStyle(Palette.tertiary)
+            .padding(.top, 8)
+            .padding(.horizontal, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
