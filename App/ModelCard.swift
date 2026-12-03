@@ -38,7 +38,7 @@ struct ModelCard: View {
                     RadioMark(on: chosen)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(choice.title).font(.ink(16, .medium))
-                        Text("\(choice.maker) · \(choice.size)\n\(choice.strength)")
+                        Text("\(choice.maker) · \(choice.size)\n\(choice.strength) · \(choice.credit.licence)")
                             .font(.ink(13))
                             .foregroundStyle(Palette.secondary)
                             .multilineTextAlignment(.leading)
@@ -104,21 +104,8 @@ private struct RadioMark: View {
 }
 
 extension SpeechModel {
-    var title: String {
-        switch self {
-        case .openThai: "OpenThai2.0 ASR"
-        case .typhoonEdge: "Typhoon ASR Edge"
-        case .lomasubOpen: "Lomasub-open"
-        }
-    }
-
-    var maker: String {
-        switch self {
-        case .openThai: "iApp Technology"
-        case .typhoonEdge: "Typhoon (typhoon-ai)"
-        case .lomasubOpen: "lomasub"
-        }
-    }
+    var title: String { credit.title }
+    var maker: String { credit.maker }
 
     var size: String {
         switch self {
@@ -131,16 +118,11 @@ extension SpeechModel {
     var strength: String {
         switch self {
         case .openThai: "ไทยปนอังกฤษ"
-        case .typhoonEdge: "แนะนำ · เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์ · CC-BY-SA-4.0"
-        case .lomasubOpen: "Whisper small ปรับมาสำหรับภาษาไทย แม่นกับภาษาไทยล้วน ไม่ใช้คลังคำศัพท์ · Apache-2.0"
+        case .typhoonEdge: "แนะนำ · เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์"
+        case .lomasubOpen: "Whisper small ปรับมาสำหรับภาษาไทย แม่นกับภาษาไทยล้วน ไม่ใช้คลังคำศัพท์"
         }
     }
 
-    var credit: String {
-        switch self {
-        case .openThai: "ถอดเสียงด้วย OpenThai2.0-ASR · iApp Technology"
-        case .typhoonEdge: "ถอดเสียงด้วย Typhoon ASR Edge · typhoon-ai · CC-BY-SA-4.0"
-        case .lomasubOpen: "ถอดเสียงด้วย Lomasub-open · lomasub · Apache-2.0"
-        }
-    }
+    /// The main screen's footer line, for the model in use.
+    var footerCredit: String { "ถอดเสียงด้วย \(credit.title) · \(credit.maker) · \(credit.licence)" }
 }

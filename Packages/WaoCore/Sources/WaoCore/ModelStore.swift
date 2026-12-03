@@ -75,8 +75,9 @@ public struct ModelManifest: Sendable {
     public var archiveEntries: [String: UInt64] { packed[0].outputs }
     public var files: [RemoteFile] { kept + packed.map(\.file) }
 
+    /// Pinned to the revision released under OpenMDW-1.1, so a relicence upstream cannot change what users download.
     public static let openThaiInt8: ModelManifest = {
-        let base = URL(string: "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/resolve/main/")!
+        let base = URL(string: "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/resolve/9f142a43e4d35a422c1c7dac40772ef707387ebc/")!
         return ModelManifest(
             weights: RemoteFile(
                 name: "encoder.int8.onnx.data", url: base.appendingPathComponent("encoder.int8.onnx.data"),
