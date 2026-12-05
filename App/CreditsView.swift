@@ -13,37 +13,6 @@ enum CreditsRoute: Hashable {
     }
 }
 
-/// On the main screen itself, so the model's makers are credited without anyone opening a menu.
-struct CreditsFooter: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        VStack(spacing: 4) {
-            link
-            AppVersionLabel()
-        }
-    }
-
-    private var link: some View {
-        NavigationLink(value: CreditsRoute.credits) {
-            VStack(spacing: 6) {
-                Text(model.speechModel.footerCredit)
-                    .foregroundStyle(Palette.secondary)
-                Text("เครดิตและสัญญาอนุญาต")
-                    .foregroundStyle(Palette.ink)
-                    .underline()
-            }
-            .font(.ink(13))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressable())
-        .accessibilityIdentifier("credits-footer")
-    }
-}
-
 struct AppVersion {
     let marketing: String
     let build: String

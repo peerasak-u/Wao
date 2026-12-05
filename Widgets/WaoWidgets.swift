@@ -11,34 +11,21 @@ struct WaoWidgets: WidgetBundle {
     }
 }
 
+/// iOS shows a Live Activity on the Lock Screen whenever it shows one in the Dynamic Island, so the Lock Screen
+/// gets one slim row: the app's icon, the phase, and a single way to close.
 struct SessionActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WaoSessionAttributes.self) { context in
-            HStack(spacing: 14) {
-                WaoIcon(size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("เว่า").font(.headline)
-                    Text(context.state.phase.title).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer()
-                SessionButtons()
-            }
-            .padding(16)
-            .activityBackgroundTint(Color.black.opacity(0.85))
-            .foregroundStyle(.white)
+            SessionRow(phase: context.state.phase, iconSize: 38)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .activityBackgroundTint(Color.black.opacity(0.85))
+                .foregroundStyle(.white)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    WaoIcon(size: 40).padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 2) {
-                        Text("เว่า").font(.headline)
-                        Text(context.state.phase.title).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    SessionButtons().padding(.top, 6)
+                    SessionRow(phase: context.state.phase, iconSize: 42)
+                        .padding(.horizontal, 4)
                 }
             } compactLeading: {
                 WaoIcon(size: 22)
@@ -52,22 +39,38 @@ struct SessionActivityWidget: Widget {
     }
 }
 
-/// "Open again" is always offered: the app may have been killed in the background, and only the Live Activity
-/// is left to say so.
-private struct SessionButtons: View {
+/// Tapping the row opens the mic again in the background, for an app iOS killed while the Live Activity stayed up;
+/// the one button closes the session.
+private struct SessionRow: View {
+    let phase: WaoSessionAttributes.ContentState.Phase
+    let iconSize: CGFloat
+
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button(intent: StartSessionIntent()) {
-                Label("เปิดไมค์ใหม่", systemImage: "arrow.clockwise")
+                HStack(spacing: 12) {
+                    WaoIcon(size: iconSize)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("เว่า").font(.headline)
+                        Text(phase.title).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            .tint(.white)
+            .buttonStyle(.plain)
             Button(intent: EndSessionIntent()) {
-                Label("ปิด", systemImage: "xmark")
+                Text("ปิด")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 7)
+                    .background(.white.opacity(0.16), in: Capsule())
             }
-            .tint(.gray)
+            .buttonStyle(.plain)
         }
-        .font(.subheadline.weight(.medium))
-        .buttonStyle(.bordered)
     }
 }
 
@@ -84,15 +87,19 @@ private struct WaoIcon: View {
     }
 }
 
+/// Nothing while waiting: iOS puts its own orange dot beside the island while the mic is open.
 private struct PhaseMark: View {
     let phase: WaoSessionAttributes.ContentState.Phase
 
     var body: some View {
         switch phase {
         case .ready:
-            Circle().fill(.white.opacity(0.85)).frame(width: 7, height: 7)
+            EmptyView()
         case .listening:
-            Image(systemName: "waveform").foregroundStyle(.orange).symbolEffect(.variableColor.iterative)
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.white)
+                .symbolEffect(.variableColor.iterative)
+                .accessibilityLabel("กำลังฟัง")
         case .transcribing:
             ProgressView().tint(.white).controlSize(.mini)
         }
@@ -102,7 +109,7 @@ private struct PhaseMark: View {
 private extension WaoSessionAttributes.ContentState.Phase {
     var title: String {
         switch self {
-        case .ready: "พร้อมฟังจากคีย์บอร์ด"
+        case .ready: "พร้อมฟัง"
         case .listening: "กำลังฟัง"
         case .transcribing: "กำลังถอดเสียง"
         }

@@ -12,8 +12,9 @@ On first launch the app has no model. Setup step 1 downloads the chosen model: T
 
 ## How to get to it (user POV)
 
-- Open เว่า for the first time; the `ตั้งค่า` card's step 1 `โมเดลถอดเสียง` shows `ดาวน์โหลด` and `แนะนำให้ต่อ Wi-Fi · ดาวน์โหลดครั้งเดียว`.
-- From the hero panel's `ไปที่ขั้นที่ 1` when the model is missing.
+- Open เว่า for the first time; the home screen shows `ยังเว่าไม่ได้, ขาดโมเดลถอดเสียง` and `โหลดโมเดล <size>`, then the progress strokes, `<n> / <n> MB` and `หยุด`.
+- ตั้งค่า › ติดตั้ง (`id=settings-setup`): step 1 `โมเดลถอดเสียง` shows `ดาวน์โหลด` and `แนะนำให้ต่อ Wi-Fi · ดาวน์โหลดครั้งเดียว`.
+- From ลองพูด's `ไปที่ขั้นที่ 1` when the model is missing.
 
 ## Driving it with agent-device
 
@@ -22,7 +23,7 @@ Preconditions:
 - `$S prepare $U --no-model` (removes every model), app relaunched, and `id=model-openthai2.0-asr-streaming-int8` pressed. The steps below are for OpenThai; `model-choice.md` downloads Typhoon.
 - Network access to huggingface.co. The full OpenThai download is about 1 GB.
 
-- **Missing.** Capture `01-missing.*`: step 1 shows `ดาวน์โหลด`; the hero shows `ไปที่ขั้นที่ 1`.
+- **Missing.** Capture `01-missing.*`: ตั้งค่า › ติดตั้ง step 1 shows `ดาวน์โหลด`; the home screen shows `ยังเว่าไม่ได้, ขาดโมเดลถอดเสียง` and `โหลดโมเดล <size>`.
 - **Start.** Run `$AD press 'label=ดาวน์โหลด' --settle`. The button becomes `หยุด` and a progress bar appears.
 - **Pause.** After about 10 s run `$AD press 'label=หยุด' --settle`. The button becomes `ดาวน์โหลดต่อ` and the bar keeps its position. The model directory (`<data>/Library/Application Support/Models/openthai2.0-asr-streaming-int8/`) holds a `.part` or resume data.
 - **Resume after relaunch.** Run `$AD open com.peerasak.wao --relaunch`, then `$AD press 'label=ดาวน์โหลดต่อ'`. The bar starts from the paused position, not zero.

@@ -40,6 +40,9 @@ enum KeyboardMode: Equatable {
 final class KeyboardModel: ObservableObject {
     /// How long the app gets to answer a start command before we assume its session is gone.
     static let startTimeout: TimeInterval = 1.5
+    /// A mic tap that had to send the user to the app still counts when they come back within this long, so the
+    /// keyboard starts listening without a second tap.
+    static let resumeWindow: TimeInterval = 20
     static let contextSettle: TimeInterval = 0.15
     /// Every host in the iOS 26.4 simulator reported a cursor move within 25 ms. After this long without one, the
     /// host's text is where its cursor really is.
@@ -84,6 +87,11 @@ final class KeyboardModel: ObservableObject {
     private var stateObserver: DarwinObserver?
     private var levelTimer: Timer?
     private var startTimer: Timer?
+    /// Until when a trip to the app may still start dictation once the session there is open.
+    private var resumeBy: Date?
+    /// False from the moment the mic key sends the user away until the host is in front again: iOS keeps the keyboard
+    /// running while it switches apps, and the session opening there must not start a recording nobody is watching.
+    private var hostActive = true
 
     /// The keyboard always opens on the typing layout, as the system keyboard does. With Full Access the mic key
     /// in its bottom row starts dictation; without it there is no mic (App Review 4.4.1).
@@ -94,6 +102,43 @@ final class KeyboardModel: ObservableObject {
         stateObserver = DarwinObserver(.state) { [weak self] in
             MainActor.assumeIsolated { self?.stateChanged() }
         }
+        hostActive = true
+        resumeAfterTrip()
+    }
+
+    /// The mic tap that sent the user to the app asked for dictation; back here, it starts without another tap. Only
+    /// the latest trip counts, and only once: any command written since means a keyboard already acted on it.
+    private func resumeAfterTrip() {
+        resumeBy = nil
+        guard let bridge, let trip = bridge.readTrips().last else { return }
+        let until = trip.at + Self.resumeWindow
+        guard until > Date() else { return }
+        if let command = try? bridge.readCommand(), command.issuedAt > trip.at { return }
+        resumeBy = until
+        // The app may still be loading the model; `stateChanged` tries again when the session opens.
+        resumeIfOpen()
+    }
+
+    /// The host came back to the front, perhaps without the keyboard disappearing in between.
+    func hostBecameActive() {
+        hostActive = true
+        resumeIfOpen()
+    }
+
+    func hostWillResignActive() {
+        hostActive = false
+    }
+
+    private func resumeIfOpen() {
+        guard let resumeBy, let bridge, hostActive, mode == .typing, pending == nil else { return }
+        guard resumeBy > Date() else {
+            self.resumeBy = nil
+            return
+        }
+        guard closed(by: (try? bridge.readState()) ?? .off) == nil else { return }
+        self.resumeBy = nil
+        notice = nil
+        start(UUID())
     }
 
     /// The host's field is gone, so text still on its way has nowhere to land.
@@ -102,6 +147,7 @@ final class KeyboardModel: ObservableObject {
         if pending != nil || dictating { send(.cancel) }
         pending = nil
         mode = .typing
+        resumeBy = nil
         startTimer?.invalidate()
         stateObserver = nil
         stopLevels()
@@ -282,17 +328,22 @@ final class KeyboardModel: ObservableObject {
             return
         }
         notice = nil
-        let closed: Trip.Reason? = switch (try? bridge.readState()) ?? .off {
-        case .off: .off
-        case .idle(let expiresAt): expiresAt > Date() ? nil : .expired
-        default: nil
-        }
-        if let closed {
+        resumeBy = nil
+        if let closed = closed(by: (try? bridge.readState()) ?? .off) {
             launchApp(closed)
         } else if pending != nil {
             mode = .dictation(.init(id: UUID(), phase: .queued))
         } else {
             start(UUID())
+        }
+    }
+
+    /// Why a tap now would find no session to dictate into, or nil when one is open.
+    private func closed(by state: SessionState) -> Trip.Reason? {
+        switch state {
+        case .off: .off
+        case .idle(let expiresAt): expiresAt > Date() ? nil : .expired
+        default: nil
         }
     }
 
@@ -325,10 +376,13 @@ final class KeyboardModel: ObservableObject {
     }
 
     private func launchApp(_ reason: Trip.Reason) {
-        try? bridge?.append(Trip(at: Date(), reason: reason))
+        let trip = Trip(at: Date(), reason: reason)
+        try? bridge?.append(trip)
+        resumeBy = trip.at + Self.resumeWindow
+        hostActive = false
         notice = openApp()
-            ? "เปิดแอปเว่าเพื่อเริ่มเซสชัน แล้วกลับมาที่นี่แตะไมค์อีกครั้ง"
-            : "เปิดแอปเว่า แล้วแตะ \"เริ่มเซสชัน\" จากนั้นกลับมาที่นี่"
+            ? "เปิดเซสชันที่แอปเว่าแล้ว กลับมาที่นี่แล้วพูดได้เลย"
+            : "เปิดแอปเว่า แล้วแตะไม้เอกเพื่อเปิดเซสชัน จากนั้นกลับมาที่นี่"
     }
 
     private func send(_ kind: Command.Kind) {
@@ -354,6 +408,7 @@ final class KeyboardModel: ObservableObject {
             return
         }
         if let pending { settle(pending, by: state) }
+        resumeIfOpen()
         guard case .dictation(var dictation) = mode else { return }
         switch state {
         case .listening(let id, _, let heard) where id == dictation.id:

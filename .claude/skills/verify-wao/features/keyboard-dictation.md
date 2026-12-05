@@ -8,7 +8,8 @@ With Full Access, the เว่า keyboard opens on typing and its `Dictation` 
 - `dictation-insert` taps `Done` (✓); the keyboard is back on typing straight away, with a spinner and `กำลังถอดเสียง` in the strip until the transcription is inserted into the host field.
 - `dictation-cancel` taps `Cancel` (✕); typing comes back and nothing is inserted.
 - `dictation-queued` taps the mic while a confirmed transcription is still pending; the dictation view shows `กำลังเริ่ม...`, the pending text is inserted first, then the new start goes to the app.
-- `dictation-no-session` taps the mic with no live session; the keyboard stays on typing with `เปิดแอปเว่าเพื่อเริ่มเซสชัน แล้วกลับมาที่นี่แตะไมค์อีกครั้ง` and opens the app, which starts the session.
+- `dictation-no-session` taps the mic with no live session; the keyboard stays on typing with `เปิดเซสชันที่แอปเว่าแล้ว กลับมาที่นี่แล้วพูดได้เลย` and opens the app, which starts the session and points at `◀ <app>`.
+- `dictation-resume-after-trip` is the return from that trip: back in the host within 20 s, the keyboard starts listening without a second tap. Only once per trip: hiding and showing the keyboard again afterwards does not start it.
 - `dictation-empty` shows `ไม่ได้ยินเสียงพูด ลองอีกครั้ง` for silence; a failed transcription shows the app's reason.
 
 ## How to get to it (user POV)
@@ -35,6 +36,7 @@ On an iPhone 17 (iOS 26.4) in Safari's address bar, the keys are at these points
 - **Cancel.** Start again, then press ✕. Typing is back, the field is unchanged, and `state.json` goes to `idle`.
 - **Queued.** Start, press ✓, then the mic key at once. The first text is inserted and the second utterance reaches `listening`; ✓ inserts it too.
 - **No session.** Turn the session off in the app, return to the host, press the mic key. The notice shows on typing only for about 0.1 s before the app comes forward, so a screenshot misses it: record with `$AD record start --scope device $E/no-session.mp4`, press, `$AD record stop`, and pull the frame with `ffmpeg -ss <t> -i ... -frames:v 1`. The app opens and `state.json` goes `off` to `idle`.
+- **Resume after the trip.** In the app, press iOS's `◀ Safari` at about (35, 35). Within 2 s `state.json` is `listening` with a new start command written after the trip, and the keyboard shows the waveform and `สวัสดีครับวันนี้อากาศดีมาก`. Press ✓, close the field and open it again: the keyboard stays on typing.
 - **Proof.** Before/during/after screenshots of the host app with the keyboard, plus `.bridge.txt` at each step, plus the host field's value from a snapshot.
 
 ## Gotchas

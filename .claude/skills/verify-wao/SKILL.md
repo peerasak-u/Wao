@@ -31,7 +31,7 @@ Two tools, never mixed up:
    `prepare` copies the 1 GB int8 model from `$WAO_MODEL_CACHE`, else `.model-cache/int8` in this checkout, else `.model-cache/int8` in the main checkout (worktrees don't have their own). It also turns off `AutomaticMinimizationEnabled` so a software keyboard shows in a headless simulator.
 4. Start the app: `$AD open com.peerasak.wao --relaunch`.
 
-Ready means: the snapshot shows button `ลองพูด` and, with the model seeded, text `พร้อมใช้บนเครื่อง` under `โมเดลถอดเสียง`. The model loads lazily on the first mic tap (`กำลังโหลดโมเดล…`, about 1 s), so the first test is slower than later ones.
+Ready means: the home screen shows button `เปิดเซสชัน` or `ปิดเซสชัน` (`id=session-toggle`), not `ยังเว่าไม่ได้`. The home screen holds only the session; everything else is under `id=settings`. The model loads lazily on the first mic tap (`กำลังโหลดโมเดล…`, about 1 s), so the first test is slower than later ones.
 
 ## Doctor
 
@@ -49,13 +49,17 @@ Use snapshot refs or selectors, not coordinates, in the app. Stable handles in t
 
 | Handle | What |
 | --- | --- |
-| `id=mic-test` | Hero waveform button. Label `ลองพูด` when ready, `หยุดและถอดเสียง` while recording |
+| `id=settings` | Home screen's top-right button; opens ตั้งค่า |
+| `id=settings-test`, `id=settings-models`, `id=settings-setup` | ตั้งค่า rows: ลองพูด, โมเดล, ติดตั้ง (model download, mic, keyboard) |
+| `id=mic-test` | ลองพูด screen's waveform button. Label `ลองพูด` when ready, `หยุดและถอดเสียง` while recording |
 | `id=result-text` | Mic-test transcription text |
-| `id=session-toggle` | Keyboard session pill (`เปิด` / `ปิด`) |
-| `id=vocabulary-card` | Opens คลังคำศัพท์ |
+| `id=session-toggle` | Home screen's ไม้เอก (`เปิดเซสชัน` / `ปิดเซสชัน`); the screen turns orange while the session is open |
+| `id=session-status` | Home screen's two lines, e.g. `พร้อมฟัง, เว่าเลย!` / `ยังไม่พร้อมฟัง, อย่าเพิ่งเว่า` / `ยังเว่าไม่ได้, ขาดโมเดลถอดเสียง` |
+| `id=back-hint` | `แตะเพื่อกลับไปเว่าต่อ`, shown after the keyboard opened the app |
+| `id=vocabulary-card` | ตั้งค่า row; opens คลังคำศัพท์ |
 | `id=model-openthai2.0-asr-streaming-int8`, `id=model-typhoon-asr-edge`, `id=model-lomasub-open` | Choose a speech model |
 | `id=model-remove` | Cancel the chosen model's download, or delete it |
-| `id=credits-footer` | Opens เครดิต |
+| `id=credits-footer` | ตั้งค่า row; opens เครดิต |
 | `id=import-summary` | Import preview line in นำเข้าหลายคำ |
 
 Keyboard extension keys do not appear in agent-device's accessibility tree; tap them by point coordinates from a screenshot (`agent-device screenshot` saves 1x points, which is what `press x y` takes).

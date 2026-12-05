@@ -37,6 +37,8 @@ final class AppModel: ObservableObject {
     }
     /// Times today the keyboard had to send the user here to open a session.
     @Published private(set) var tripsToday = 0
+    /// The keyboard's mic key sent the user here; the home screen points them back. Cleared when they leave.
+    @Published var arrivedFromKeyboard = false
 
     private static let sessionLengthKey = "sessionLength"
     /// Set when the user closes the session here, so coming back to the app does not open it again behind their back.
@@ -157,6 +159,12 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// From the keyboard's mic key, by the wao://session link.
+    func beginSessionFromKeyboard() async {
+        arrivedFromKeyboard = true
+        await beginSession()
+    }
+
     func beginSession() async {
         testOwnsSession = false
         UserDefaults.standard.set(false, forKey: Self.userClosedKey)
@@ -166,6 +174,8 @@ final class AppModel: ObservableObject {
     /// From the Dynamic Island, Control Center or the Action Button. The Live Activity must exist before the mic
     /// opens: it is what lets iOS start recording while the app is in the background.
     func beginSessionFromIntent() async {
+        // A tap on a Live Activity whose session is fine must not restart anything under the keyboard.
+        guard !isKeyboardSessionOn else { return }
         liveActivity.show(.ready)
         await beginSession()
         if !isSessionLive { liveActivity.end() }

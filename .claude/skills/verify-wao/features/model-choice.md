@@ -15,7 +15,7 @@ The `โมเดลที่ใช้` card on the main screen chooses the spee
 
 ## How to get to it (user POV)
 
-- Open เว่า and scroll to the `โมเดลที่ใช้` card above the setup card.
+- Open เว่า, then ตั้งค่า › โมเดล (`id=settings-models`).
 
 ## Driving it with agent-device
 
@@ -24,8 +24,8 @@ Preconditions:
 - Baseline from `README.md`. `prepare` seeds OpenThai only, so the app starts on OpenThai, as after an update; Typhoon starts missing.
 - Network access to huggingface.co and raw.githubusercontent.com for the download.
 
-- **Choose.** Press `id=model-typhoon-asr-edge`. Step 1 shows `ดาวน์โหลด`; `id=mic-test` and `id=session-toggle` are disabled.
-- **Download.** Press `ดาวน์โหลด` and wait for `พร้อมใช้บนเครื่อง`. `<data>/Library/Application Support/Models/typhoon-asr-edge/` holds `edge/` (6 files) and `translit/` (3 files) and no `.nemo` or `.pt`.
+- **Choose.** Press `id=model-typhoon-asr-edge`. ตั้งค่า › ติดตั้ง step 1 shows `ดาวน์โหลด`; the home screen shows `ยังเว่าไม่ได้, ขาดโมเดลถอดเสียง` with `โหลดโมเดล ประมาณ 150 MB`, and `id=session-toggle` is disabled.
+- **Download.** Press `ดาวน์โหลด` in ติดตั้ง (or `โหลดโมเดล …` on the home screen) and wait for `พร้อมใช้บนเครื่อง`. `<data>/Library/Application Support/Models/typhoon-asr-edge/` holds `edge/` (6 files) and `translit/` (3 files) and no `.nemo` or `.pt`.
 - **Use.** Run the mic test. `greeting.wav` gives `สวัสดีครับวันนี้อากาศดีมาก`.
 - **Persisted.** Relaunch; the Typhoon row is selected.
 - **Lomasub-open.** Press `id=model-lomasub-open`, then `ดาวน์โหลด`. `Models/lomasub-open/` holds only `ggml-lomasub-open-q4_0.bin` (102,627,514 bytes). The mic test on `greeting.wav` gives `สวัสดีครับ วันนี้อากาศดีมาก` after several seconds: whisper.cpp encodes a whole 30 s window on the CPU every time.
