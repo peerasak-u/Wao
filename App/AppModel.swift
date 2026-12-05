@@ -6,6 +6,9 @@ import WaoInference
 
 @MainActor
 final class AppModel: ObservableObject {
+    /// One model for the whole process: an intent may launch the app in the background, with no scene to own it.
+    static let shared = AppModel()
+
     @Published private(set) var speechModel: SpeechModel
     @Published private(set) var models: [SpeechModel: ModelState]
     /// What the chosen model's files are up to.
@@ -41,6 +44,7 @@ final class AppModel: ObservableObject {
     private let bridge: Bridge?
     /// The session was open when an interruption (a call, Siri) took the mic; it reopens when the interruption ends.
     private var resumeAfterInterruption = false
+    private let liveActivity = SessionLiveActivity()
 
     private let choice = SpeechModelChoice()
     private var downloader: ModelDownloader { AppDelegate.downloaders[speechModel]! }
@@ -51,7 +55,7 @@ final class AppModel: ObservableObject {
     private var testID: UUID?
     private var testStartedAt = Date()
 
-    init() {
+    private init() {
         speechModel = choice.model { AppDelegate.downloaders[$0]!.store.hasDirectory }
         models = AppDelegate.downloaders.mapValues { $0.store.state() }
         let length = UserDefaults.standard.string(forKey: Self.sessionLengthKey).flatMap(SessionLength.init) ?? .never
@@ -159,6 +163,14 @@ final class AppModel: ObservableObject {
         await openSession()
     }
 
+    /// From the Dynamic Island, Control Center or the Action Button. The Live Activity must exist before the mic
+    /// opens: it is what lets iOS start recording while the app is in the background.
+    func beginSessionFromIntent() async {
+        liveActivity.show(.ready)
+        await beginSession()
+        if !isSessionLive { liveActivity.end() }
+    }
+
     /// Any visit to the app reopens a session that died in the background, unless the user closed it here.
     func beginSessionIfWanted() async {
         refreshTrips()
@@ -239,6 +251,7 @@ final class AppModel: ObservableObject {
     private func observe(_ snapshot: DictationSession.Snapshot) {
         session = snapshot.state
         if snapshot.state == .off { testOwnsSession = false }
+        syncLiveActivity()
         guard let id = testID else { return }
         switch snapshot.state {
         case .listening(let current, _, let heard) where current == id:
@@ -258,6 +271,15 @@ final class AppModel: ObservableObject {
             test = .ready
         default:
             break
+        }
+    }
+
+    private func syncLiveActivity() {
+        guard isKeyboardSessionOn else { return liveActivity.end() }
+        switch session {
+        case .listening: liveActivity.show(.listening)
+        case .transcribing: liveActivity.show(.transcribing)
+        case .off, .idle, .done, .failed: liveActivity.show(.ready)
         }
     }
 

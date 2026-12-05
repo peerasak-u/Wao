@@ -35,6 +35,8 @@
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>เว่าใช้ไมโครโฟนเพื่อถอดเสียงพูดเป็นข้อความบนเครื่องนี้เท่านั้น เสียงไม่ถูกส่งออกนอกเครื่อง</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Anuphan-Regular.ttf</string>
