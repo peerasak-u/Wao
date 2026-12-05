@@ -66,12 +66,25 @@ final class KeyboardViewController: UIInputViewController {
             .sink { _ in EmojiFace.drop() }
     }
 
+    private var hostObservers: [NSObjectProtocol] = []
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         model.hasFullAccess = hasFullAccess
         KeyFeedback.shared.refresh(hasFullAccess: hasFullAccess)
         model.activate()
         model.refreshContext()
+        if hostObservers.isEmpty {
+            let center = NotificationCenter.default
+            hostObservers = [
+                center.addObserver(forName: .NSExtensionHostDidBecomeActive, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.model.hostBecameActive() }
+                },
+                center.addObserver(forName: .NSExtensionHostWillResignActive, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.model.hostWillResignActive() }
+                },
+            ]
+        }
     }
 
     /// The cursor moved, or the host changed the text.

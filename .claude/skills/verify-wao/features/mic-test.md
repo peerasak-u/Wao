@@ -19,7 +19,7 @@ The hero waveform on the app's main screen is a try-it button: the user taps it,
 
 Preconditions:
 
-- Baseline from `README.md` (model seeded, mic granted, `WAO_FAKE_MIC` = `samples/greeting.wav`), app opened with `$AD open com.peerasak.wao --relaunch`.
+- Baseline from `README.md` (model seeded, mic granted, `WAO_FAKE_MIC` = `samples/greeting.wav`), app opened with `$AD open com.peerasak.wao --relaunch`, then `$AD press 'id=settings' --settle` and `$AD press 'id=settings-test' --settle`.
 - Keyboard session off: `$S state $U` prints `state.json: {"off":{}}`.
 
 - **Evidence dir.** Run `E=$($S evidence mic-test)`, then `$AD snapshot -i > $E/01-before.ax.txt`, `$AD screenshot $E/01-before.png`, `$S state $U > $E/01-before.bridge.txt`. The snapshot has button `ลองพูด` and text `แตะเพื่อลองพูด`.
@@ -27,7 +27,7 @@ Preconditions:
 - **Listen.** Let the clip play. Run `$AD wait 4000`, then capture `02-listening.*` the same way. `02-listening.bridge.txt` holds `{"listening":{"heard":{"text":"สวัสดีครับวันนี้อากาศดีมาก",...},"language":"th-mix"}}`.
 - **Stop.** Tap the waveform again. Run `$AD press 'id=mic-test'` and `$AD wait 'id=result-text' 60000`.
 - **Result.** Capture `03-result.*`. `03-result.ax.txt` contains text `สวัสดีครับวันนี้อากาศดีมาก` and a line matching `วินาที · ถอดใน`. `03-result.bridge.txt` is back to `{"off":{}}` because the test opened the session and closed it.
-- **Session restore (on).** Tap `id=session-toggle` (`เปิด`), run the test again, and check `$S state $U` shows `idle` afterwards, not `off`.
+- **Session restore (on).** Go back to the home screen, tap `id=session-toggle` (`เปิดเซสชัน`), open ลองพูด again, run the test, and check `$S state $U` shows `idle` afterwards, not `off`.
 - **Blocked.** Run `$S prepare $U --no-model`, relaunch, and confirm the panel shows `ไปที่ขั้นที่ 1` instead of starting. Restore with `$S prepare $U`.
 
 ## Gotchas

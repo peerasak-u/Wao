@@ -29,6 +29,10 @@ enum Palette {
     static let tertiary = Color(uiColor: UI.ink(0.40))
     static let hairline = Color(uiColor: UI.hairline)
     static let dot = Color(uiColor: UI.ink(0.20))
+    /// The home screen while the session is open: the colour of the dot iOS shows while the mic is on.
+    static let live = Color(red: 0xE2 / 255, green: 0x53 / 255, blue: 0x1C / 255)
+    /// Ink on `live`, the same in light and dark.
+    static let onLive = Color(red: 0xF3 / 255, green: 0xF1 / 255, blue: 0xEA / 255)
 }
 
 enum InkFont {
@@ -105,9 +109,11 @@ enum InkShape {
     )
 }
 
-private struct DotGrid: View {
+struct DotGrid: View {
     private static let diameter: CGFloat = 1.8
     private static let spacing: CGFloat = 18
+
+    var color = Palette.dot
 
     var body: some View {
         Canvas { context, size in
@@ -117,7 +123,7 @@ private struct DotGrid: View {
                     dots.addEllipse(in: CGRect(x: x - Self.diameter / 2, y: y - Self.diameter / 2, width: Self.diameter, height: Self.diameter))
                 }
             }
-            context.fill(dots, with: .color(Palette.dot))
+            context.fill(dots, with: .color(color))
         }
     }
 }
@@ -190,39 +196,9 @@ struct StrokeProgress: View {
     }
 }
 
-/// The typeset word without its tone mark, with the hand-drawn ไม้เอก laid over where the mark belongs.
-struct Wordmark: View {
-    private enum Tone {
-        static let topPadding: CGFloat = 0.2
-        static let x: CGFloat = 0.79
-        static let y: CGFloat = 0.02
-        static let height: CGFloat = 0.5
-    }
-
-    let size: CGFloat
-
-    var body: some View {
-        Text(verbatim: "เวา")
-            .font(.ink(size, .bold))
-            .padding(.top, size * Tone.topPadding)
-            .overlay(alignment: .topLeading) {
-                Image(decorative: "MaiEk")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(height: size * Tone.height)
-                    .offset(x: size * Tone.x, y: size * Tone.y)
-            }
-            .accessibilityRepresentation { Text("เว่า") }
-    }
-}
-
 /// A note written beside something, with a curved arrow pointing back at it.
 struct HandNote<Content: View>: View {
-    enum Pointing {
-        case left, upLeft
-
-        var angle: Angle { self == .left ? .zero : .degrees(35) }
-    }
+    enum Pointing { case left }
 
     var pointing: Pointing?
     var size: CGFloat = 17
@@ -230,17 +206,15 @@ struct HandNote<Content: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 6) {
-            if let pointing {
+            if pointing != nil {
                 Image(decorative: "InkArrow")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 44)
                     .scaleEffect(x: -1)
-                    .rotationEffect(pointing.angle)
             }
             content
                 .font(.hand(size))
-                .foregroundStyle(Palette.ink)
         }
     }
 }

@@ -22,7 +22,7 @@ Preconditions:
 
 - Baseline from `README.md`, app relaunched, vocabulary at the bundled default (fresh `prepare` install, or `คืนค่าเริ่มต้น`).
 
-- **Open.** Run `$AD scroll down` until `id=vocabulary-card` is visible, then `$AD press 'id=vocabulary-card' --settle`. The screen title is `คลังคำศัพท์` with the big count and `คำที่ใช้อยู่`.
+- **Open.** Run `$AD press 'id=settings' --settle`, then `$AD press 'id=vocabulary-card' --settle`. The screen title is `คลังคำศัพท์` with the big count and `คำที่ใช้อยู่`.
 - **New group and word.** Tap `กลุ่มใหม่`, fill `ชื่อกลุ่มใหม่` with `Verify`, confirm, open the group, fill `เพิ่มคำ (คั่นหลายคำด้วย ,)` with `Supabase, Vercel` and tap ⊕. The group shows `2 คำ`.
 - **Import.** Tap `นำเข้าหลายคำ`, paste `Figma, Supabase`. `id=import-summary` reads `เพิ่ม 1 คำ · ซ้ำ 1 คำ`.
 - **Persisted.** After 1 s, read `$(xcrun simctl get_app_container $U com.peerasak.wao data)/Library/Application Support/vocabulary.json`; it contains the `Verify` group and its words. Relaunch and confirm the main card count went up by 3.
