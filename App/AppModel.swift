@@ -25,6 +25,22 @@ final class AppModel: ObservableObject {
     @Published var error: String?
     @Published var micPermission = AVAudioApplication.shared.recordPermission
     @Published var vocabulary = VocabularyStore.load()
+    @Published var sessionLength: SessionLength {
+        didSet {
+            UserDefaults.standard.set(sessionLength.rawValue, forKey: Self.sessionLengthKey)
+            let length = sessionLength
+            Task { await dictation.use(length) }
+        }
+    }
+    /// Times today the keyboard had to send the user here to open a session.
+    @Published private(set) var tripsToday = 0
+
+    private static let sessionLengthKey = "sessionLength"
+    /// Set when the user closes the session here, so coming back to the app does not open it again behind their back.
+    private static let userClosedKey = "sessionClosedByUser"
+    private let bridge: Bridge?
+    /// The session was open when an interruption (a call, Siri) took the mic; it reopens when the interruption ends.
+    private var resumeAfterInterruption = false
 
     private let choice = SpeechModelChoice()
     private var downloader: ModelDownloader { AppDelegate.downloaders[speechModel]! }
@@ -38,13 +54,16 @@ final class AppModel: ObservableObject {
     init() {
         speechModel = choice.model { AppDelegate.downloaders[$0]!.store.hasDirectory }
         models = AppDelegate.downloaders.mapValues { $0.store.state() }
+        let length = UserDefaults.standard.string(forKey: Self.sessionLengthKey).flatMap(SessionLength.init) ?? .never
+        sessionLength = length
+        let bridge = try? Bridge.shared()
+        self.bridge = bridge
         for (model, downloader) in AppDelegate.downloaders {
             downloader.observe { state in
                 DispatchQueue.main.async { [weak self] in self?.models[model] = state }
             }
         }
-        let bridge = try? Bridge.shared()
-        dictation = DictationSession(bridge: bridge, lexicon: vocabulary.lexicon) { [weak self] snapshot in
+        dictation = DictationSession(bridge: bridge, lexicon: vocabulary.lexicon, length: length) { [weak self] snapshot in
             Task { @MainActor in self?.observe(snapshot) }
         }
         Task { await dictation.listenForKeyboard() }
@@ -52,8 +71,8 @@ final class AppModel: ObservableObject {
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
         ) { [weak self] note in
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
-            Task { await self?.dictation.end() }
+                  let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+            MainActor.assumeIsolated { self?.interrupted(type) }
         }
         memoryWarningObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
@@ -136,7 +155,38 @@ final class AppModel: ObservableObject {
 
     func beginSession() async {
         testOwnsSession = false
+        UserDefaults.standard.set(false, forKey: Self.userClosedKey)
         await openSession()
+    }
+
+    /// Any visit to the app reopens a session that died in the background, unless the user closed it here.
+    func beginSessionIfWanted() async {
+        refreshTrips()
+        guard !isSessionLive, model.isReady, micPermission == .granted,
+              !UserDefaults.standard.bool(forKey: Self.userClosedKey) else { return }
+        await beginSession()
+    }
+
+    func refreshTrips() {
+        let today = Calendar.current.startOfDay(for: Date())
+        tripsToday = bridge?.readTrips().filter { $0.at >= today }.count ?? 0
+    }
+
+    /// Ends the session for the interruption and tries to reopen it afterwards. iOS may refuse to restart the mic in
+    /// the background; the session then stays closed and the keyboard's next tap opens the app as before.
+    private func interrupted(_ type: AVAudioSession.InterruptionType) {
+        switch type {
+        case .began:
+            guard isSessionLive else { return }
+            resumeAfterInterruption = isKeyboardSessionOn
+            Task { await dictation.end() }
+        case .ended:
+            guard resumeAfterInterruption else { return }
+            resumeAfterInterruption = false
+            Task { try? await dictation.begin() }
+        @unknown default:
+            break
+        }
     }
 
     @discardableResult
@@ -157,6 +207,8 @@ final class AppModel: ObservableObject {
     }
 
     func endSession() async {
+        UserDefaults.standard.set(true, forKey: Self.userClosedKey)
+        resumeAfterInterruption = false
         await dictation.end()
     }
 

@@ -8,6 +8,9 @@ actor DictationSession {
     /// Previews transcribe only the end of the utterance: the keyboard shows two or three lines, and a whole
     /// long utterance each time would keep the CPU busy and delay the final transcription.
     static let previewWindowSeconds = 6.0
+    /// A session may stay open for hours. The model is dropped after this long unused so the app stays small in
+    /// the background, where iOS kills the biggest apps first; the mic stays open and the next utterance reloads it.
+    static let modelKeepAlive: Duration = .seconds(10 * 60)
 
     struct Snapshot: Sendable {
         var state: SessionState
@@ -27,6 +30,8 @@ actor DictationSession {
     private var source: Source?
     private var lexicon: Lexicon
     private var idleTimer: Task<Void, Never>?
+    private var modelTimer: Task<Void, Never>?
+    private var idleTimeout: TimeInterval?
     private var preview: Task<Void, Never>?
     private var lastCommandID: UUID?
     private var commandObserver: DarwinObserver?
@@ -35,9 +40,10 @@ actor DictationSession {
     private let capture = AudioCapture()
     private let onChange: @Sendable (Snapshot) -> Void
 
-    init(bridge: Bridge?, lexicon: Lexicon, onChange: @escaping @Sendable (Snapshot) -> Void) {
+    init(bridge: Bridge?, lexicon: Lexicon, length: SessionLength, onChange: @escaping @Sendable (Snapshot) -> Void) {
         self.bridge = bridge
         self.lexicon = lexicon
+        self.idleTimeout = length.idleTimeout
         self.onChange = onChange
         try? bridge?.write(SessionState.off)
         bridge?.writeLevel(0)
@@ -110,9 +116,21 @@ actor DictationSession {
         transcriber?.use(lexicon)
     }
 
-    /// Opens the mic. Must be called while the app is in the foreground; iOS refuses to start recording otherwise.
+    /// An open session waiting for the keyboard takes the new length at once. After an utterance the state keeps
+    /// its result for the keyboard, so only the timer changes.
+    func use(_ length: SessionLength) {
+        idleTimeout = length.idleTimeout
+        switch state {
+        case .idle: send(.begin(now: Date()))
+        case .done, .failed: apply(idleTimeout.map { .armIdleTimer(fireAt: Date() + $0) } ?? .cancelIdleTimer)
+        case .off, .listening, .transcribing: break
+        }
+    }
+
+    /// Opens the mic. iOS refuses to start recording in the background, except to resume after an interruption.
+    /// The model may have been dropped while unused; the next utterance loads it again.
     func begin() throws {
-        guard transcriber != nil else { throw SessionError.modelNotLoaded }
+        guard source != nil else { throw SessionError.modelNotLoaded }
         if !capture.isRunning { try capture.start() }
         // A command left over from before this session must not start a recording.
         lastCommandID = (try? bridge?.readCommand())?.id
@@ -135,9 +153,10 @@ actor DictationSession {
     }
 
     private func send(_ event: SessionEvent) {
-        let (next, effects) = SessionMachine.reduce(state, event)
+        let (next, effects) = SessionMachine.reduce(state, event, idleTimeout: idleTimeout)
         if next != state {
             state = next
+            keepModel(for: next)
             if case .listening = next {} else {
                 preview?.cancel()
                 preview = nil
@@ -179,6 +198,9 @@ actor DictationSession {
                 }
                 await send(event)
             }
+        case .cancelIdleTimer:
+            idleTimer?.cancel()
+            idleTimer = nil
         case .armIdleTimer(let fireAt):
             idleTimer?.cancel()
             idleTimer = Task { [weak self] in
@@ -186,6 +208,22 @@ actor DictationSession {
                 guard !Task.isCancelled else { return }
                 await self?.send(.idleTimerFired)
             }
+        }
+    }
+
+    /// Arms the model's release whenever the session starts waiting, and keeps it while an utterance needs it.
+    private func keepModel(for state: SessionState) {
+        modelTimer?.cancel()
+        modelTimer = nil
+        switch state {
+        case .idle, .done, .failed:
+            modelTimer = Task { [weak self] in
+                try? await Task.sleep(for: Self.modelKeepAlive)
+                guard !Task.isCancelled else { return }
+                await self?.releaseModel()
+            }
+        case .off, .listening, .transcribing:
+            break
         }
     }
 

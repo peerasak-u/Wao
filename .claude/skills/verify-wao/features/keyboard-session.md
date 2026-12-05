@@ -1,14 +1,17 @@
 # Keyboard session
 
-The keyboard cannot record, so the user opens a session in the app: the app holds the mic open in the background for the keyboard to use from other apps, and closes it after 5 minutes idle. The keyboard's mic key also opens the app through `wao://session` when no session is live.
+The keyboard cannot record, so the user opens a session in the app: the app holds the mic open in the background for the keyboard to use from other apps. By default the session stays open until the user closes it; the card's menu can close it after 5 minutes, 15 minutes or 1 hour idle instead. Opening the app reopens a session that died, unless the user closed it there. The keyboard's mic key also opens the app through `wao://session` when no session is live, and the card counts those trips for today.
 
 ## Sub-features
 
-- `session-open` turns the session on from the card (`เปิด`); status reads `พร้อมฟัง · ปิดเองใน m:ss`.
+- `session-open` turns the session on from the card (`เปิด`); status reads `พร้อมฟัง · เปิดค้างไว้จนกว่าจะปิด`, or `พร้อมฟัง · ปิดเองใน m:ss` with a time limit.
+- `session-length` is the menu `id=session-length` (`เปิดค้างไว้จนกว่าจะปิดเอง` default, `ปิดเองหลังไม่ได้ใช้ 5 นาที`, `15 นาที`, `1 ชั่วโมง`); an open session takes the new length at once.
+- `session-auto-open` opens the session when the app comes to the foreground with a model ready and the mic allowed, unless the user last closed it with `ปิด`.
+- `session-trips` shows `วันนี้คีย์บอร์ดต้องพามาเปิดที่แอป N ครั้ง` after the keyboard had to open the app today.
 - `session-close` turns it off (`ปิด`).
 - `session-deeplink` opens the app and starts the session from `wao://session`.
 - `session-status` reflects keyboard activity (`กำลังฟังจากคีย์บอร์ด`, `กำลังถอดเสียง`) and the mic test (`ไมค์ใช้ทดสอบอยู่`).
-- `session-idle-timeout` closes the session after 5 minutes without dictation.
+- `session-idle-timeout` closes the session after the chosen time without dictation; with the default it never does.
 
 ## How to get to it (user POV)
 
@@ -19,12 +22,13 @@ The keyboard cannot record, so the user opens a session in the app: the app hold
 
 Preconditions:
 
-- Baseline from `README.md`; app opened with `$AD open com.peerasak.wao --relaunch`; `$S state $U` shows `{"off":{}}`.
+- Baseline from `README.md`; app opened with `$AD open com.peerasak.wao --relaunch`; `$S state $U` shows `{"off":{}}` after `ปิด`; a fresh launch with the model ready already shows `idle`, because the app opens the session itself.
 
-- **Open.** Tap the session pill. Run `$AD press 'id=session-toggle' --settle`. The card shows `พร้อมฟัง · ปิดเองใน 4:59` (counting down) and the pill reads `ปิด`. `$S state $U` shows `{"idle":{"expiresAt":...}}` about 300 s ahead.
-- **Close.** Tap again. Run `$AD press 'id=session-toggle' --settle`. The pill reads `เปิด`; `$S state $U` shows `{"off":{}}`.
+- **Open.** Tap the session pill. Run `$AD press 'id=session-toggle' --settle`. The card shows `พร้อมฟัง · เปิดค้างไว้จนกว่าจะปิด` and the pill reads `ปิด`. `$S state $U` shows `{"idle":{"expiresAt":63113904000}}` (`Date.distantFuture`).
+- **Length.** Press `id=session-length` and pick `ปิดเองหลังไม่ได้ใช้ 5 นาที`. The status becomes `พร้อมฟัง · ปิดเองใน 4:59` and `expiresAt` moves to about 300 s ahead.
+- **Close.** Tap again. Run `$AD press 'id=session-toggle' --settle`. The pill reads `เปิด`; `$S state $U` shows `{"off":{}}` after `ปิด`; a fresh launch with the model ready already shows `idle`, because the app opens the session itself.
 - **Deep link.** Close the app, then run `$AD open com.peerasak.wao wao://session`. The app comes up with the session on and `state.json` `idle`.
-- **Idle timeout.** Open the session and wait past 5 minutes (`$AD wait 305000`). `state.json` returns to `{"off":{}}` and the pill reads `เปิด`.
+- **Idle timeout.** Pick 5 minutes, open the session and wait past 5 minutes (`$AD wait 305000`). `state.json` returns to `{"off":{}}` and the pill reads `เปิด`.
 - **Proof.** Capture `.ax.txt`, `.png` and `.bridge.txt` before opening, while idle, and after closing.
 
 ## Gotchas
@@ -33,3 +37,5 @@ Preconditions:
 - The countdown text changes every second, so a snapshot diff always shows it changing; assert on the prefix `พร้อมฟัง · ปิดเองใน`.
 - On a simulator the background-audio keep-alive is not the device's: a session surviving in the background here does not prove it survives on an iPhone.
 - The keyboard treats an `idle` state whose `expiresAt` is in the past as off.
+- The model is dropped after 10 minutes unused while the mic stays open; the next dictation reloads it, so it is slower than the one before.
+- Trips are read when the app comes to the foreground; `trips.jsonl` in the App Group holds them.

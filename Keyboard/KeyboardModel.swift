@@ -282,13 +282,13 @@ final class KeyboardModel: ObservableObject {
             return
         }
         notice = nil
-        let isLive: Bool = switch (try? bridge.readState()) ?? .off {
-        case .off: false
-        case .idle(let expiresAt): expiresAt > Date()
-        default: true
+        let closed: Trip.Reason? = switch (try? bridge.readState()) ?? .off {
+        case .off: .off
+        case .idle(let expiresAt): expiresAt > Date() ? nil : .expired
+        default: nil
         }
-        if !isLive {
-            launchApp()
+        if let closed {
+            launchApp(closed)
         } else if pending != nil {
             mode = .dictation(.init(id: UUID(), phase: .queued))
         } else {
@@ -306,7 +306,7 @@ final class KeyboardModel: ObservableObject {
                 // The app may still act on the start once it wakes; nobody would be left to stop it.
                 self.send(.cancel)
                 self.finish()
-                self.launchApp()
+                self.launchApp(.noAnswer)
             }
         }
     }
@@ -324,7 +324,8 @@ final class KeyboardModel: ObservableObject {
         finish()
     }
 
-    private func launchApp() {
+    private func launchApp(_ reason: Trip.Reason) {
+        try? bridge?.append(Trip(at: Date(), reason: reason))
         notice = openApp()
             ? "เปิดแอปเว่าเพื่อเริ่มเซสชัน แล้วกลับมาที่นี่แตะไมค์อีกครั้ง"
             : "เปิดแอปเว่า แล้วแตะ \"เริ่มเซสชัน\" จากนั้นกลับมาที่นี่"

@@ -33,7 +33,9 @@ final class AudioCapture: @unchecked Sendable {
         }
         #endif
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
+        // A2DP, not HFP: the mic may stay open all day, and HFP would hold AirPods in call-quality audio for all of
+        // it. The built-in mic records instead.
+        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
         try session.setActive(true)
 
         let input = engine.inputNode

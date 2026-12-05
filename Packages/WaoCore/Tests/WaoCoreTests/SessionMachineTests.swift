@@ -4,9 +4,10 @@ import XCTest
 final class SessionMachineTests: XCTestCase {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func run(_ events: [SessionEvent], from state: SessionState = .off) -> (SessionState, [SessionEffect]) {
+    func run(_ events: [SessionEvent], from state: SessionState = .off,
+             idleTimeout: TimeInterval? = 300) -> (SessionState, [SessionEffect]) {
         events.reduce((state, [SessionEffect]())) { acc, event in
-            let (next, effects) = SessionMachine.reduce(acc.0, event)
+            let (next, effects) = SessionMachine.reduce(acc.0, event, idleTimeout: idleTimeout)
             return (next, acc.1 + effects)
         }
     }
@@ -53,6 +54,29 @@ final class SessionMachineTests: XCTestCase {
         guard case .listening = listening.0 else { return XCTFail("timer ended a live recording") }
         XCTAssertEqual(run([.begin(now: t0), .idleTimerFired]).0, .off)
         XCTAssertEqual(run([.begin(now: t0), .idleTimerFired]).1.last, .closeMic)
+    }
+
+    func testSessionThatNeverClosesArmsNoTimer() {
+        let start = Command(kind: .start(.thai))
+        let (state, effects) = run([
+            .begin(now: t0), .command(start, now: t0), .command(Command(kind: .stop), now: t0),
+            .transcribed(id: start.id, text: "สวัสดี", now: t0 + 2),
+        ], idleTimeout: nil)
+        XCTAssertEqual(state, .done(id: start.id, text: "สวัสดี"))
+        XCTAssertFalse(effects.contains { if case .armIdleTimer = $0 { true } else { false } })
+        XCTAssertEqual(run([.begin(now: t0)], idleTimeout: nil).0, .idle(expiresAt: .distantFuture))
+    }
+
+    func testSwitchingToNeverDisarmsTheTimerAlreadyRunning() {
+        let (_, armed) = run([.begin(now: t0)])
+        XCTAssertEqual(armed, [.armIdleTimer(fireAt: t0 + 300)])
+        let (state, effects) = run([.begin(now: t0 + 10)], from: .idle(expiresAt: t0 + 300), idleTimeout: nil)
+        XCTAssertEqual(state, .idle(expiresAt: .distantFuture))
+        XCTAssertEqual(effects, [.cancelIdleTimer])
+    }
+
+    func testSessionLengthsMapToTimeouts() {
+        XCTAssertEqual(SessionLength.allCases.map(\.idleTimeout), [300, 900, 3600, nil])
     }
 
     func testNextUtteranceStartsFromDone() {

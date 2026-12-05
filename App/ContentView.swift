@@ -30,7 +30,13 @@ struct WaoApp: App {
                     guard url.scheme == "wao", url.host == "session" else { return }
                     Task { await model.beginSession() }
                 }
-                .onChange(of: scenePhase) { _, phase in if phase == .background { model.commitVocabularyNow() } }
+                .onChange(of: scenePhase) { _, phase in
+                    switch phase {
+                    case .background: model.commitVocabularyNow()
+                    case .active: Task { await model.beginSessionIfWanted() }
+                    default: break
+                    }
+                }
         }
     }
 }
@@ -358,6 +364,19 @@ private struct SessionCard: View {
                     .font(.ink(13))
                     .foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Picker("ปิดเองเมื่อไม่ได้ใช้", selection: $model.sessionLength) {
+                    ForEach(SessionLength.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .tint(Palette.ink)
+                .font(.ink(13))
+                .padding(.leading, -12)
+                .accessibilityIdentifier("session-length")
+                if model.tripsToday > 0 {
+                    Text("วันนี้คีย์บอร์ดต้องพามาเปิดที่แอป \(model.tripsToday) ครั้ง")
+                        .font(.ink(12))
+                        .foregroundStyle(Palette.secondary)
+                }
                 if on {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         HStack(spacing: 7) {
@@ -387,6 +406,8 @@ private struct SessionCard: View {
 
     private func status(at now: Date) -> String {
         switch model.session {
+        case .idle(let expiresAt) where expiresAt == .distantFuture:
+            return "พร้อมฟัง · เปิดค้างไว้จนกว่าจะปิด"
         case .idle(let expiresAt):
             let seconds = max(0, Int(expiresAt.timeIntervalSince(now).rounded(.up)))
             return "พร้อมฟัง · ปิดเองใน \(seconds / 60):\(String(format: "%02d", seconds % 60))"
@@ -396,6 +417,17 @@ private struct SessionCard: View {
             return "กำลังถอดเสียง"
         case .off, .done, .failed:
             return "พร้อมฟัง"
+        }
+    }
+}
+
+private extension SessionLength {
+    var label: String {
+        switch self {
+        case .fiveMinutes: "ปิดเองหลังไม่ได้ใช้ 5 นาที"
+        case .quarterHour: "ปิดเองหลังไม่ได้ใช้ 15 นาที"
+        case .hour: "ปิดเองหลังไม่ได้ใช้ 1 ชั่วโมง"
+        case .never: "เปิดค้างไว้จนกว่าจะปิดเอง"
         }
     }
 }
