@@ -21,14 +21,40 @@ public enum SessionEffect: Equatable, Sendable {
     case transcribe(id: UUID, language: Language)
     /// Replaces any previously armed timer.
     case armIdleTimer(fireAt: Date)
+    /// The session is kept open until something ends it.
+    case cancelIdleTimer
+}
+
+/// How long an unused session keeps the mic open for the keyboard.
+public enum SessionLength: String, CaseIterable, Sendable {
+    case fiveMinutes, quarterHour, hour, never
+
+    /// `nil`: the session stays open until it is closed, interrupted for good, or the app dies.
+    public var idleTimeout: TimeInterval? {
+        switch self {
+        case .fiveMinutes: 5 * 60
+        case .quarterHour: 15 * 60
+        case .hour: 60 * 60
+        case .never: nil
+        }
+    }
 }
 
 /// The dictation session's transitions. `DictationSession` applies the effects and is the only writer of
 /// the resulting state, so this table is the whole protocol between keyboard and app.
 public enum SessionMachine {
-    public static let idleTimeout: TimeInterval = 5 * 60
+    /// `idleTimeout` is `nil` for a session that never closes by itself.
+    public static func reduce(_ state: SessionState, _ event: SessionEvent,
+                              idleTimeout: TimeInterval?) -> (SessionState, [SessionEffect]) {
+        func idle(_ now: Date, _ effects: [SessionEffect]) -> (SessionState, [SessionEffect]) {
+            guard let idleTimeout else { return (.idle(expiresAt: .distantFuture), effects + [.cancelIdleTimer]) }
+            let expiresAt = now + idleTimeout
+            return (.idle(expiresAt: expiresAt), effects + [.armIdleTimer(fireAt: expiresAt)])
+        }
+        func waitAfter(_ now: Date) -> SessionEffect {
+            idleTimeout.map { .armIdleTimer(fireAt: now + $0) } ?? .cancelIdleTimer
+        }
 
-    public static func reduce(_ state: SessionState, _ event: SessionEvent) -> (SessionState, [SessionEffect]) {
         switch (state, event) {
         case (.off, .begin(let now)), (.idle, .begin(let now)), (.done, .begin(let now)), (.failed, .begin(let now)):
             return idle(now, [])
@@ -52,9 +78,9 @@ public enum SessionMachine {
             return idle(now, [])
 
         case (.transcribing(let current), .transcribed(let id, let text, let now)) where current == id:
-            return (.done(id: id, text: text), [.armIdleTimer(fireAt: now + idleTimeout)])
+            return (.done(id: id, text: text), [waitAfter(now)])
         case (.transcribing(let current), .transcriptionFailed(let id, let reason, let now)) where current == id:
-            return (.failed(id: id, reason: reason), [.armIdleTimer(fireAt: now + idleTimeout)])
+            return (.failed(id: id, reason: reason), [waitAfter(now)])
 
         case (.idle, .idleTimerFired), (.done, .idleTimerFired), (.failed, .idleTimerFired):
             return (.off, [.closeMic])
@@ -69,10 +95,5 @@ public enum SessionMachine {
         default:
             return (state, [])
         }
-    }
-
-    private static func idle(_ now: Date, _ effects: [SessionEffect]) -> (SessionState, [SessionEffect]) {
-        let expiresAt = now + idleTimeout
-        return (.idle(expiresAt: expiresAt), effects + [.armIdleTimer(fireAt: expiresAt)])
     }
 }

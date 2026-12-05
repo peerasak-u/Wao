@@ -60,6 +60,26 @@ public enum BridgeError: Error, Equatable {
     case noAppGroup
 }
 
+/// One time the keyboard had to send the user to the app, because no session was there to take a recording.
+public struct Trip: Codable, Equatable, Sendable {
+    public enum Reason: String, Codable, Sendable {
+        /// The app had closed the session.
+        case off
+        /// The state said the session was still open, but its time had run out.
+        case expired
+        /// The state said the session was open, but the app never answered the start: it had died.
+        case noAnswer
+    }
+
+    public let at: Date
+    public let reason: Reason
+
+    public init(at: Date, reason: Reason) {
+        self.at = at
+        self.reason = reason
+    }
+}
+
 /// Darwin notifications carry no payload; the receiver re-reads the file the sender owns.
 public enum BridgeSignal: String, Sendable {
     case command = "com.peerasak.wao.command"
@@ -72,7 +92,7 @@ public enum BridgeSignal: String, Sendable {
 }
 
 /// The shared App Group directory. Each file has exactly one writer:
-/// the keyboard owns `command.json`; the app owns `state.json` and `level`.
+/// the keyboard owns `command.json` and `trips.jsonl`; the app owns `state.json` and `level`.
 public struct Bridge: Sendable {
     public static let appGroup = "group.com.peerasak.wao"
 
@@ -92,6 +112,7 @@ public struct Bridge: Sendable {
     var commandURL: URL { directory.appendingPathComponent("command.json") }
     var stateURL: URL { directory.appendingPathComponent("state.json") }
     var levelURL: URL { directory.appendingPathComponent("level") }
+    var tripsURL: URL { directory.appendingPathComponent("trips.jsonl") }
 
     public func write(_ command: Command) throws {
         try Self.encoder.encode(command).write(to: commandURL, options: .atomic)
@@ -122,6 +143,21 @@ public struct Bridge: Sendable {
         guard let data = try? Data(contentsOf: levelURL), data.count == MemoryLayout<Float>.size else { return 0 }
         return data.withUnsafeBytes { $0.loadUnaligned(as: Float.self) }
     }
+
+    /// Appends one JSON line. The log keeps its newest `keepTrips` lines.
+    public func append(_ trip: Trip) throws {
+        let lines = (try? String(contentsOf: tripsURL, encoding: .utf8))?.split(separator: "\n").suffix(Self.keepTrips - 1) ?? []
+        let line = String(decoding: try Self.encoder.encode(trip), as: UTF8.self)
+        try (lines + [Substring(line)]).joined(separator: "\n").write(to: tripsURL, atomically: true, encoding: .utf8)
+    }
+
+    /// Lines that do not parse are skipped: the log is a count, not a record anything depends on.
+    public func readTrips() -> [Trip] {
+        guard let text = try? String(contentsOf: tripsURL, encoding: .utf8) else { return [] }
+        return text.split(separator: "\n").compactMap { try? Self.decoder.decode(Trip.self, from: Data($0.utf8)) }
+    }
+
+    public static let keepTrips = 500
 
     public static func parse<T: Decodable>(_ type: T.Type, from data: Data, file: String) throws -> T {
         do {

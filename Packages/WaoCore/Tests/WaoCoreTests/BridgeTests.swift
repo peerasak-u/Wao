@@ -32,6 +32,24 @@ final class BridgeTests: XCTestCase {
         }
     }
 
+    func testSessionThatNeverClosesRoundTripsAsStillOpen() throws {
+        try bridge.write(SessionState.idle(expiresAt: .distantFuture))
+        guard case .idle(let expiresAt) = try bridge.readState() else { return XCTFail("not idle") }
+        XCTAssertGreaterThan(expiresAt, Date().addingTimeInterval(100 * 365 * 86400))
+    }
+
+    func testTripsAppendInOrderAndKeepTheNewest() throws {
+        XCTAssertEqual(bridge.readTrips(), [])
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        for i in 0...Bridge.keepTrips {
+            try bridge.append(Trip(at: t0 + Double(i), reason: i == 0 ? .off : .noAnswer))
+        }
+        let trips = bridge.readTrips()
+        XCTAssertEqual(trips.count, Bridge.keepTrips)
+        XCTAssertEqual(trips.first, Trip(at: t0 + 1, reason: .noAnswer))
+        XCTAssertEqual(trips.last, Trip(at: t0 + Double(Bridge.keepTrips), reason: .noAnswer))
+    }
+
     func testMissingFilesReadAsNothingYet() throws {
         XCTAssertEqual(try bridge.readState(), .off)
         XCTAssertNil(try bridge.readCommand())
