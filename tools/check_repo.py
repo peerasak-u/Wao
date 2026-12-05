@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / ".claude/skills/verify-wao"
 failures: list[str] = []
 
 
@@ -52,27 +51,48 @@ def keyboard_is_ui_only() -> None:
         fail("typing-keyboard-only", "project.yml links WaoTyping into the app; it would ship the typing model twice")
 
 
-# Bridge.swift: each App Group file has exactly one writer.
-BRIDGE_WRITERS = {
-    "App/DictationSession.swift": {"write", "writeLevel"},  # state.json, level
-    "Keyboard/KeyboardModel.swift": {"write", "append"},  # command.json, trips.jsonl
-}
+# Bridge.swift: each App Group file has exactly one writer. The app's DictationSession writes everything the app
+# shares; the keyboard's KeyboardModel writes only commands (`write(Command)`) and trips (`append`).
+APP_WRITER, KEYBOARD_WRITER, KEYBOARD_METHODS = "App/DictationSession.swift", "Keyboard/KeyboardModel.swift", {"write", "append"}
 
 
 def bridge_has_one_writer_per_file() -> None:
-    call = re.compile(r"\bbridge\??\.(write|writeLevel|append)\(")
+    call = re.compile(r"\bbridge\??\.((?:write|append|remove|clear)\w*)\(")
     for path in swift_files("App", "Keyboard", "Session", "Widgets", "Shared"):
-        rel = str(path.relative_to(ROOT))
-        for m in call.finditer(path.read_text(encoding="utf-8")):
-            if m.group(1) not in BRIDGE_WRITERS.get(rel, set()):
-                fail("bridge-one-writer", f"{rel} calls Bridge.{m.group(1)}; only DictationSession writes state/level "
-                     "and only KeyboardModel writes command/trips (extend BRIDGE_WRITERS only if ownership really moves)")
-    for path in swift_files("Keyboard"):
-        if re.search(r"\.write\((SessionState|\.(idle|listening|transcribing|done|failed|off)\b)", path.read_text(encoding="utf-8")):
-            fail("bridge-one-writer", f"{path.relative_to(ROOT)} writes a SessionState; state.json belongs to the app")
-    for path in swift_files("App"):
-        if re.search(r"\.write\(Command\(", path.read_text(encoding="utf-8")):
-            fail("bridge-one-writer", f"{path.relative_to(ROOT)} writes a Command; command.json belongs to the keyboard")
+        rel, text = str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")
+        for m in call.finditer(text):
+            method = m.group(1)
+            if rel == KEYBOARD_WRITER and method not in KEYBOARD_METHODS:
+                fail("bridge-one-writer", f"{rel} calls Bridge.{method}; the keyboard writes only command.json and trips.jsonl")
+            elif rel == APP_WRITER and method == "append":
+                fail("bridge-one-writer", f"{rel} appends a trip; trips.jsonl belongs to the keyboard")
+            elif rel not in (APP_WRITER, KEYBOARD_WRITER):
+                fail("bridge-one-writer", f"{rel} calls Bridge.{method}; only DictationSession (app) and KeyboardModel "
+                     "(keyboard) write to the App Group")
+        if rel.startswith("Keyboard/") and re.search(r"\.write\((SessionState|\.(idle|listening|transcribing|done|failed|off)\b)", text):
+            fail("bridge-one-writer", f"{rel} writes a SessionState; state.json belongs to the app")
+        if rel.startswith("App/") and re.search(r"\.write\((Command\(|command\))", text):
+            fail("bridge-one-writer", f"{rel} writes a Command; command.json belongs to the keyboard")
+
+
+# The App Group carries a fixed set of channels. Something that belongs to one utterance (what was heard, the model
+# transcribing it) goes in SessionState, which state.json replaces whole at every phase; a side file or defaults key
+# has its own lifetime and goes stale. Add a channel here only for data that outlives an utterance, like a setting.
+BRIDGE_FILES = {"command.json", "state.json", "level", "trips.jsonl"}
+GROUP_DEFAULTS = {"Shared/KeyHaptics.swift"}
+
+
+def app_group_channels_are_fixed() -> None:
+    bridge = "Packages/WaoCore/Sources/WaoCore/Bridge.swift"
+    for name in sorted(set(re.findall(r'directory\.appendingPathComponent\("([^"]+)"\)', read(bridge))) - BRIDGE_FILES):
+        fail("app-group-channels", f"{bridge} adds App Group file {name}; per-utterance data goes in SessionState")
+    for path in swift_files("App", "Keyboard", "Session", "Widgets", "Shared", "Packages/WaoCore/Sources"):
+        rel, text = str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")
+        if rel not in GROUP_DEFAULTS and re.search(r"UserDefaults\(suiteName:", text):
+            fail("app-group-channels", f"{rel} opens App Group defaults; per-utterance data goes in SessionState, "
+                 "settings in an existing channel")
+        if rel != bridge and "forSecurityApplicationGroupIdentifier" in text:
+            fail("app-group-channels", f"{rel} opens the App Group container itself; go through Bridge")
 
 
 # No weights ship in the app: every model is downloaded, pinned and checked (SpeechModel.swift, ModelCreditTests).
@@ -101,82 +121,11 @@ def readme_matches_pins() -> None:
             fail("readme-pins", f"README.md does not say {name} {version}, the version the build pins")
 
 
-def skill_docs() -> list[Path]:
-    return sorted(SKILL.rglob("*.md")) if SKILL.exists() else []
-
-
-def accessibility_ids() -> set[str]:
-    ids: set[str] = set()
-    for path in swift_files("App", "Keyboard", "Widgets", "Session"):
-        text = path.read_text(encoding="utf-8")
-        ids |= set(re.findall(r'accessibilityIdentifier\("([a-z0-9.-]+)"\)', text))
-        ids |= set(re.findall(r'\bid: "([a-z0-9.-]+)"', text))
-    models = re.findall(r'^\s*case \w+ = "([^"]+)"', read("Packages/WaoCore/Sources/WaoInference/SpeechModel.swift"), re.M)
-    return ids | {f"model-{m}" for m in models}
-
-
-# The skill drives the app by accessibility id; a renamed id must fail here, not halfway through a simulator run.
-def skill_handles_exist() -> None:
-    ids = accessibility_ids()
-    for doc in skill_docs():
-        for handle in sorted(set(re.findall(r"\bid=([a-z0-9][a-z0-9.-]*[a-z0-9])", doc.read_text(encoding="utf-8")))):
-            if handle not in ids:
-                fail("skill-handles", f"{doc.relative_to(ROOT)} drives id={handle}, which no accessibilityIdentifier sets")
-
-
-# Paths and helper subcommands the docs tell an agent to run must exist.
-def doc_commands_exist() -> None:
-    helper = SKILL / "scripts/wao-verify"
-    subcommands = set(re.findall(r"^  ([a-z-]+)\) shift", helper.read_text(encoding="utf-8"), re.M)) if helper.exists() else set()
-    for doc in skill_docs() + [ROOT / "README.md"]:
-        text = doc.read_text(encoding="utf-8")
-        for ref in sorted(set(re.findall(r"(?<![\w/.])((?:tools|scripts)/[\w.-]+\w)", text))):
-            base = SKILL if ref.startswith("scripts/") else ROOT
-            if not (base / ref).exists():
-                fail("doc-paths", f"{doc.relative_to(ROOT)} names {ref}, which does not exist")
-        for sub in sorted(set(re.findall(r"\$S ([a-z-]+)", text))):
-            if sub not in subcommands:
-                fail("doc-paths", f"{doc.relative_to(ROOT)} runs `$S {sub}`, which wao-verify does not have")
-
-
-# Thai labels the recipes match on must still be in the app's source (or a sample's expected text).
-def skill_labels_exist() -> None:
-    corpus = "\n".join(p.read_text(encoding="utf-8") for p in swift_files("App", "Keyboard", "Widgets", "Session", "Shared", "Packages/WaoCore/Sources"))
-    # The model drops the spaces of a sample's expected text, so a recipe may quote it either way.
-    corpus += "\n".join(re.sub(r"\s+", "", p.read_text(encoding="utf-8")) for p in (ROOT / "samples").glob("*.txt"))
-    thai = re.compile(r"[฀-๿]")
-    for doc in skill_docs():
-        for label in sorted(set(re.findall(r"`([^`\n]+)`", doc.read_text(encoding="utf-8")))):
-            # Commands, JSON and short strings a recipe types (`ไท่`) are not labels.
-            if label.startswith(("$", "/", "{")) or len(thai.findall(label)) <= 4:
-                continue
-            # Placeholders (`<n>`, `N`, `m:ss`, numbers) stand for values the app fills in, and the app often builds a
-            # label from several strings, so each whitespace-separated Thai run must be in the source on its own.
-            text = re.sub(r"<[^>]+>|\bN\b|\bm:ss\b|\d+(:\d+)?|\.\.\.|…|[,'·!]", " ", label)
-            for piece in text.split():
-                if thai.search(piece) and piece not in corpus:
-                    fail("skill-labels", f"{doc.relative_to(ROOT)} expects `{label}`; `{piece}` is not in the source")
-                    break
-
-
-# Every feature recipe has the same shape and is listed in the map, so an agent can find and follow it.
-FEATURE_SECTIONS = ["Sub-features", "How to get to it (user POV)", "Driving it with agent-device", "Gotchas"]
-
-
-def feature_files_are_indexed() -> None:
-    features = SKILL / "features"
-    if not features.exists():
-        return
-    index = (features / "README.md").read_text(encoding="utf-8")
-    for path in sorted(features.glob("*.md")):
-        if path.name == "README.md":
-            continue
-        text = path.read_text(encoding="utf-8")
-        if f"(./{path.name})" not in index:
-            fail("feature-map", f"{path.relative_to(ROOT)} is not linked from features/README.md")
-        sections = re.findall(r"^## (.+)$", text, re.M)
-        if not text.startswith("# ") or sections != FEATURE_SECTIONS:
-            fail("feature-map", f"{path.relative_to(ROOT)} needs an H1 and exactly these H2s: {', '.join(FEATURE_SECTIONS)}")
+# Every tools/ path the README names must exist.
+def readme_paths_exist() -> None:
+    for ref in sorted(set(re.findall(r"(?<![\w/.])(tools/[\w./-]+\w)", read("README.md") + read("AGENTS.md")))):
+        if not (ROOT / ref).exists():
+            fail("doc-paths", f"README.md or AGENTS.md names {ref}, which does not exist")
 
 
 # The iOS 27 emoji grid is checked by forcing EmojiMetrics.System.current locally; the override must never be committed.
@@ -188,9 +137,8 @@ def emoji_system_not_forced() -> None:
 
 
 def main() -> int:
-    for rule in (keyboard_is_ui_only, bridge_has_one_writer_per_file, no_weights_in_repo, readme_matches_pins,
-                 skill_handles_exist, doc_commands_exist, skill_labels_exist, feature_files_are_indexed,
-                 emoji_system_not_forced):
+    for rule in (keyboard_is_ui_only, bridge_has_one_writer_per_file, app_group_channels_are_fixed,
+                 no_weights_in_repo, readme_matches_pins, readme_paths_exist, emoji_system_not_forced):
         rule()
     for line in failures:
         print(line)

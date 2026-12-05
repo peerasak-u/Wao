@@ -7,11 +7,11 @@
 **คีย์บอร์ดภาษาไทย ถอดเสียงเร็ว ทำงานในเครื่อง ไม่ส่งเสียงและข้อความออกนอกเครื่อง**<br>
 A fast, private Thai dictation keyboard that runs on your iPhone.
 
-[![Platform: iOS 17+](https://img.shields.io/badge/platform-iOS%2017%2B-000000?logo=apple&logoColor=white)](#build)
+[![Platform: iOS 17+](https://img.shields.io/badge/platform-iOS%2017%2B-000000?logo=apple&logoColor=white)](#what-it-does)
 [![Swift 5.10](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)](Packages/WaoCore/Package.swift)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![TestFlight beta](https://img.shields.io/badge/TestFlight-join%20the%20beta-0D96F6?logo=apple&logoColor=white)](https://testflight.apple.com/join/jU4rVm8a)
-[![On-device, offline](https://img.shields.io/badge/speech-on--device%20%C2%B7%20offline-2ea44f)](#how-it-works)
+[![On-device, offline](https://img.shields.io/badge/speech-on--device%20%C2%B7%20offline-2ea44f)](#what-it-does)
 [![GitHub issues](https://img.shields.io/github/issues/peerasak-u/Wao)](https://github.com/peerasak-u/Wao/issues)
 
 [Website](https://wao.peerasak.com) · [TestFlight](https://testflight.apple.com/join/jU4rVm8a) · [Report a bug](https://github.com/peerasak-u/Wao/issues/new?template=bug.yml) · [Ideas](https://github.com/peerasak-u/Wao/issues/new?template=feedback.yml)
@@ -44,150 +44,6 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | ↔️ | **Space-bar trackpad.** Hold space and drag to move the cursor, one Thai character at a time. |
 | 📖 | **Your own vocabulary.** Add names, products and work terms in groups you can turn on and off. Dictation favours them. |
 | 🔒 | **No accounts, no analytics.** The app downloads the model once at setup. After that, nothing about you or your speech leaves the phone. |
-
-## How it works
-
-An iOS keyboard extension cannot record audio, and its memory limit is far below what either speech
-model takes. So the keyboard is UI only. The container app holds the mic and runs the speech model. The two talk through files in the shared App Group, and a
-Darwin notification tells the other side to re-read. Each file has exactly one writer.
-
-```mermaid
-flowchart TB
-    subgraph KB["Keyboard extension (UI only)"]
-        touch["Touch"] --> decoder["TapDecoder + TypingModel<br/>character 6-gram"] --> text["Text in the host app"]
-        mic["Mic key and ✓"]
-    end
-
-    subgraph AG["App Group"]
-        cmd[("command.json<br/>start · stop · cancel")]
-        state[("state.json<br/>listening · transcribing · done")]
-    end
-
-    subgraph APP["Container app"]
-        session["DictationSession<br/>holds the microphone"] --> asr["Typhoon ASR Edge,<br/>OpenThai2.0-ASR or Lomasub-open"]
-    end
-
-    mic -- writes --> cmd
-    cmd -. "Darwin notification" .-> session
-    session -- writes --> state
-    state -. "Darwin notification" .-> mic
-```
-
-The keyboard writes `command.json`. The app's `DictationSession` writes `state.json` and the audio `level`. Both
-files are defined in `Packages/WaoCore/Sources/WaoCore/Bridge.swift`. The typing path never leaves the keyboard. See
-[Typing model](#typing-model).
-
-## Contributing
-
-Bug reports and ideas are welcome, in Thai or English.
-
-- **Report a bug or share an idea** with the [issue forms](https://github.com/peerasak-u/Wao/issues/new/choose). The
-  bug form asks for your iPhone model, iOS version, the Wao build from TestFlight, and whether Full Access is on.
-  Install the latest [TestFlight](https://testflight.apple.com/join/jU4rVm8a) build before you report.
-- **Pull requests** are welcome for bug fixes, transcription quality, typing accuracy, and accessibility. For a
-  larger change, open an issue first so we can agree on the shape.
-- **Before you open a PR**, follow [Build](#build), run the tests in [Test](#test), and, for a change to typing
-  or the speech model, compare numbers with [Evaluate](#evaluate) or `wao-typing-eval`.
-
-## Build
-
-```sh
-tools/fetch_onnxruntime.sh   # ONNX Runtime 1.32.0 xcframework from Microsoft's NuGet package, pinned by hash
-tools/build_typhoon.sh       # the Typhoon engine as an xcframework, from crates.io, pinned by hash; needs Rust 1.90+
-tools/fetch_whisper.sh       # whisper.cpp's own xcframework release, pinned by hash, for Lomasub-open
-xcodegen generate            # Wao.xcodeproj from project.yml
-open Wao.xcodeproj
-```
-
-## Test
-
-```sh
-python3 tools/check_repo.py           # repo rules: the keyboard stays UI only, one writer per bridge file, no weights, docs match code
-cd Packages/WaoCore && swift test     # model tests skip unless .model-cache/int8 holds the model
-```
-
-CI runs both, and `cargo test --release` in `native/typhoon`.
-
-To run the model tests, put `encoder.int8.onnx.data` and the extracted `.asr.zip` in `.model-cache/int8`.
-For Typhoon's, run `wao-transcribe --fetch-typhoon .model-cache/typhoon-asr-edge`, which downloads it the way the app
-does, and for Lomasub-open's, `wao-transcribe --fetch-lomasub .model-cache/lomasub-open`. `cd native/typhoon && cargo test --release` tests the C ABI.
-`tools/reference_transcribe.py` is the Python reference the Swift fixtures in
-`Packages/WaoCore/Tests/WaoCoreTests/Fixtures` come from; `tools/make_samples.sh` regenerates `samples/`.
-
-## Evaluate
-
-```sh
-cd Packages/WaoCore && swift build -c release --product wao-transcribe
-.build/release/wao-transcribe --language th-mix --decoding beam ../../samples/*.wav   # JSON lines: file, text, seconds
-```
-
-`tools/asr_eval.py` runs it over PoodPim's Thai/English eval set and writes results its `eval.py report` scores.
-`tools/reference_beam.py` is PoodPim's beam search transcribed to Python on the reference encoder; its tokens match
-the Swift beam's exactly (`wao-transcribe` prints `tokens` too).
-
-## Speech models
-
-| | OpenThai2.0-ASR | Typhoon ASR Edge (default) | Lomasub-open |
-| --- | --- | --- | --- |
-| Engine | ONNX Runtime | typhoon-asr, a Rust crate, behind the C ABI in `native/typhoon` | whisper.cpp b5454, on the CPU |
-| Download | 1 GB | 150 MB | 100 MB (`ggml-lomasub-open-q4_0.bin`, 4-bit) |
-| English words | heard by the model, favoured from the vocabulary | seldom heard by the model, written from the vocabulary where the keyword verifier is sure (0.8) | written in Latin by the model now and then; the vocabulary only fixes their case |
-| Licence of the weights | OpenMDW-1.1 | CC-BY-SA-4.0 | Apache-2.0 |
-
-No weights ship in the app. A chosen model is downloaded from its makers, pinned to a revision, and checked by SHA-256
-(Typhoon, Lomasub-open) or by its sizes (OpenThai). `SpeechModel` lists the models, `ModelManifest` their files,
-`ModelCredit` (`SpeechModel.credit`) their makers, licences, links, notices and pinned revisions, and
-`SpeechRecognizer` is what the engines look like to `DictationSession`. Until someone chooses, the app uses Typhoon, or OpenThai if that is
-the only one with anything on the phone.
-
-Typhoon is published as a `.nemo`: an uncompressed tar around a torch checkpoint, which the engine does not read. The
-app makes the engine's files on the phone by copying byte ranges that
-`Packages/WaoCore/Sources/WaoInference/Resources/typhoon-edge-recipe.json` lists, and checks the result's SHA-256. It
-never reads the pickle inside, and nobody has to host a converted copy. `tools/build_typhoon_recipe.py` writes the
-recipe; for a new revision, run it with `--check` against the engine's own export, then update the pins in
-`SpeechModel.swift`.
-
-The engine splices keywords into Thai without spaces and sometimes through a syllable, so `engine.patch` makes it
-report the span instead and `KeywordSplice` writes the word. A vocabulary word may carry the way it is said:
-`Linux = ลินุกซ์ | ลีนุกซ์`. Spell it the way the model writes it without the word in the list.
-
-```sh
-wao-transcribe --engine typhoon --hotwords words.txt --memory *.wav
-```
-
-### Adding a model
-
-Read the licence first. A revenue-gated or "community" licence (such as OpenThai 2.1's) is not one to ship without
-written terms from the maker, and a share-alike one (such as Typhoon's CC-BY-SA-4.0) rules out bundling the weights.
-
-Then add the `SpeechModel` case and let the checks lead: the compiler asks for its manifest, credit and `Notice`, and
-`ModelCreditTests` fails until every download is pinned to a revision (`/resolve/<commit>/`, never `main`), the notice in
-`Packages/WaoCore/Sources/WaoInference/Resources` names the licence and those revisions, and this README, the website's
-credits page and every App Store description name the model and its revisions. Assert anything else the licence
-requires in `NoticeTests`, and update the download sizes in `site/public/privacy.html` by hand.
-
-## Typing model
-
-The Thai letters page types the key a touch most likely meant, from where the finger landed, how fast the typing is
-and what came before, and the strip above the keys offers completions of the word being typed. Both read
-`Packages/WaoCore/Sources/WaoTyping/Resources/thai-typing.bin`, a pruned character 6-gram and word list memory-mapped
-by `TypingModel`. Every tunable lives in `TapTuning.shipped`.
-
-```sh
-uv run tools/build_typing_model.py   # downloads the pinned corpora into .model-cache/typing-corpora, writes the .bin
-```
-
-The build also rewrites the test fixtures it derives: the held-out lines it never trained on and golden
-probabilities the Swift reader must reproduce. The same sources and options give the same bytes.
-
-```sh
-cd Packages/WaoCore && swift build -c release --product wao-typing-eval
-.build/release/wao-typing-eval            # JSON lines: fixed-noise table, speed buckets, latency, border taps to try
-.build/release/wao-typing-eval sweep      # the speed mix over a grid of tunings, best first
-```
-
-`wao-typing-eval` replays the held-out lines as noisy taps on a 390 x 242 pt key grid through the shipped
-`KeyLayout`, `TypingModel` and `TapDecoder`, and counts what the geometric keyboard and each decoder typed.
 
 ## Credits
 
