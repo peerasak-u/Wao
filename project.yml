@@ -10,7 +10,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "16"
+    CURRENT_PROJECT_VERSION: "17"
 packages:
   WaoCore:
     path: Packages/WaoCore
@@ -21,9 +21,11 @@ targets:
     sources:
       - path: App
       - path: Shared
+      - path: Session
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WAO_APP
         PRODUCT_NAME: Wao
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
@@ -39,6 +41,7 @@ targets:
           UIColorName: Paper
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
         UIAppFonts: [Anuphan-Regular.ttf, Anuphan-Medium.ttf, Anuphan-SemiBold.ttf, Anuphan-Bold.ttf, Itim-Regular.ttf]
         NSMicrophoneUsageDescription: เว่าใช้ไมโครโฟนเพื่อถอดเสียงพูดเป็นข้อความบนเครื่องนี้เท่านั้น เสียงไม่ถูกส่งออกนอกเครื่อง
         ITSAppUsesNonExemptEncryption: false
@@ -51,6 +54,7 @@ targets:
       - package: WaoCore
         product: WaoInference
       - target: WaoKeyboard
+      - target: WaoWidgets
   WaoKeyboard:
     type: app-extension
     platform: iOS
@@ -81,3 +85,22 @@ targets:
         product: WaoCore
       - package: WaoCore
         product: WaoTyping
+  WaoWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Widgets
+      - path: Session
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.widgets
+        PRODUCT_NAME: WaoWidgets
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: เว่า
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

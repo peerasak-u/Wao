@@ -7,6 +7,7 @@ The keyboard cannot record, so the user opens a session in the app: the app hold
 - `session-open` turns the session on from the card (`เปิด`); status reads `พร้อมฟัง · เปิดค้างไว้จนกว่าจะปิด`, or `พร้อมฟัง · ปิดเองใน m:ss` with a time limit.
 - `session-length` is the menu `id=session-length` (`เปิดค้างไว้จนกว่าจะปิดเอง` default, `ปิดเองหลังไม่ได้ใช้ 5 นาที`, `15 นาที`, `1 ชั่วโมง`); an open session takes the new length at once.
 - `session-auto-open` opens the session when the app comes to the foreground with a model ready and the mic allowed, unless the user last closed it with `ปิด`.
+- `session-live-activity` shows the session in the Dynamic Island while it is open: the app icon on the left; a dot (ready), an orange waveform (listening) or a spinner (transcribing) on the right. Long-press the island for `เปิดไมค์ใหม่` (opens the session again without leaving the current app, also after the app was killed) and `ปิด`. Control Center and the Action Button get the same start as `เปิดไมค์เว่า`.
 - `session-trips` shows `วันนี้คีย์บอร์ดต้องพามาเปิดที่แอป N ครั้ง` after the keyboard had to open the app today.
 - `session-close` turns it off (`ปิด`).
 - `session-deeplink` opens the app and starts the session from `wao://session`.
@@ -28,6 +29,7 @@ Preconditions:
 - **Length.** Press `id=session-length` and pick `ปิดเองหลังไม่ได้ใช้ 5 นาที`. The status becomes `พร้อมฟัง · ปิดเองใน 4:59` and `expiresAt` moves to about 300 s ahead.
 - **Close.** Tap again. Run `$AD press 'id=session-toggle' --settle`. The pill reads `เปิด`; `$S state $U` shows `{"off":{}}` after `ปิด`; a fresh launch with the model ready already shows `idle`, because the app opens the session itself.
 - **Deep link.** Close the app, then run `$AD open com.peerasak.wao wao://session`. The app comes up with the session on and `state.json` `idle`.
+- **Dynamic Island.** With the session open, open Safari and capture the island with `$AD screenshot $E/x.png --pixel-density 3`, cropped to the top 180 px. To test recovery, kill the app with `xcrun simctl terminate $U com.peerasak.wao` (no agent-device equivalent), long-press the island (`$AD longpress 201 25 800`), wait 2 s for it to expand, then press `เปิดไมค์ใหม่` at about (162, 133) on an iPhone 17. `state.json` shows a new `idle` and Safari stays in front. `ปิด` is at about (268, 134); it turns the session `off` and clears the island.
 - **Idle timeout.** Pick 5 minutes, open the session and wait past 5 minutes (`$AD wait 305000`). `state.json` returns to `{"off":{}}` and the pill reads `เปิด`.
 - **Proof.** Capture `.ax.txt`, `.png` and `.bridge.txt` before opening, while idle, and after closing.
 
