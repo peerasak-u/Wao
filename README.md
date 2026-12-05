@@ -102,8 +102,11 @@ open Wao.xcodeproj
 ## Test
 
 ```sh
+python3 tools/check_repo.py           # repo rules: the keyboard stays UI only, one writer per bridge file, no weights, docs match code
 cd Packages/WaoCore && swift test     # model tests skip unless .model-cache/int8 holds the model
 ```
+
+CI runs both, and `cargo test --release` in `native/typhoon`.
 
 To run the model tests, put `encoder.int8.onnx.data` and the extracted `.asr.zip` in `.model-cache/int8`.
 For Typhoon's, run `wao-transcribe --fetch-typhoon .model-cache/typhoon-asr-edge`, which downloads it the way the app
@@ -154,22 +157,14 @@ wao-transcribe --engine typhoon --hotwords words.txt --memory *.wav
 
 ### Adding a model
 
-A model is only added once its licence is credited everywhere Wao names its models. Read the licence first: a
-revenue-gated or "community" licence (such as OpenThai 2.1's) is not one to ship without written terms from the maker,
-and a share-alike one (such as Typhoon's CC-BY-SA-4.0) rules out bundling the weights in the app.
+Read the licence first. A revenue-gated or "community" licence (such as OpenThai 2.1's) is not one to ship without
+written terms from the maker, and a share-alike one (such as Typhoon's CC-BY-SA-4.0) rules out bundling the weights.
 
-1. **Manifest.** Pin every download URL to a revision (`/resolve/<commit>/`, never `main`), with a SHA-256 where the
-   source publishes one.
-2. **Notice.** Add `<Model>-LICENSE.txt` to `Packages/WaoCore/Sources/WaoInference/Resources`: where the files come
-   from and at which revision, the makers and their citation, what the app changes, no endorsement, and the licence in
-   full. Add a `Notice` case and its title in `App/CreditsView.swift`.
-3. **Credit.** Fill in the model's `ModelCredit` in `SpeechModel.credit`. `ModelCreditTests` fails until the notice
-   names the licence and every pinned revision, and every manifest URL is pinned to one of them; assert anything else
-   the licence requires in `NoticeTests`.
-4. **README.** The feature table, [Speech models](#speech-models) and [Credits](#credits).
-5. **Website.** `site/public/credits.html`, and the download sizes in `site/public/privacy.html`, in both languages.
-6. **App Store.** The speech-recognition credit line at the end of the description in every
-   `metadata/version/*/*.json`.
+Then add the `SpeechModel` case and let the checks lead: the compiler asks for its manifest, credit and `Notice`, and
+`ModelCreditTests` fails until every download is pinned to a revision (`/resolve/<commit>/`, never `main`), the notice in
+`Packages/WaoCore/Sources/WaoInference/Resources` names the licence and those revisions, and this README, the website's
+credits page and every App Store description name the model and its revisions. Assert anything else the licence
+requires in `NoticeTests`, and update the download sizes in `site/public/privacy.html` by hand.
 
 ## Typing model
 

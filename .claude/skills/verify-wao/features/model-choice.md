@@ -1,6 +1,6 @@
 # Model choice
 
-The `โมเดลที่ใช้` card on the main screen chooses the speech model: Typhoon ASR Edge (the default), OpenThai2.0 ASR or Lomasub-open. Until something is chosen, another model is used only if it is the only one with anything on the phone. The choice is kept across launches. Choosing a model that is not on the phone downloads nothing by itself; setup step 1 then offers it. The chosen model can be cancelled and deleted from the card.
+ตั้งค่า › โมเดล chooses the speech model: Typhoon ASR Edge (the default), OpenThai2.0 ASR or Lomasub-open. Until something is chosen, another model is used only if it is the only one with anything on the phone. The choice is kept across launches. Choosing a model that is not on the phone downloads nothing by itself; setup step 1 then offers it. The chosen model can be cancelled and deleted from the card.
 
 ## Sub-features
 

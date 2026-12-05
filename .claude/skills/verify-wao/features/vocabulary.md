@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `vocab-summary` shows `<n> คำ · เปิด <a> จาก <b> กลุ่ม` on the main screen card.
+- `vocab-summary` shows `<n> คำ · เปิด <a> จาก <b> กลุ่ม` on its ตั้งค่า row.
 - `vocab-group-toggle` switches a group on or off; the count of effective words changes.
 - `vocab-add-word` adds a word in a group (`เพิ่มคำ (คั่นหลายคำด้วย ,)` and the ⊕ button).
 - `vocab-import` pastes many words (`นำเข้าหลายคำ`); the preview reads `เพิ่ม <n> คำ · ซ้ำ <n> คำ`.
@@ -14,7 +14,7 @@
 
 ## How to get to it (user POV)
 
-- Open เว่า and tap the `คลังคำศัพท์` card below the setup card.
+- Open เว่า, then ตั้งค่า › คลังคำศัพท์.
 
 ## Driving it with agent-device
 

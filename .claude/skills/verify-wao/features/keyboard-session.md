@@ -28,7 +28,7 @@ Preconditions:
 
 - **Open.** Tap the ไม้เอก. Run `$AD press 'id=session-toggle' --settle`. `id=session-status` reads `พร้อมฟัง, เว่าเลย!`, the button reads `ปิดเซสชัน`, and the line under the length reads `เปิดค้างไว้จนกว่าจะแตะหยุด`. `$S state $U` shows `{"idle":{"expiresAt":63113904000}}` (`Date.distantFuture`).
 - **Length.** Press `id=session-length` and pick `ปิดเองหลังไม่ได้ใช้ 5 นาที`. The phrase reads `5 นาที`, the line under it `ปิดเองถ้าไม่ได้ใช้ใน 4:59` and `expiresAt` moves to about 300 s ahead.
-- **Close.** Tap again. Run `$AD press 'id=session-toggle' --settle`. The button reads `เปิดเซสชัน` and the status `ยังไม่พร้อมฟัง, อย่าเพิ่งเว่า`; `$S state $U` shows `{"off":{}}` after `ปิด`; a fresh launch with the model ready already shows `idle`, because the app opens the session itself.
+- **Close.** Tap again. Run `$AD press 'id=session-toggle' --settle`. The button reads `เปิดเซสชัน` and the status `ยังไม่พร้อมฟัง, อย่าเพิ่งเว่า`; `$S state $U` shows `{"off":{}}`.
 - **Deep link.** Close the app, then run `$AD open com.peerasak.wao wao://session`. The app comes up with the session on and `state.json` `idle`.
 - **Dynamic Island.** With the session open, open Safari and capture the island with `$AD screenshot $E/x.png --pixel-density 3`, cropped to the top 180 px. To test recovery, kill the app with `xcrun simctl terminate $U com.peerasak.wao` (no agent-device equivalent), long-press the island (`$AD longpress 201 25 800`), wait 2 s for it to expand, then press the row's left half, about (120, 60) on an iPhone 17. `state.json` shows a new `idle` and Safari stays in front. `ปิด` is at about (338, 73); it turns the session `off` and clears the island.
 - **Idle timeout.** Pick 5 minutes, open the session and wait past 5 minutes (`$AD wait 305000`). `state.json` returns to `{"off":{}}` and the pill reads `เปิด`.
@@ -36,8 +36,8 @@ Preconditions:
 
 ## Gotchas
 
-- The model must be ready; without it the card says `ต้องดาวน์โหลดโมเดลก่อน จึงจะเปิดได้`.
-- The countdown text changes every second, so a snapshot diff always shows it changing; assert on the prefix `พร้อมฟัง · ปิดเองใน`.
+- The model must be ready; without it `id=session-toggle` is disabled and the home screen says `ยังเว่าไม่ได้, ขาดโมเดลถอดเสียง`.
+- The countdown text changes every second, so a snapshot diff always shows it changing; assert on the prefix `ปิดเองถ้าไม่ได้ใช้ใน`.
 - On a simulator the background-audio keep-alive is not the device's: a session surviving in the background here does not prove it survives on an iPhone.
 - The keyboard treats an `idle` state whose `expiresAt` is in the past as off.
 - The model is dropped after 10 minutes unused while the mic stays open; the next dictation reloads it, so it is slower than the one before.

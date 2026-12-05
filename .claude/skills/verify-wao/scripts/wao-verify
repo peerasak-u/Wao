@@ -18,9 +18,10 @@ usage() {
   cat <<EOF
 usage: wao-verify <command> [args]
   build                        fetch ONNX Runtime, xcodegen, Debug build for the simulator into build/verify-dd
-  prepare <udid> [wav] [--no-model]
+  prepare <udid> [wav] [--no-model] [--adopt]
                                install the build, seed the model, grant the mic, point WAO_FAKE_MIC at <wav>
-                               (default samples/greeting.wav), keep the software keyboard visible
+                               (default samples/greeting.wav), keep the software keyboard visible; refuses a
+                               simulator where someone else installed the app unless --adopt
   fake-mic <udid> <wav>        repoint WAO_FAKE_MIC (relaunch the app afterwards)
   doctor <udid>                read-only: is this simulator worth driving?
   state <udid>                 print the App Group bridge files (state.json, command.json)
@@ -72,11 +73,16 @@ set_fake_mic() {
 cmd_prepare() {
   local udid=${1:-} wav="$ROOT/samples/greeting.wav" seed=1 a
   need_udid "$udid"; shift
-  for a in "$@"; do case $a in --no-model) seed=0 ;; *) wav=$a ;; esac; done
+  local adopt=0
+  for a in "$@"; do case $a in --no-model) seed=0 ;; --adopt) adopt=1 ;; *) wav=$a ;; esac; done
   [ -d "$APP" ] || die "no build; run: wao-verify build"
   xcrun simctl bootstatus "$udid" -b >/dev/null
   mkdir -p "$MARKS"
-  if ! data_dir "$udid" >/dev/null; then touch "$MARKS/$udid.installed"; fi
+  # One simulator holds one App Group: a second run here would corrupt the other's state.json.
+  if ! data_dir "$udid" >/dev/null; then touch "$MARKS/$udid.installed"
+  elif [ ! -f "$MARKS/$udid.installed" ] && [ $adopt = 0 ]; then
+    die "$BUNDLE was already on $udid before this helper installed it; another run may own it. Pick another simulator, or pass --adopt if it is yours"
+  fi
   xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
   xcrun simctl install "$udid" "$APP"
   local data; data="$(data_dir "$udid")"

@@ -1,6 +1,6 @@
 # Mic test
 
-The hero waveform on the app's main screen is a try-it button: the user taps it, speaks, taps again, and reads what the model heard with its timing and a copy button. If the keyboard session was off, the test opens the mic itself and closes it again when done.
+The waveform on ตั้งค่า › ลองพูด is a try-it button: the user taps it, speaks, taps again, and reads what the model heard with its timing and a copy button. If the keyboard session was off, the test opens the mic itself and closes it again when done.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ The hero waveform on the app's main screen is a try-it button: the user taps it,
 
 ## How to get to it (user POV)
 
-- Open เว่า and tap the waveform under the tagline (label `ลองพูด`).
+- Open เว่า, then ตั้งค่า › ลองพูด, and tap the waveform (label `ลองพูด`).
 
 ## Driving it with agent-device
 
