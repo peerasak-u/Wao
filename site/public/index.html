@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>เว่า · Wao</title>
-  <meta name="description" content="คีย์บอร์ดพิมพ์ด้วยเสียงภาษาไทย ถอดเสียงเร็ว ทำงานในเครื่อง ไม่ส่งเสียงและข้อความออกนอกเครื่อง · Fast, private Thai dictation keyboard that runs on your iPhone.">
+  <title>เว่า · แป้นพิมพ์เสียงสัญชาติไทย</title>
+  <meta name="description" content="เว่า แป้นพิมพ์เสียงสัญชาติไทยสำหรับ iPhone พูดแทนพิมพ์ด้วยโมเดลเสียงไทยจากทีมคนไทย ถอดเสียงในเครื่อง ใช้ได้ทุกแอป ใช้ฟรี · Wao, a Thai-made voice keyboard for iPhone.">
+  <meta property="og:title" content="เว่า · แป้นพิมพ์เสียงสัญชาติไทย">
+  <meta property="og:description" content="พูดแทนพิมพ์ด้วยโมเดลเสียงไทยจากทีมคนไทย ถอดเสียงใน iPhone ใช้ได้ทุกแอป ใช้ฟรี">
   <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.png">
@@ -13,54 +15,194 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Itim&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <script src="home.js" defer></script>
 </head>
-<body>
-<main>
-  <nav>
+<body class="home">
+
+<header class="top">
+  <div class="wrap">
     <a class="brand" href="./"><picture><source srcset="icon-dark.png" media="(prefers-color-scheme: dark)"><img src="icon.png" alt=""></picture>เว่า</a>
-    <a href="support">ช่วยเหลือ</a>
-    <a href="privacy">ความเป็นส่วนตัว</a>
-    <a href="https://github.com/peerasak-u/Wao">GitHub</a>
-  </nav>
+    <nav>
+      <a href="#models">โมเดลเสียงไทย</a>
+      <a href="#privacy">ความเป็นส่วนตัว</a>
+      <a href="#faq">คำถาม</a>
+      <a href="https://github.com/peerasak-u/Wao">GitHub</a>
+    </nav>
+    <a class="cta small" href="https://apps.apple.com/th/app/id6837662616">ดาวน์โหลด</a>
+  </div>
+</header>
 
-  <section class="hero">
-    <div class="stage" aria-hidden="true">
-      <span class="orb"><span class="mark maiek" style="--i:3"></span><span class="mark maiek" style="--i:2"></span><span class="mark maiek" style="--i:1"></span><span class="mark maiek" style="--i:0"></span><span class="mark maiek" style="--i:1"></span><span class="mark maiek" style="--i:2"></span><span class="mark maiek" style="--i:3"></span></span>
-      <span class="note"><span class="arrow-wrap"><span class="mark arrow"></span></span>ปุ่มไมค์ในแอป<br>แตะแล้วพูดได้เลย</span>
-    </div>
-    <h1>เว่า</h1>
-    <p>คีย์บอร์ดภาษาไทย ถอดเสียงเร็ว ทำงานในเครื่อง<br>ไม่ส่งเสียงและข้อความออกนอกเครื่อง</p>
+<main>
+  <!-- Hero -->
+  <section class="hero wrap">
+    <p class="eyebrow">แป้นพิมพ์เสียงสัญชาติไทย สำหรับ iPhone</p>
+    <h1><span>แค่พูด</span> <span><em class="stroke">เว่า</em>พิมพ์ให้</span></h1>
+    <p class="lede">ถอดเสียงด้วยโมเดลเสียงไทยจากทีมคนไทย ทั้งหมดใน iPhone ของคุณ<br>ใช้ได้ทุกแอปที่พิมพ์ได้ และเสียงของคุณไม่ออกนอกเครื่อง</p>
     <div class="actions">
-      <a class="cta" id="testflight" href="https://testflight.apple.com/join/jU4rVm8a">ทดลองใช้บน TestFlight</a>
-      <a class="cta secondary" id="github" href="https://github.com/peerasak-u/Wao"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>โค้ดบน GitHub</a>
+      <a class="cta" href="https://apps.apple.com/th/app/id6837662616"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>ดาวน์โหลดฟรีบน App Store</a>
+      <a class="cta secondary" href="#demo">ดูว่าทำงานยังไง</a>
+    </div>
+    <p class="fine">ฟรี · ไม่ต้องสมัครบัญชี · ใช้ได้แม้ไม่มีเน็ต</p>
+
+    <div class="scene hero-scene">
+      <div class="bubble" aria-hidden="true"><i class="mic"></i>เสาร์นี้ไปเที่ยวทะเลกันไหม<br>เดี๋ยวเราจองที่พักให้เอง</div>
+      <figure class="phone"><img src="shots/dictating.webp" width="660" height="1434" alt="คีย์บอร์ดเว่าใน Messages กำลังฟัง คำที่พูดขึ้นบนแป้นพิมพ์ระหว่างพูด"></figure>
+      <p class="aside" aria-hidden="true">คำขึ้นสด ๆ<br>ระหว่างพูด<span class="mark arrow"></span></p>
     </div>
   </section>
 
-  <section class="shots" aria-label="ภาพหน้าจอ">
-    <figure><img src="shots/dictate.webp" width="600" height="1305" alt="คีย์บอร์ดเว่าในแอป Messages กำลังฟัง ขึ้นคำว่า พรุ่งนี้เราจะไปเที่ยวทะเลกับครอบครัว ระหว่างพูด"><figcaption>แตะไมค์แล้วพูด<br>คำขึ้นระหว่างพูด</figcaption></figure>
-    <figure><img src="shots/inserted.webp" width="600" height="1305" alt="ข้อความที่พูดเข้าไปอยู่ในช่องพิมพ์ของ Messages และคีย์บอร์ดกลับมาเป็นแป้นพิมพ์ไทย" loading="lazy"><figcaption>แตะ ✓<br>ข้อความเข้าช่องพิมพ์</figcaption></figure>
-    <figure><img src="shots/suggest.webp" width="600" height="1305" alt="พิมพ์ ขอบ แล้วแถบด้านบนเสนอ ขอบพระคุณ ขอบคุณ ขอบใจ" loading="lazy"><figcaption>พิมพ์เองก็ได้<br>เดาคำให้ทั้งคำ</figcaption></figure>
-    <figure><img src="shots/app.webp" width="600" height="1305" alt="หน้าแรกของแอปเว่า กำลังฟังและถอดเสียงในเครื่อง" loading="lazy"><figcaption>ในแอปเว่า<br>ลองพูดได้ก่อน</figcaption></figure>
+  <!-- Works in every app -->
+  <section class="apps">
+    <p class="wrap kicker">ใช้ได้ทุกแอปที่มีช่องให้พิมพ์</p>
+    <div class="marquee" aria-hidden="true">
+      <div class="track">
+        <span>LINE</span><span>Messages</span><span>Messenger</span><span>Instagram</span><span>Facebook</span><span>X</span><span>Gmail</span><span>Mail</span><span>Notes</span><span>Shopee</span><span>Lazada</span><span>TikTok</span><span>Notion</span><span>Slack</span><span>ChatGPT</span><span>Google Docs</span>
+        <span>LINE</span><span>Messages</span><span>Messenger</span><span>Instagram</span><span>Facebook</span><span>X</span><span>Gmail</span><span>Mail</span><span>Notes</span><span>Shopee</span><span>Lazada</span><span>TikTok</span><span>Notion</span><span>Slack</span><span>ChatGPT</span><span>Google Docs</span>
+      </div>
+    </div>
   </section>
 
-  <section class="cards">
-    <div class="card"><h3><span class="mark tick" aria-hidden="true"></span>ไม่ส่งข้อมูลออกนอกเครื่อง</h3><p>ถอดเสียงด้วยโมเดลบน iPhone ของคุณเอง ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่มีการเก็บข้อมูล</p></div>
-    <div class="card"><h3><span class="mark tick" aria-hidden="true"></span>ถอดเสียงเร็ว</h3><p>โมเดลเล็ก ประมาณ 150 MB ดาวน์โหลดครั้งเดียว แล้วใช้ได้แม้ไม่มีเน็ต</p></div>
-    <div class="card"><h3><span class="mark tick" aria-hidden="true"></span>เดาคำให้ทั้งคำ</h3><p>พิมพ์ "ขอบ" ก็ได้ "ขอบคุณ" คำที่น่าจะใช่ที่สุดอยู่ตรงกลางแถบ แตะทีเดียวจบ</p></div>
-    <div class="card"><h3><span class="mark tick" aria-hidden="true"></span>กดพลาดก็แก้ให้เอง</h3><p>พิมพ์เร็วแล้วนิ้วเลยไปโดนปุ่มข้างๆ เว่าแก้เป็นคำที่ตั้งใจให้ กดลบทันทีก็ได้ของเดิมคืน</p></div>
-    <div class="card"><h3><span class="mark tick" aria-hidden="true"></span>ใช้ได้ทุกแอป</h3><p>LINE, Notes, Mail หรือแอปไหนก็ได้ที่พิมพ์ได้ กดค้างที่ spacebar เพื่อเลื่อนเคอร์เซอร์</p></div>
-    <div class="card"><h3><span class="mark tick" aria-hidden="true"></span>คลังคำศัพท์ของคุณ</h3><p>เพิ่มชื่อเฉพาะ ชื่อสินค้า หรือคำอังกฤษที่ใช้บ่อย แบ่งเป็นกลุ่ม เปิดปิดได้</p></div>
+  <!-- Live demo -->
+  <section class="demo wrap split" id="demo">
+    <div class="copy">
+      <p class="eyebrow">พิมพ์ด้วยเสียง</p>
+      <h2>พูดไทย<br>ได้<em class="stroke">ข้อความไทย</em></h2>
+      <ol class="steps">
+        <li><b>สลับมาที่แป้นเว่า</b> ในแอปไหนก็ได้ แล้วแตะไมค์</li>
+        <li><b>พูดตามปกติ</b> คำขึ้นให้เห็นระหว่างพูด</li>
+        <li><b>แตะ ✓</b> ข้อความลงช่องพิมพ์ทันที</li>
+      </ol>
+      <p class="note-line">ครั้งแรกเว่าจะพาไปเปิดแอปเพื่อเริ่มฟัง หลังจากนั้นแตะไมค์แล้วพูดต่อได้เลย ไม่ต้องสลับแอปซ้ำ</p>
+    </div>
+    <div class="kb-demo" aria-label="ตัวอย่างการพูดแล้วคำขึ้นบนแป้นเว่า" role="img">
+      <div class="field"><span class="sent"></span><span class="caret"></span></div>
+      <div class="panel">
+        <p class="live"><span class="said">เสาร์นี้ไปเที่ยวทะเลกันไหม เดี๋ยวเราจองที่พักให้เอง</span></p>
+        <div class="controls">
+          <span class="btn x">✕</span>
+          <span class="wave"><span class="mark maiek" style="--i:3"></span><span class="mark maiek" style="--i:2"></span><span class="mark maiek" style="--i:1"></span><span class="mark maiek" style="--i:0"></span><span class="mark maiek" style="--i:1"></span><span class="mark maiek" style="--i:2"></span><span class="mark maiek" style="--i:3"></span></span>
+          <span class="btn ok">✓</span>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="lang" lang="en">
-    <h2>Wao: fast, private Thai dictation on your iPhone</h2>
-    <p>Wao is a Thai keyboard for iPhone that completes words, fixes hurried mistaps, and turns speech into text in any app. A small open speech model, about 150 MB, transcribes on the phone and works offline. Wao never sends your voice or your text off the device. It has no server, accounts, ads or analytics. <a href="https://testflight.apple.com/join/jU4rVm8a">Try the beta on TestFlight</a>.</p>
+  <!-- Thai models -->
+  <section class="models wrap" id="models">
+    <div class="head">
+      <p class="eyebrow">ฟังภาษาไทยออก</p>
+      <h2>โมเดลเสียงไทย<br><em class="stroke">จากทีมคนไทย</em></h2>
+      <p class="lede">เว่าถอดเสียงด้วยโมเดลที่ฝึกมากับเสียงภาษาไทยโดยเฉพาะ อย่าง Typhoon และ OpenThai โหลดครั้งเดียว แล้วถอดเสียงใน iPhone ของคุณเองทั้งหมด เปลี่ยนโมเดลได้ตลอดในแอป</p>
+    </div>
+    <div class="model-list">
+      <article class="model on">
+        <span class="radio"></span>
+        <h3>Typhoon ASR Edge <span class="tag">แนะนำ</span></h3>
+        <p class="by">typhoon-ai · ประมาณ 150 MB</p>
+        <p>เล็กและเร็ว เน้นภาษาไทย ใช้คลังคำศัพท์ได้ ชื่ออังกฤษที่เพิ่มไว้ออกมาเป็นตัวอังกฤษ</p>
+      </article>
+      <article class="model">
+        <span class="radio"></span>
+        <h3>OpenThai2.1 ASR Edge</h3>
+        <p class="by">iApp Technology · ประมาณ 130 MB</p>
+        <p>เล็กและเร็วพอ ๆ กับ Typhoon ฟังเสียงประชุมและภาษาอีสานได้ดี</p>
+      </article>
+      <article class="model">
+        <span class="radio"></span>
+        <h3>OpenThai2.0-ASR-Streaming</h3>
+        <p class="by">iApp Technology และ AIEAT · ประมาณ 1 GB</p>
+        <p>โมเดลใหญ่ เหมาะกับคนที่พูดไทยปนอังกฤษบ่อย</p>
+      </article>
+      <article class="model">
+        <span class="radio"></span>
+        <h3>Lomasub-open</h3>
+        <p class="by">lomasub · ประมาณ 100 MB</p>
+        <p>Whisper small ที่ปรับมาสำหรับภาษาไทย แม่นกับประโยคไทยล้วน</p>
+      </article>
+    </div>
   </section>
 
-  <footer>
-    ถอดเสียงด้วยโมเดลเปิด Typhoon ASR Edge, OpenThai2.0-ASR และ Lomasub-open · <a href="credits">เครดิตและสัญญาอนุญาต</a> ·
-    <a href="privacy">Privacy</a> · <a href="support">Support</a> · <a href="https://github.com/peerasak-u/Wao">GitHub</a>
-  </footer>
+  <!-- Keyboard bento -->
+  <section class="bento-sec wrap" id="keyboard">
+    <div class="head center">
+      <p class="eyebrow">ไม่สะดวกพูดก็พิมพ์</p>
+      <h2>แป้นพิมพ์ไทย<br>ที่<em class="stroke">คุ้นมือ</em></h2>
+      <p class="lede">ปุ่มอยู่ที่เดิม หน้าตาเหมือนแป้นไทยที่ใช้อยู่ทุกวัน ใช้แทนได้เลยแทบไม่ต้องปรับตัว และทั้งหมดนี้ใช้ได้โดยไม่ต้องเปิดการเข้าถึงแบบเต็ม</p>
+    </div>
+    <div class="bento">
+      <article class="tile wide">
+        <h3>พิมพ์ต้นคำ แตะคำที่ใช่</h3>
+        <p>พิมพ์ "ให้เอ" แถบด้านบนก็เดา "เอง" ให้แล้ว แตะทีเดียวได้ทั้งคำ</p>
+        <img src="shots/predict-keys.webp" width="660" height="530" alt="แป้นเว่าเดาคำ เอง เอา เอกชน หลังพิมพ์ ให้เอ" loading="lazy">
+      </article>
+      <article class="tile wide">
+        <h3>อีโมจิอยู่บนแป้นไทยเลย</h3>
+        <p>แตะครั้งเดียวถึง ไม่ต้องสลับแป้น และค้นหาอีโมจิเป็นภาษาไทยได้</p>
+        <img src="shots/emoji-keys.webp" width="660" height="560" alt="หน้าอีโมจิของเว่า มีช่องค้นหาอีโมจิภาษาไทย" loading="lazy">
+      </article>
+      <article class="tile">
+        <h3>กดพลาด แก้ให้เอง</h3>
+        <p>นิ้วเลยไปโดนปุ่มข้าง ๆ เว่าแก้เป็นคำที่ตั้งใจ กดลบทันทีก็ได้ของเดิมคืน</p>
+        <div class="mini fix"><s>ขอบคึณ</s><span class="mark arrow"></span><b>ขอบคุณ</b></div>
+      </article>
+      <article class="tile">
+        <h3>ชื่ออังกฤษ สะกดถูก</h3>
+        <p>เพิ่มชื่อบริษัท ชื่อสินค้า ศัพท์งาน ไว้ในคลังคำศัพท์ แบ่งกลุ่ม เปิดปิดได้ (ใช้กับ Typhoon)</p>
+        <div class="mini chips"><span>Shopee</span><span>Notion</span><span>Grab</span><span>Figma</span><span>Netflix</span></div>
+      </article>
+      <article class="tile">
+        <h3>กดค้าง spacebar เลื่อนเคอร์เซอร์</h3>
+        <p>ลากนิ้วบน spacebar เพื่อย้ายเคอร์เซอร์ทีละตัวอักษร แก้คำกลางประโยคได้ง่าย</p>
+        <div class="mini space"><span>←</span><i></i><span>→</span></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Privacy -->
+  <section class="privacy" id="privacy">
+    <div class="wrap">
+      <p class="eyebrow">ความเป็นส่วนตัว</p>
+      <h2>ไม่มีใครได้ยินเสียงคุณ<br>แม้แต่<em class="stroke">ผม</em></h2>
+      <div class="points">
+        <div><span class="mark tick"></span><h3>ถอดเสียงในเครื่อง</h3><p>เสียงถูกถอดเป็นข้อความบน iPhone ของคุณ ไม่มีเซิร์ฟเวอร์รออยู่ปลายทาง</p></div>
+        <div><span class="mark tick"></span><h3>ไม่มีบัญชี ไม่มีโฆษณา</h3><p>ไม่ต้องสมัคร ไม่เก็บข้อมูล ไม่มีตัวติดตาม โหลดโมเดลเสร็จก็ใช้ได้แม้ไม่มีเน็ต</p></div>
+        <div><span class="mark tick"></span><h3>เปิดโค้ดให้ตรวจได้</h3><p>โค้ดของเว่าเปิดอยู่บน GitHub ใครอยากรู้ว่าทำงานยังไงก็เข้าไปอ่านได้ทุกบรรทัด</p></div>
+      </div>
+      <p class="sign">ผมทำเว่าเพราะอยากพูดภาษาไทยใส่มือถือ โดยไม่ต้องห่วงว่าเสียงตัวเองไปอยู่ที่ไหน<span>Peerasak · คนทำเว่า</span></p>
+      <p class="links"><a href="privacy">นโยบายความเป็นส่วนตัว</a> · <a href="https://github.com/peerasak-u/Wao">ดูโค้ดบน GitHub</a></p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq wrap" id="faq">
+    <h2>คำถามที่พบบ่อย</h2>
+    <details open><summary>เว่าฟรีจริงไหม</summary><p>ฟรีจริง ไม่มีโฆษณา ไม่มีการซื้อในแอป และไม่ต้องสมัครบัญชี</p></details>
+    <details><summary>ทำไมต้องเปิด "การเข้าถึงแบบเต็ม"</summary><p>iOS ไม่ให้แป้นพิมพ์ใช้ไมโครโฟนเอง ปุ่มไมค์จึงเปิดแอปเว่าขึ้นมาฟังและถอดเสียงในเครื่อง แล้วส่งข้อความกลับให้แป้นพิมพ์ผ่านพื้นที่เก็บข้อมูลที่ใช้ร่วมกันภายในเครื่อง ซึ่งแป้นพิมพ์จะเข้าถึงได้เมื่อเปิดการเข้าถึงแบบเต็มเท่านั้น ไม่มีข้อมูลใดออกนอกเครื่อง ส่วนการพิมพ์และอีโมจิใช้ได้โดยไม่ต้องเปิด</p></details>
+    <details><summary>ต้องต่อเน็ตตลอดไหม</summary><p>ต้องต่อเน็ตครั้งเดียวตอนดาวน์โหลดโมเดล (Typhoon ประมาณ 150 MB แนะนำให้ใช้ Wi-Fi) หลังจากนั้นถอดเสียงได้แม้เปิดโหมดเครื่องบิน</p></details>
+    <details><summary>เสียงของฉันถูกส่งไปที่ไหนหรือเปล่า</summary><p>ไม่ถูกส่งไปไหน เว่าไม่มีเซิร์ฟเวอร์สำหรับถอดเสียง ทุกอย่างเกิดขึ้นบน iPhone ของคุณ อ่านรายละเอียดได้ที่ <a href="privacy">นโยบายความเป็นส่วนตัว</a></p></details>
+    <details><summary>พูดไทยปนอังกฤษได้ไหม</summary><p>ได้ ถ้ามีชื่อหรือศัพท์อังกฤษที่ใช้บ่อย ให้เพิ่มไว้ในคลังคำศัพท์ แล้วใช้โมเดล Typhoon คำเหล่านั้นจะออกมาเป็นตัวอังกฤษ</p></details>
+    <details><summary>ใช้กับ iPhone รุ่นไหนได้บ้าง</summary><p>iPhone ที่ใช้ iOS 17 ขึ้นไป</p></details>
+    <details><summary>เจอปัญหาหรืออยากเสนอฟีเจอร์</summary><p>บอกเราได้ที่ <a href="support">หน้าช่วยเหลือ</a> หรือเปิด issue บน <a href="https://github.com/peerasak-u/Wao/issues">GitHub</a></p></details>
+  </section>
+
+  <!-- Closing -->
+  <section class="wrap">
+    <div class="scene closing">
+      <h2>พร้อมแล้ว<br><em class="stroke">พูดได้เลย</em></h2>
+      <a class="cta" href="https://apps.apple.com/th/app/id6837662616">ดาวน์โหลดฟรีบน App Store</a>
+      <p class="fine">iPhone · iOS 17 ขึ้นไป · อยากลองเวอร์ชันใหม่ก่อนใคร <a href="https://testflight.apple.com/join/jU4rVm8a">ทดลองบน TestFlight</a></p>
+    </div>
+  </section>
 </main>
+
+<footer class="foot wrap">
+  <div class="row">
+    <a class="brand" href="./"><picture><source srcset="icon-dark.png" media="(prefers-color-scheme: dark)"><img src="icon.png" alt=""></picture>เว่า</a>
+    <nav><a href="support">ช่วยเหลือ</a><a href="privacy">ความเป็นส่วนตัว</a><a href="credits">เครดิตและสัญญาอนุญาต</a><a href="https://github.com/peerasak-u/Wao">GitHub</a></nav>
+  </div>
+  <p>ขอบคุณ typhoon-ai, iApp Technology, AIEAT และ lomasub สำหรับโมเดลเสียงไทยที่เปิดให้ใช้ฟรี</p>
+  <p lang="en">Wao is a Thai-made voice keyboard for iPhone. It transcribes Thai speech on the device with Thai speech models such as Typhoon and OpenThai, so your voice and text never leave your phone. Free, no account, works offline. <a href="support#en">Support</a> · <a href="privacy#en">Privacy</a></p>
+</footer>
 </body>
 </html>
