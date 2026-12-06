@@ -111,6 +111,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "ประมาณ 1 GB"
         case .typhoonEdge: "ประมาณ 150 MB"
+        case .openThaiEdge: "ประมาณ 130 MB"
         case .lomasubOpen: "ประมาณ 100 MB"
         }
     }
@@ -119,6 +120,7 @@ extension SpeechModel {
         switch self {
         case .openThai: "ไทยปนอังกฤษ"
         case .typhoonEdge: "แนะนำ · เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์"
+        case .openThaiEdge: "เล็กและเร็วพอ ๆ กับ Typhoon แม่นกว่าในเสียงประชุมและภาษาอีสาน ไม่ใช้คลังคำศัพท์"
         case .lomasubOpen: "Whisper small ปรับมาสำหรับภาษาไทย แม่นกับภาษาไทยล้วน ไม่ใช้คลังคำศัพท์"
         }
     }

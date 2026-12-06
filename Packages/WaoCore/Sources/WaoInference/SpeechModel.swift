@@ -4,6 +4,7 @@ import WaoCore
 /// The speech models the user can choose between. None ships in the app; each is downloaded once chosen.
 public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     case typhoonEdge = "typhoon-asr-edge"
+    case openThaiEdge = "openthai2.1-asr-edge"
     case openThai = "openthai2.0-asr-streaming-int8"
     case lomasubOpen = "lomasub-open"
 
@@ -18,6 +19,7 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
         switch self {
         case .openThai: .openThaiInt8
         case .typhoonEdge: .typhoonEdge()
+        case .openThaiEdge: .openThaiEdge()
         case .lomasubOpen: .lomasubOpen()
         }
     }
@@ -81,6 +83,25 @@ extension ModelManifest {
 }
 
 extension ModelManifest {
+    /// iApp's own .nemo, pinned to a revision. The network is Typhoon ASR Edge's, so the same engine runs it; the
+    /// recipe also spells out its configuration and pieces. `iApp` can point at a mirror or a test server.
+    public static func openThaiEdge(
+        iApp: URL = URL(string: "https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/resolve/783ff111a86527de0997a4ab9293a4b5fec84096/")!
+    ) -> ModelManifest {
+        let name = "OpenThai2.1-ASR-Edge-20261205.nemo"
+        let source = RangeRecipe.openThaiEdge.sources[name]!
+        return ModelManifest(
+            kept: [],
+            packed: [
+                Packed(
+                    file: RemoteFile(name: name, url: iApp.appendingPathComponent(name), size: source.size, sha256: source.sha256),
+                    outputs: Dictionary(uniqueKeysWithValues: source.outputs.map { ($0.path, $0.size) }),
+                    unpacking: .recipe(source.outputs)),
+            ])
+    }
+}
+
+extension ModelManifest {
     /// lomasub's own whisper.cpp file, pinned to a revision. `lomasub` can point at a mirror or a test server.
     public static func lomasubOpen(
         lomasub: URL = URL(string: "https://huggingface.co/lomasub/lomasub-open/resolve/59c72dbddac3e4cb800b4503a88fc126d60b5a1a/")!
@@ -96,10 +117,13 @@ extension ModelManifest {
 }
 
 extension RangeRecipe {
-    static let typhoonEdge: RangeRecipe = {
-        guard let url = Bundle.module.url(forResource: "typhoon-edge-recipe", withExtension: "json"),
+    static let typhoonEdge = bundled("typhoon-edge-recipe")
+    static let openThaiEdge = bundled("openthai-edge-recipe")
+
+    private static func bundled(_ name: String) -> RangeRecipe {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json"),
               let data = try? Data(contentsOf: url), let recipe = try? JSONDecoder().decode(RangeRecipe.self, from: data)
-        else { preconditionFailure("typhoon-edge-recipe.json missing from the WaoInference bundle") }
+        else { preconditionFailure("\(name).json missing from the WaoInference bundle") }
         return recipe
-    }()
+    }
 }

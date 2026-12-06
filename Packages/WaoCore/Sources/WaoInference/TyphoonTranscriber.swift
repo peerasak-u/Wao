@@ -8,7 +8,8 @@ public struct TyphoonError: LocalizedError, Equatable {
 }
 
 /// Typhoon ASR Edge (33M, offline) on the typhoon-asr engine: a TDT transcript, into which the keywords of the
-/// lexicon are written where the engine's verifier believes they were said.
+/// lexicon are written where the engine's verifier believes they were said. The engine also runs OpenThai2.1 ASR Edge,
+/// a network of the same shape; its verifiers were fitted to Typhoon's weights, so that one writes no keywords.
 public final class TyphoonTranscriber: SpeechRecognizer, @unchecked Sendable {
     /// Of the verifier's probability, for Thai and Latin keywords alike. On 570 TVSpeech clips with a 304-word list the
     /// shipped thresholds wrote 165 words nobody said, this one 48 and nearly as many of the right ones.
@@ -19,15 +20,18 @@ public final class TyphoonTranscriber: SpeechRecognizer, @unchecked Sendable {
 
     private let model: OpaquePointer
     private let threshold: Float
+    private let keywords: Bool
     private let lock = NSLock()
     private var lexicon: Lexicon
     private let warmUp = DispatchQueue(label: "typhoon-warm-up", qos: .utility)
 
-    public init(modelDirectory: URL, lexicon: Lexicon, threshold: Float? = nil) throws {
+    public init(modelDirectory: URL, lexicon: Lexicon, threshold: Float? = nil, keywords: Bool = true) throws {
         self.threshold = threshold ?? Self.threshold
+        self.keywords = keywords
         self.lexicon = lexicon
+        let edge = modelDirectory.appendingPathComponent("edge").path
         var error: UnsafeMutablePointer<CChar>?
-        guard let model = wao_typhoon_load(modelDirectory.appendingPathComponent("edge").path, self.threshold, &error) else {
+        guard let model = keywords ? wao_typhoon_load(edge, self.threshold, &error) : wao_typhoon_load_plain(edge, &error) else {
             throw Self.take(&error)
         }
         self.model = model
@@ -38,7 +42,7 @@ public final class TyphoonTranscriber: SpeechRecognizer, @unchecked Sendable {
 
     public func use(_ lexicon: Lexicon) {
         lock.withLock { self.lexicon = lexicon }
-        guard let json = try? JSONEncoder().encode(Self.accepted(lexicon.entries)) else { return }
+        guard keywords, let json = try? JSONEncoder().encode(Self.accepted(lexicon.entries)) else { return }
         // A list the engine refuses leaves the last one in place.
         _ = wao_typhoon_set_keywords(model, String(decoding: json, as: UTF8.self), nil)
         // Spelling the words in Thai takes the better part of a second, so it starts before anyone speaks. The block
@@ -49,7 +53,7 @@ public final class TyphoonTranscriber: SpeechRecognizer, @unchecked Sendable {
     public func transcribe(_ audio: [Float], language: Language, decoding: Decoding = .beam) throws -> Transcription {
         let lexicon = lock.withLock { self.lexicon }
         // As with the other model: no keywords in the live preview, nor when only Thai is asked for.
-        let boost = decoding == .beam && language == .thaiEnglishMix
+        let boost = keywords && decoding == .beam && language == .thaiEnglishMix
         var error: UnsafeMutablePointer<CChar>?
         guard let raw = wao_typhoon_transcribe(model, audio, audio.count, boost, &error) else { throw Self.take(&error) }
         defer { wao_typhoon_string_free(raw) }

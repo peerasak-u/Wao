@@ -1,0 +1,164 @@
+เว่า downloads this speech recognition model only when you choose it; the model
+is not part of the app itself. The file comes straight from iApp Technology
+(https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205), at revision
+783ff111a86527de0997a4ab9293a4b5fec84096.
+
+Built on OpenThai2.1 ASR Edge by iApp Technology, released under the OpenThai
+Community License 1.0.
+
+Notice of origin: OpenThai2.1 ASR Edge is developed by iApp Technology (iApp)
+as part of OpenThai (formerly OpenThaiGPT). It is released under the OpenThai
+Community License, version 1.0, given in full below together with the model's
+NOTICE file.
+
+Changes: on your phone the app copies the tensors, unaltered, out of
+OpenThai2.1-ASR-Edge-20261205.nemo into the safetensors layout its engine
+(typhoon-asr) reads. The app also writes the model's configuration and its list
+of tokenizer pieces in the engine's format: the pieces are copied from the
+tokenizer inside the .nemo file, and the configuration states the network the
+.nemo file's own configuration describes. Nothing is retrained or quantised.
+The converted files stay on your phone.
+
+The app has no endorsement from iApp Technology.
+
+=======================================================================
+
+# OpenThai Community License
+
+Version 1.0 — 2 December 2026
+
+Licensor: iApp Technology Co., Ltd., 80/359 Moo 3, Soi Klong Luang 26, Phahonyothin Road, Klong Nueng, Klong Luang, Pathum Thani 12120, Thailand ("iApp").
+
+## In short (this summary is not part of the License)
+
+- Anyone may use, copy, change and share the Model for research, teaching, personal use and testing, at no charge.
+- Individuals and organisations whose whole group earns **USD 10 million a year or less** may also use it commercially, at no charge.
+- An organisation whose whole group earns **more than USD 10 million a year** needs an Enterprise License from iApp before it uses the Model commercially.
+- Keep the notices, say what you changed, and pass the Model on under this same License.
+- No warranty.
+
+## 1. Definitions
+
+"License" means this document.
+
+"Model" means the model weights and parameters, configuration, tokenizer, code and documentation that iApp makes available under this License, in any format.
+
+"Derivative" means any model or other work that is based on the Model, including a fine-tuned, quantised, converted, pruned, merged or distilled version of it. A model trained mainly on Outputs in order to reproduce the Model's abilities is a Derivative.
+
+"Output" means text, timestamps and any other data produced by running the Model or a Derivative on an input. An Output is not a Derivative.
+
+"You" means the person or legal entity exercising rights under this License. If You act for an employer or another entity, "You" also means that entity, and You confirm that You may bind it.
+
+"Affiliate" means any entity that controls You, is controlled by You, or is under common control with You, where "control" means owning more than fifty percent of the voting interests or otherwise directing the entity's management.
+
+"Annual Revenue" means the total revenue from all sources of You and all Your Affiliates together during the twelve months before the day in question, converted to United States dollars at a published exchange rate. For a government body, a public institution, a non-profit organisation or any other organisation that is funded mainly by a budget rather than by revenue, Annual Revenue means its total budget or its total expenditure for those twelve months, whichever is larger.
+
+"Large Enterprise" means a person or entity whose Annual Revenue is more than ten million United States dollars (USD 10,000,000).
+
+"Commercial Use" means any use of the Model or a Derivative in or for a business, trade or other activity carried on for revenue or commercial advantage. It includes use inside any organisation's own operations, including those of a government body, a public institution or a non-profit organisation, and use in a product or service offered to others, whether or not a fee is charged for it. A use that is Non-Commercial Use is not Commercial Use.
+
+"Non-Commercial Use" means use for research, teaching, personal purposes, or evaluation and testing that does not serve production work. Evaluation and testing by a Large Enterprise is Non-Commercial Use for at most ninety (90) days from its first use of the Model.
+
+"Enterprise License" means a separate written agreement with iApp that permits use beyond this License.
+
+## 2. Copyright licence
+
+Subject to this License, iApp grants You a perpetual, worldwide, non-exclusive, no-charge, royalty-free licence to use, reproduce, modify, prepare Derivatives of, publicly display, publicly perform and distribute the Model and Derivatives. iApp may end this licence only as Section 10 provides.
+
+## 3. Patent licence
+
+Subject to this License, iApp grants You a perpetual, worldwide, non-exclusive, no-charge, royalty-free patent licence to make, use, offer to sell, sell, import and otherwise transfer the Model, limited to patent claims that iApp can license and that the Model necessarily infringes. If You start patent litigation against anyone (including a cross-claim or counterclaim) alleging that the Model infringes a patent, the patent licences granted to You for the Model end on the day the litigation is filed.
+
+## 4. Commercial use and the revenue threshold
+
+4.1 Non-Commercial Use is permitted to everyone.
+
+4.2 Commercial Use is permitted, at no charge, to any person or entity that is not a Large Enterprise.
+
+4.3 A Large Enterprise must hold an Enterprise License before any Commercial Use of the Model or a Derivative.
+
+4.4 If Your Annual Revenue rises above the threshold while You use the Model or a Derivative commercially, You must, within ninety (90) days, either obtain an Enterprise License or stop Commercial Use.
+
+4.5 Running the Model or a Derivative for one Large Enterprise, inside its systems or in a deployment dedicated to it, is Commercial Use by that Large Enterprise, whoever operates it. Offering Your own product or service to many customers is Your use, even when some customers are Large Enterprises.
+
+4.6 This License places no restriction on Outputs that were produced in compliance with it. iApp claims no rights in Outputs.
+
+4.7 Enterprise License enquiries: sale@iapp.co.th.
+
+## 5. Redistribution
+
+You may distribute the Model or Derivatives, changed or unchanged, in any format, if You meet all of these conditions:
+
+(a) You give every recipient a copy of this License.
+
+(b) Every recipient receives the Model or Derivative under this License. You may add terms for Your own additions, but they may not remove, weaken or contradict any part of this License, in particular Section 4.
+
+(c) You keep all copyright, patent, trademark, attribution and third-party notices that came with the Model, including the contents of any NOTICE file.
+
+(d) A Derivative carries a clear statement that You changed the Model, and its documentation says: "Built on [name of the Model] by iApp Technology, released under the OpenThai Community License 1.0."
+
+A person who only uses a service that You host does not receive the Model.
+
+## 6. Third-party materials
+
+The Model may contain or be built on materials from others, such as a base model. Those materials are named in the NOTICE file with their own licences. Those licences continue to govern the unmodified third-party materials, and nothing here limits rights they give You.
+
+## 7. Names and marks
+
+This License gives no right to use the names "OpenThai", "Chinda" or "iApp", or any logo of iApp, except to state the origin of the Model as Section 5(d) requires. You may not suggest that iApp endorses Your Derivative, product or service.
+
+## 8. Lawful use
+
+You are responsible for Your use of the Model and of Outputs, including compliance with the laws that apply to recording, transcribing and processing speech and personal data.
+
+## 9. No warranty; limitation of liability
+
+Unless the law requires otherwise or iApp has agreed in writing, the Model is provided "AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, express or implied, including warranties of title, non-infringement, merchantability, accuracy and fitness for a particular purpose. You alone decide whether the Model is suitable for Your use and You bear the risks of using it.
+
+To the fullest extent the law allows, iApp and its contributors are not liable to You for any direct, indirect, special, incidental or consequential damages arising from this License or from the use of, or inability to use, the Model or Outputs, even if told that such damages were possible.
+
+## 10. Termination
+
+10.1 If You breach this License and do not cure the breach within thirty (30) days after iApp notifies You, Your rights under it end.
+
+10.2 When Your rights end, You must stop using and distributing the Model and Derivatives. Recipients who received them from You keep their rights as long as they comply with this License.
+
+10.3 Sections 1, 4.6, 6, 7, 8, 9, 10 and 11 survive termination.
+
+## 11. General
+
+11.1 iApp may publish new versions of this License. You may keep using the Model under the version it was released under.
+
+11.2 This License is governed by the laws of Thailand, and the courts of Thailand have jurisdiction over disputes arising from it.
+
+11.3 If any part of this License cannot be enforced, the rest remains in force. A failure by iApp to enforce a right is not a waiver of it.
+
+11.4 Nothing in this License stops You and iApp from making a separate agreement.
+
+=======================================================================
+
+OpenThai2.1 ASR Edge
+Copyright 2026 iApp Technology Co., Ltd.
+
+Released under the OpenThai Community License, version 1.0 (see LICENSE).
+Enterprise License enquiries: sale@iapp.co.th
+
+This model was trained by iApp from random weights. It has no base model and contains no third-party weights.
+
+Third-party materials used to build and run it. Each stays under its own licence, and nothing in the OpenThai
+Community License limits the rights those licences give.
+
+1. NVIDIA NeMo Speech (https://github.com/NVIDIA-NeMo/Speech), Copyright NVIDIA Corporation, Apache License 2.0.
+   The network (a FastConformer encoder with a TDT head and a CTC head, class EncDecHybridRNNTCTCBPEModel) was
+   trained with NeMo, and the .nemo file loads with it. NeMo is not redistributed here.
+   onnx/edge_onnx.py re-implements NeMo's log-mel features and its greedy TDT decoding in NumPy so that the ONNX
+   files run without PyTorch.
+
+2. SentencePiece (https://github.com/google/sentencepiece), Apache License 2.0. The tokenizer model inside the
+   .nemo file and in onnx/tokenizer.model was trained with it.
+
+3. ONNX Runtime (https://github.com/microsoft/onnxruntime), MIT License. Used by onnx/edge_onnx.py; not
+   redistributed here.
+
+Training data is described in README.md. No training audio and no training transcripts are redistributed here.
+benchmark/ holds this model's own outputs on public test sets (file names and output text only).

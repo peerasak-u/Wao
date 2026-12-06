@@ -17,6 +17,8 @@ extension SpeechModel {
             try Transcriber(modelDirectory: directory, threads: 1, hotwords: lexicon.hotwords, cleanup: lexicon.cleanup)
         case .typhoonEdge:
             try TyphoonTranscriber(modelDirectory: directory, lexicon: lexicon)
+        case .openThaiEdge:
+            try TyphoonTranscriber(modelDirectory: directory, lexicon: lexicon, keywords: false)
         case .lomasubOpen:
             try WhisperTranscriber(modelDirectory: directory, lexicon: lexicon)
         }

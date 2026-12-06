@@ -70,6 +70,17 @@ final class SpeechModelTests: XCTestCase {
         XCTAssertEqual(nemo.url.absoluteString, "https://huggingface.co/typhoon-ai/typhoon-asr-edge/resolve/da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8/typhoon_asr_edge.nemo")
     }
 
+    /// One download, iApp's own .nemo; everything else the engine reads is made from it by the bundled recipe.
+    func testOpenThaiEdgeIsPinned() throws {
+        let manifest = SpeechModel.openThaiEdge.manifest
+        XCTAssertEqual(manifest.files.count, 1)
+        let nemo = try XCTUnwrap(manifest.files.first)
+        XCTAssertEqual(nemo.size, 133_150_720)
+        XCTAssertEqual(nemo.sha256, "1d7ca4a77be756ae40b9ca7c81341ea366ab3dc6fbbbabf8cf6a166447480a93")
+        XCTAssertEqual(nemo.url.absoluteString, "https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/resolve/783ff111a86527de0997a4ab9293a4b5fec84096/OpenThai2.1-ASR-Edge-20261205.nemo")
+        XCTAssertEqual(Set(manifest.packed[0].outputs.keys), ["edge/model.safetensors", "edge/config.json", "edge/vocab.json"])
+    }
+
     func testLomasubIsPinned() throws {
         let files = SpeechModel.lomasubOpen.manifest.files
         XCTAssertEqual(files.count, 1)
@@ -82,7 +93,7 @@ final class SpeechModelTests: XCTestCase {
 
     func testEveryModelHasItsOwnDirectory() {
         XCTAssertEqual(Set(SpeechModel.allCases.map(\.directory)).count, SpeechModel.allCases.count)
-        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .openThai, .lomasubOpen])
+        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .openThaiEdge, .openThai, .lomasubOpen])
     }
 
     /// Choosing lomasub-open is kept like any choice; it is never picked unasked except as the only model on the phone.
