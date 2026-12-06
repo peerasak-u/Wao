@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6efe2"/><stop offset=".55" stop-color="#efe3cf"/><stop offset="1" stop-color="#e3d2b8"/>
+    </linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6efe2" stop-opacity="0"/><stop offset=".55" stop-color="#f6efe2" stop-opacity=".85"/><stop offset="1" stop-color="#f6efe2" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <circle cx="1160" cy="300" r="86" fill="#e2531c" opacity=".88"/>
+  <path filter="url(#soft)" fill="#3a352c" opacity=".14" d="M0 560 C180 470 300 440 430 500 S690 420 820 470 1060 380 1220 450 1480 400 1600 430 V1000 H0Z"/>
+  <rect y="430" width="1600" height="220" fill="url(#mist)"/>
+  <path filter="url(#soft)" fill="#2c2822" opacity=".22" d="M0 690 C140 610 260 600 380 650 S600 570 760 630 980 560 1120 620 1400 580 1600 610 V1000 H0Z"/>
+  <rect y="600" width="1600" height="200" fill="url(#mist)" opacity=".8"/>
+  <path filter="url(#soft)" fill="#1e1b17" opacity=".34" d="M0 820 C200 760 330 770 470 800 S760 740 930 790 1220 750 1380 780 1520 770 1600 790 V1000 H0Z"/>
+</svg>
