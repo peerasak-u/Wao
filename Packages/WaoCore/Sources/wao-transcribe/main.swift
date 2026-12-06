@@ -3,18 +3,19 @@ import WaoCore
 import WaoInference
 
 let usage = """
-    wao-transcribe [--engine openthai|typhoon|lomasub] [--model DIR] [--language th-TH|th-mix] [--decoding greedy|beam] [--hotwords FILE] [--no-cleanup] [--threads N]
+    wao-transcribe [--engine openthai|typhoon|openthai-edge|lomasub] [--model DIR] [--language th-TH|th-mix] [--decoding greedy|beam] [--hotwords FILE] [--no-cleanup] [--threads N]
         [--beam-width N] [--hotword-bonus X] [--beam-blank-bias X]
         [--deletion-guard SHARE | --no-deletion-guard] WAV...
-    wao-transcribe --fetch-typhoon DIR | --fetch-lomasub DIR
+    wao-transcribe --fetch-typhoon DIR | --fetch-openthai-edge DIR | --fetch-lomasub DIR
 
     Prints one JSON line per file: file, text, tokens, audio_seconds, seconds (features + encoder + decoder),
     encoder_seconds, decoder_seconds. --hotwords replaces the bundled vocabulary with FILE, one term per line
     (an empty file turns biasing off). The model defaults to $WAO_MODEL_DIR or .model-cache/int8, and for typhoon to
-    $WAO_TYPHOON_DIR or .model-cache/typhoon-asr-edge, laid out as the app lays it out (edge/ and translit/), and
-    for lomasub to $WAO_LOMASUB_DIR or .model-cache/lomasub-open.
+    $WAO_TYPHOON_DIR or .model-cache/typhoon-asr-edge, laid out as the app lays it out (edge/ and translit/), for
+    openthai-edge to $WAO_OPENTHAI_EDGE_DIR or .model-cache/openthai2.1-asr-edge (edge/), and for lomasub to
+    $WAO_LOMASUB_DIR or .model-cache/lomasub-open.
     --threshold X (typhoon) is the verifier probability a keyword needs; lines then also hold keywords.
-    --fetch-typhoon and --fetch-lomasub download the model there, the way the app does.
+    --fetch-typhoon, --fetch-openthai-edge and --fetch-lomasub download the model there, the way the app does.
     --memory prints the process's memory footprint to stderr at the end.
     """
 
@@ -56,11 +57,12 @@ while let arg = args.popFirst() {
         return v
     }
     switch arg {
-    case "--engine": engine = value { ["openthai", "typhoon", "lomasub"].contains($0) ? $0 : nil }
+    case "--engine": engine = value { ["openthai", "typhoon", "openthai-edge", "lomasub"].contains($0) ? $0 : nil }
     case "--model": model = value { $0 }
     case "--threshold": threshold = value { Float($0) }
     case "--memory": memory = true
     case "--fetch-typhoon": fetch(.typhoonEdge, into: URL(fileURLWithPath: value { $0 }))
+    case "--fetch-openthai-edge": fetch(.openThaiEdge, into: URL(fileURLWithPath: value { $0 }))
     case "--fetch-lomasub": fetch(.lomasubOpen, into: URL(fileURLWithPath: value { $0 }))
     case "--language": language = value(Language.init(rawValue:))
     case "--decoding": decoding = value(Decoding.init(rawValue:))
@@ -100,6 +102,11 @@ if engine == "typhoon" {
     transcriber = try TyphoonTranscriber(
         modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_TYPHOON_DIR"] ?? ".model-cache/typhoon-asr-edge"),
         lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, threshold: threshold)
+} else if engine == "openthai-edge" {
+    let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
+    transcriber = try TyphoonTranscriber(
+        modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_OPENTHAI_EDGE_DIR"] ?? ".model-cache/openthai2.1-asr-edge"),
+        lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, keywords: false)
 } else if engine == "lomasub" {
     let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
     transcriber = try WhisperTranscriber(

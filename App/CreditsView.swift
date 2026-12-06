@@ -82,7 +82,7 @@ private struct CreditsScreen: View {
                 Credit(
                     title: "typhoon-asr 0.1.1",
                     byline: "typhoon-asr-inference · Apache-2.0",
-                    detail: "รันโมเดล Typhoon และใส่คำจากคลังคำศัพท์ ฝังอยู่ในแอป ปรับแก้ให้ทำงานบน iOS",
+                    detail: "รันโมเดล Typhoon ASR Edge และ OpenThai2.1 ASR Edge และใส่คำจากคลังคำศัพท์ ฝังอยู่ในแอป ปรับแก้ให้ทำงานบน iOS",
                     links: [
                         .web("GitHub", "https://github.com/pongib/typhoon-asr-inference"),
                         .licence("Apache-2.0 และ third-party notices", .typhoonEngine),
@@ -364,6 +364,7 @@ private extension Notice {
     var title: String {
         switch self {
         case .openThaiASR: "OpenThai2.0-ASR · OpenMDW-1.1"
+        case .openThaiEdge: "OpenThai2.1 ASR Edge · OpenThai Community License 1.0"
         case .typhoonASR: "Typhoon ASR Edge · CC-BY-SA-4.0"
         case .typhoonEngine: "typhoon-asr · Apache-2.0"
         case .lomasubOpen: "Lomasub-open · Apache-2.0"

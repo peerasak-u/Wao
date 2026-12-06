@@ -35,7 +35,7 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | | Feature |
 | :-: | --- |
 | 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
-| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is the third choice, for Thai on its own. |
+| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
@@ -52,15 +52,22 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
   [OpenMDW-1.1](https://openmdw.ai/license/1-1/) (version 2.0). It is part of OpenThai (formerly OpenThaiGPT) and built
   on NVIDIA's Nemotron ASR streaming model. The app downloads the int8 files of its ONNX export,
   [iapp/OpenThai2.0-ASR-Streaming-ONNX](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc)
-  at revision `9f142a4`, when you choose it. Version 2.1 is under the OpenThai Community License 1.0 instead, and the
-  app does not use it. Thank you to iApp and AIEAT for opening it up.
+  at revision `9f142a4`, when you choose it. Version 2.1 of the streaming model is under the OpenThai Community License
+  1.0 instead, and the app does not use it. Thank you to iApp and AIEAT for opening it up.
+- **OpenThai2.1 ASR Edge.** [OpenThai2.1-ASR-Edge-20261205](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205)
+  by **iApp Technology**, part of OpenThai and released under the
+  [OpenThai Community License 1.0](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/blob/783ff111a86527de0997a4ab9293a4b5fec84096/LICENSE).
+  Built on OpenThai2.1 ASR Edge by iApp Technology, released under the OpenThai Community License 1.0. The app
+  downloads its .nemo file from iApp (revision `783ff11`) when you choose it, and on the phone rearranges its tensors,
+  unaltered, and writes its configuration and tokenizer pieces in the engine's format
+  (`tools/build_typhoon_recipe.py --openthai-edge`). It has the network of Typhoon ASR Edge, so the same engine runs it.
 - **Typhoon ASR Edge.** [typhoon-asr-edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by **Typhoon**
   (typhoon-ai), released under [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app downloads it
   from typhoon-ai at setup (revision `da33d5b`), and rearranges its tensors, unaltered, on the phone. Its configuration,
   tokenizer and keyword verifiers in the engine's format are derived from Typhoon ASR Edge by **pongib**
   ([typhoon-asr-inference](https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge),
   revision `b224881`), under CC-BY-SA-4.0 as well, and the app downloads them unchanged.
-- **[typhoon-asr](https://github.com/pongib/typhoon-asr-inference) 0.1.1** (Apache-2.0) runs Typhoon and ships inside
+- **[typhoon-asr](https://github.com/pongib/typhoon-asr-inference) 0.1.1** (Apache-2.0) runs Typhoon and OpenThai2.1 ASR Edge and ships inside
   the app, patched by `native/typhoon/engine.patch`.
 - **Lomasub-open.** [lomasub-open](https://huggingface.co/lomasub/lomasub-open) by **lomasub** (Nawawit Kessaraphong,
   with Innovative Extremist Co., Ltd.), a fine-tune of OpenAI's Whisper small, released under

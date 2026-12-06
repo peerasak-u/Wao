@@ -9,6 +9,12 @@ final class NoticeTests: XCTestCase {
         XCTAssertTrue(Notice.openThaiASR.text().contains("OpenThai2.1-ASR-Streaming-20261202/tree/v2.0"))
         XCTAssertTrue(Notice.onnxRuntime.text().contains("Copyright (c) Microsoft Corporation"))
         XCTAssertTrue(Notice.onnxRuntimeThirdParty.text().contains("THIRD PARTY SOFTWARE NOTICES"))
+        XCTAssertTrue(Notice.openThaiEdge.text().contains("OpenThai Community License"))
+        // The attribution its licence (5d) asks for, word for word.
+        XCTAssertTrue(Notice.openThaiEdge.text().replacingOccurrences(of: "\n", with: " ")
+            .contains("Built on OpenThai2.1 ASR Edge by iApp Technology, released under the OpenThai Community License 1.0."))
+        XCTAssertTrue(Notice.openThaiEdge.text().contains("783ff111a86527de0997a4ab9293a4b5fec84096"))
+        XCTAssertTrue(Notice.openThaiEdge.text().contains("NVIDIA NeMo Speech"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("Attribution-ShareAlike 4.0 International"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("typhoon-ai"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("Typhoon ASR Edge by pongib"))

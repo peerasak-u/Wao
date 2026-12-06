@@ -28,11 +28,16 @@ pub struct Output {
 }
 
 impl WaoTyphoon {
-    pub fn load(directory: &Path, threshold: f32) -> Result<Self, String> {
+    /// With no `threshold`, a model that writes no keywords: it needs no tokenizer, verifiers or transliterator.
+    pub fn load(directory: &Path, threshold: Option<f32>) -> Result<Self, String> {
         // One thread: Accelerate does the matrix work, more pool threads mostly spin, and with a pool the engine
         // raises the calling thread's QoS for good, which here is one of Swift's shared ones.
         pool::init(1);
         let mut model = Model::load(directory).map_err(|e| format!("{e:#}"))?;
+        let Some(threshold) = threshold else {
+            model.booster = None;
+            return Ok(WaoTyphoon { model, keywords: RwLock::default() });
+        };
         let booster = model.booster.as_mut().ok_or("no tokenizer.json or no CTC head")?;
         if booster.verifier.is_none() || booster.stage1.is_none() {
             return Err("no keyword verifier".into());
@@ -67,7 +72,7 @@ impl WaoTyphoon {
             return Ok(Output::default());
         }
         let entries = self.keywords();
-        let boost = (boost && !entries.is_empty()).then(|| Boost { keywords: &[], tau: None, entries: Some(entries.as_slice()) });
+        let boost = (boost && !entries.is_empty() && self.model.booster.is_some()).then(|| Boost { keywords: &[], tau: None, entries: Some(entries.as_slice()) });
         let t = self.model.transcribe_boosted(samples, boost).map_err(|e| format!("{e:#}"))?;
         // What the spans count: the decoded characters before any keyword is written in.
         let base = pipeline::token_char_spans(&self.model.tokenizer, &t.tokens).0.into_iter().collect();
@@ -116,7 +121,14 @@ unsafe fn text<'a>(s: *const c_char) -> Result<&'a str, String> {
 /// As `wao_typhoon.h` says.
 #[no_mangle]
 pub unsafe extern "C" fn wao_typhoon_load(directory: *const c_char, threshold: f32, error: *mut *mut c_char) -> *mut WaoTyphoon {
-    guarded(error, || WaoTyphoon::load(Path::new(text(directory)?), threshold)).map_or(std::ptr::null_mut(), |m| Box::into_raw(Box::new(m)))
+    guarded(error, || WaoTyphoon::load(Path::new(text(directory)?), Some(threshold))).map_or(std::ptr::null_mut(), |m| Box::into_raw(Box::new(m)))
+}
+
+/// # Safety
+/// As `wao_typhoon.h` says.
+#[no_mangle]
+pub unsafe extern "C" fn wao_typhoon_load_plain(directory: *const c_char, error: *mut *mut c_char) -> *mut WaoTyphoon {
+    guarded(error, || WaoTyphoon::load(Path::new(text(directory)?), None)).map_or(std::ptr::null_mut(), |m| Box::into_raw(Box::new(m)))
 }
 
 /// # Safety
@@ -177,6 +189,9 @@ mod tests {
         // SAFETY: valid pointers, and the returned string is freed once
         unsafe {
             assert!(wao_typhoon_load(dir.as_ptr(), 0.8, &mut error).is_null());
+            assert!(CStr::from_ptr(error).to_str().unwrap().contains("config.json"));
+            wao_typhoon_string_free(error);
+            assert!(wao_typhoon_load_plain(dir.as_ptr(), &mut error).is_null());
             assert!(CStr::from_ptr(error).to_str().unwrap().contains("config.json"));
             wao_typhoon_string_free(error);
             wao_typhoon_free(std::ptr::null_mut());

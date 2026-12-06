@@ -13,6 +13,9 @@ typedef struct WaoTyphoon WaoTyphoon;
 /* Loads the model in `directory`; the transliterator is read from its sibling `translit`. Accepts a keyword whose
    verifier probability reaches `threshold`. Fails without the CTC head, tokenizer, verifiers or transliterator. */
 WaoTyphoon *wao_typhoon_load(const char *directory, float threshold, char **error);
+/* Loads a model that writes no keywords: `directory` needs only config.json, vocab.json and model.safetensors.
+   wao_typhoon_set_keywords and `boost` then change nothing. */
+WaoTyphoon *wao_typhoon_load_plain(const char *directory, char **error);
 void wao_typhoon_free(WaoTyphoon *model);
 
 /* `json`: [{"text": "Linux", "spoken": ["ลินุกซ์"]}, ...]. Takes effect from the next transcription. */

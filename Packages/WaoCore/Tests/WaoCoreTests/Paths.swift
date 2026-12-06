@@ -28,6 +28,16 @@ enum Paths {
         return url
     }
 
+    /// OpenThai2.1 ASR Edge laid out as the app lays it out, from `WAO_OPENTHAI_EDGE_DIR` or `.model-cache/openthai2.1-asr-edge`.
+    static func openThaiEdgeDirectory() throws -> URL {
+        let url = ProcessInfo.processInfo.environment["WAO_OPENTHAI_EDGE_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? repo.appendingPathComponent(".model-cache/openthai2.1-asr-edge")
+        guard FileManager.default.fileExists(atPath: url.appendingPathComponent("edge/model.safetensors").path) else {
+            throw XCTSkip("no OpenThai2.1 ASR Edge model at \(url.path); wao-transcribe --fetch-openthai-edge puts it there")
+        }
+        return url
+    }
+
     /// lomasub-open laid out as the app lays it out, from `WAO_LOMASUB_DIR` or `.model-cache/lomasub-open`.
     static func lomasubDirectory() throws -> URL {
         let url = ProcessInfo.processInfo.environment["WAO_LOMASUB_DIR"].map { URL(fileURLWithPath: $0) }

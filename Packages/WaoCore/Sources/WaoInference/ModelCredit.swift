@@ -65,6 +65,27 @@ extension SpeechModel {
                     .init(repository: "pongib/typhoon-asr-inference", revision: "b22488108e9bd7123aa94327f377cf78fa41d2dc"),
                 ],
                 notice: .typhoonASR)
+        case .openThaiEdge:
+            ModelCredit(
+                title: "OpenThai2.1 ASR Edge",
+                maker: "iApp Technology",
+                licence: "OpenThai Community License 1.0",
+                licenceURL: URL(string: "https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/blob/783ff111a86527de0997a4ab9293a4b5fec84096/LICENSE")!,
+                thanks: "ขอบคุณ iApp Technology ที่เปิดโมเดลถอดเสียงภาษาไทยขนาดเล็กให้ใช้ฟรี",
+                summary: "โมเดลถอดเสียงภาษาไทยขนาดเล็ก เทรนใหม่ทั้งหมดจากเสียงไทยราว 4,500 ชั่วโมง ดาวน์โหลดจาก iApp โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล",
+                facts: [
+                    ("ผู้พัฒนา", "iApp Technology (iApp)"),
+                    ("โครงการ", "OpenThai (เดิมคือ OpenThaiGPT)"),
+                    ("ไฟล์ที่ใช้", "iapp/OpenThai2.1-ASR-Edge-20261205 ดาวน์โหลดเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป"),
+                ],
+                links: [
+                    .init("Hugging Face · OpenThai2.1-ASR-Edge", "https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205"),
+                    .init("OpenThai Community License 1.0", "https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/blob/783ff111a86527de0997a4ab9293a4b5fec84096/LICENSE"),
+                ],
+                sources: [
+                    .init(repository: "iapp/OpenThai2.1-ASR-Edge-20261205", revision: "783ff111a86527de0997a4ab9293a4b5fec84096"),
+                ],
+                notice: .openThaiEdge)
         case .openThai:
             ModelCredit(
                 title: "OpenThai2.0-ASR-Streaming",
