@@ -19,6 +19,34 @@ final class ModelCreditTests: XCTestCase {
         }
     }
 
+    /// Wao names its models in the README, on the website and in the App Store description; a model added or re-pinned in
+    /// code must be credited in all of them, with the revisions the app downloads.
+    func testEveryModelIsCreditedEverywhereWaoNamesItsModels() throws {
+        func text(_ path: String) throws -> String {
+            try String(contentsOf: Paths.repo.appendingPathComponent(path), encoding: .utf8)
+        }
+        let metadata = try FileManager.default.subpathsOfDirectory(atPath: Paths.repo.appendingPathComponent("metadata/version").path)
+            .filter { $0.hasSuffix(".json") }
+        XCTAssertFalse(metadata.isEmpty)
+        let surfaces = try ["README.md", "site/public/credits.html"].map { ($0, try text($0)) }
+        for model in SpeechModel.allCases {
+            let credit = model.credit
+            // The App Store description drops OpenThai's "-Streaming".
+            let names = [credit.title, credit.title.replacingOccurrences(of: "-Streaming", with: "")]
+            for (path, body) in surfaces {
+                XCTAssertTrue(body.contains(credit.title), "\(path) does not name \(credit.title)")
+                for source in credit.sources {
+                    XCTAssertTrue(body.contains(String(source.revision.prefix(7))),
+                                  "\(path) does not name \(credit.title)'s revision \(source.revision.prefix(7))")
+                }
+            }
+            for path in metadata {
+                let body = try text("metadata/version/\(path)")
+                XCTAssertTrue(names.contains(where: body.contains), "metadata/version/\(path) does not credit \(credit.title)")
+            }
+        }
+    }
+
     func testEveryDownloadIsPinnedToARevisionItsNoticeNames() {
         for model in SpeechModel.allCases {
             let sources = model.credit.sources
