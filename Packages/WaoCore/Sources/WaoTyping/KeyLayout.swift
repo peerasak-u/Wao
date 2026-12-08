@@ -35,7 +35,8 @@ public struct KeySlot: Equatable, Sendable {
     public let cap: CGRect
 }
 
-/// The iPhone system keyboard's measurements (iOS 26, portrait), read off screenshots with tools/keyboard_parity.py.
+/// The iPhone system keyboard's measurements (portrait), read off screenshots with tools/keyboard_parity.py, for the
+/// system whose keyboard the pages copy.
 public struct KeyMetrics: Equatable, Sendable {
     /// Screen edge to the outermost caps.
     public let margin: CGFloat
@@ -44,16 +45,26 @@ public struct KeyMetrics: Equatable, Sendable {
     /// Between two caps in a row.
     public let gap: CGFloat = 6
     /// Top of the keyboard to the top of the first row's caps; the suggestion strip lives above.
-    public let firstCapTop: CGFloat = 35
+    public let firstCapTop: CGFloat
+    /// iOS 27 fits the keyboard to each page: the bottom row stays put and a page with fewer rows is shorter by the
+    /// rows' wider gaps. iOS 26 keeps the five-row page's height for every page.
+    public let fitsPage: Bool
+    /// Which system's keyboard these copy; its labels follow it too.
+    public let generation: OSGeneration
 
-    /// Measured at 390 pt (iPhone 16e) and 440 pt (iPhone 17 Pro Max); a Pro Max class width gets the second.
-    public init(width: CGFloat) {
-        if width >= 428 {
-            margin = 20.0 / 3
-            rowsHeight = 224
-        } else {
-            margin = 26.0 / 3
-            rowsHeight = 216
+    /// iOS 26 measured at 390 pt (iPhone 16e) and 440 pt (iPhone 17 Pro Max); a Pro Max class width gets the second.
+    /// iOS 27 measured at 402 pt (iPhone 18 Pro).
+    public init(width: CGFloat, generation: OSGeneration = .current) {
+        self.generation = generation
+        switch generation {
+        case .ios26:
+            (margin, rowsHeight) = width >= 428 ? (20.0 / 3, 224) : (26.0 / 3, 216)
+            (firstCapTop, fitsPage) = (35, false)
+        case .ios27:
+            (margin, rowsHeight) = (20.0 / 3, width >= 428 ? 224 : 216)
+            // Apple's caps start 51 pt below the panel's top and ours 51.67: iOS 27 draws 16.67 pt of panel above
+            // a third-party keyboard's view.
+            (firstCapTop, fitsPage) = (103.0 / 3, true)
         }
     }
 
@@ -64,7 +75,10 @@ public struct KeyMetrics: Equatable, Sendable {
     public func pitch(columns: Int, width: CGFloat) -> CGFloat { (width - 2 * margin + gap) / CGFloat(columns) }
 
     /// The keyboard's height, suggestion strip included: the bottom of the five-row page's lowest caps.
-    public var height: CGFloat { firstCapTop + rowsHeight - rowGap(rows: 5) }
+    public var height: CGFloat { height(rows: 5) }
+
+    /// The keyboard's height on a page of `rows` rows, bottom row included: down to its lowest caps.
+    public func height(rows: Int) -> CGFloat { firstCapTop + rowsHeight - rowGap(rows: fitsPage ? rows : 5) }
 }
 
 /// Which of Apple's Thai keyboards the typing pages copy: each page's characters (`Typing`), how its rows are laid and
@@ -240,8 +254,8 @@ public struct PadMetrics: Equatable, Sendable {
 /// Coordinates start at the top of the key area, below the suggestion strip.
 public struct KeyLayout: Equatable, Sendable {
     /// Above the key area: suggestions, or the Full Access banner.
-    public static func stripHeight(width: CGFloat) -> CGFloat {
-        let metrics = KeyMetrics(width: width)
+    public static func stripHeight(width: CGFloat, generation: OSGeneration = .current) -> CGFloat {
+        let metrics = KeyMetrics(width: width, generation: generation)
         return metrics.firstCapTop - metrics.rowGap(rows: 5) / 2
     }
 
@@ -262,6 +276,10 @@ public struct KeyLayout: Equatable, Sendable {
         if case .pad(let board, _, _) = geometry { board } else { .phone }
     }
 
+    public var phoneMetrics: KeyMetrics? {
+        if case .phone(let metrics) = geometry { metrics } else { nil }
+    }
+
     public var padMetrics: PadMetrics? {
         if case .pad(_, let metrics, _) = geometry { metrics } else { nil }
     }
@@ -274,7 +292,7 @@ public struct KeyLayout: Equatable, Sendable {
 
     public init(width: CGFloat, screenWidth: CGFloat? = nil, typing: Typing) {
         if typing.board == .phone {
-            self.init(width: width, screenWidth: screenWidth, rows: typing.rows)
+            self.init(width: width, screenWidth: screenWidth, rows: typing.rows, generation: typing.generation)
         } else {
             self.init(padWidth: width, screenWidth: screenWidth, board: typing.board, page: typing.page, rows: typing.rows)
         }
@@ -335,12 +353,12 @@ public struct KeyLayout: Equatable, Sendable {
     /// return) comes from `bottomRow(leading:)`. iOS 26 gives a third-party keyboard a view narrower than the screen,
     /// centred on it, while the system keyboard spreads its caps over the whole `screenWidth`; the caps go where the
     /// system draws them and the hit areas stop at the edges of our `width`.
-    public init(width: CGFloat, screenWidth: CGFloat? = nil, rows: [[CharacterKey]]) {
+    public init(width: CGFloat, screenWidth: CGFloat? = nil, rows: [[CharacterKey]], generation: OSGeneration = .current) {
         let screen = max(screenWidth ?? width, width)
-        let metrics = KeyMetrics(width: screen)
-        let strip = Self.stripHeight(width: screen)
+        let metrics = KeyMetrics(width: screen, generation: generation)
+        let strip = Self.stripHeight(width: screen, generation: generation)
         geometry = .phone(metrics)
-        size = CGSize(width: width, height: metrics.height - strip)
+        size = CGSize(width: width, height: metrics.height(rows: rows.count + 1) - strip)
         let inset = (screen - width) / 2, viewWidth = width
         self.inset = inset
         let width = screen

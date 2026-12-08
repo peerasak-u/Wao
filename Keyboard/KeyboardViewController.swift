@@ -8,6 +8,7 @@ final class KeyboardViewController: UIInputViewController {
     private var host: UIHostingController<KeyboardView>?
     private var heightFollowsMode: AnyCancellable?
     private var emojiFaceFollowsPage: AnyCancellable?
+    private var heightFollowsTypingPage: AnyCancellable?
 
     override func loadView() {
         view = ClickingInputView(frame: .zero, inputViewStyle: .keyboard)
@@ -57,6 +58,10 @@ final class KeyboardViewController: UIInputViewController {
             .map(\.isEmojiPage)
             .removeDuplicates()
             .sink { [weak self] in self?.fitHeight(emoji: $0) }
+        // iOS 27 fits the keyboard to each typing page. `typing` too publishes before it changes.
+        heightFollowsTypingPage = model.$typing
+            .removeDuplicates { $0.page == $1.page && $0.board == $1.board }
+            .sink { [weak self] in self?.fitHeight(emoji: self?.model.mode.isEmojiPage ?? false, typing: $0) }
         emojiFaceFollowsPage = model.$mode
             .map(\.isEmojiPage)
             .removeDuplicates()
@@ -69,9 +74,9 @@ final class KeyboardViewController: UIInputViewController {
 
     /// As tall as the system keyboard on this screen, so switching keyboards does not move the host app; the emoji
     /// page, search included, is taller, as Apple's is.
-    private func fitHeight(emoji: Bool) {
+    private func fitHeight(emoji: Bool, typing: Typing? = nil) {
         let width = model.screenWidth ?? screenWidth
-        let target = emoji ? EmojiMetrics(width: width).height : model.typing.board.height(width: width)
+        let target = emoji ? EmojiMetrics(width: width).height : (typing ?? model.typing).height(width: width)
         if height.constant != target { height.constant = target }
     }
 

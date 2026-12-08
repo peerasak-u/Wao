@@ -10,7 +10,7 @@ struct TypingView: View {
     var body: some View {
         GeometryReader { geo in
             let screen = model.screenWidth ?? geo.size.width
-            let strip = model.typing.board.stripHeight(width: screen)
+            let strip = model.typing.stripHeight(width: screen)
             let grid = KeyLayout(width: geo.size.width, screenWidth: screen, typing: model.typing)
             VStack(spacing: 0) {
                 let completions = model.completions
@@ -158,6 +158,9 @@ struct KeyArea: View {
             .placed(slot)
     }
 
+    /// How the iPhone's labels are set on this system; the iPad keeps iOS 26's.
+    private var labelStyle: LabelStyle { grid.phoneMetrics.map(LabelStyle.init) ?? .ios26 }
+
     private func corner(_ slot: KeySlot) -> KeyCorner? {
         guard let side = grid.corner(of: slot), let metrics = grid.padMetrics else { return nil }
         return KeyCorner(edge: side == .leading ? .leading : .trailing, inset: metrics.corner)
@@ -170,7 +173,9 @@ struct KeyArea: View {
         let mic = model.hasFullAccess && !model.isSearchingEmoji
         let row = grid.bottomRow(leading: 2 + (model.showsGlobe ? 1 : 0) + (mic ? 1 : 0))
         let typing = model.typing
-        SpecialKey(title: typing.pageLabel, style: KeyFont.label(typing.pageLabel), insets: row.leading[0].insets) { model.typing.togglePage() }
+        SpecialKey(title: typing.pageLabel, style: KeyFont.label(typing.pageLabel, style: labelStyle), insets: row.leading[0].insets) {
+            model.typing.togglePage()
+        }
             .placed(row.leading[0])
         SpecialKey(systemImage: "face.smiling", font: KeyFont.icon(narrow: false), insets: row.leading[1].insets, action: model.showEmoji)
             .accessibilityLabel("Emoji")
@@ -209,7 +214,7 @@ struct KeyArea: View {
                         } else if let pad = grid.padMetrics {
                             PadCapLabel(text: label, hint: flicked ? nil : character.hint(shifted: shifted), metrics: pad.labels)
                         } else {
-                            CapLabel(text: label)
+                            CapLabel(text: label, style: labelStyle)
                         }
                     }
                     .keyLabel()
@@ -225,7 +230,8 @@ struct KeyArea: View {
         case .shift:
             Group {
                 if let label = model.typing.shiftLabel {
-                    SpecialKey(title: label, style: KeyFont.label(label), insets: key.slot.insets, corner: corner(key.slot)) {
+                    SpecialKey(title: label, style: KeyFont.label(label, style: labelStyle, shift: true), insets: key.slot.insets,
+                               corner: corner(key.slot)) {
                         model.typing.toggleShift()
                     }
                 } else {

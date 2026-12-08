@@ -5,10 +5,11 @@ import WaoTyping
 /// The system keyboard's label faces and sizes, matched to its screenshots by the label boxes and ink that
 /// tools/keyboard_parity.py prints.
 enum KeyFont {
-    /// 123, กขค, #+= and the like.
-    static func label(_ text: String) -> (font: Font, lift: CGFloat) {
-        if text.isThai { return (.custom("Thonburi", size: 16), -1.5) }
-        return (text.count > 2 && text.allSatisfy({ !$0.isLetter && !$0.isNumber }) ? .system(size: 13) : .system(size: 18.5), 0)
+    /// 123, กขค, #+= and the like; `shift` for the numbers page's shift key.
+    static func label(_ text: String, style: LabelStyle = .ios26, shift: Bool = false) -> (font: Font, lift: CGFloat) {
+        if text.isThai { return (.custom("Thonburi", size: style.pageThai), -1.5) }
+        if text.count > 2 && text.allSatisfy({ !$0.isLetter && !$0.isNumber }) { return (.system(size: 13), 0) }
+        return (.system(size: shift ? style.shiftFigures : 18.5), 0)
     }
 
     /// Shift, delete, return and the mic; smaller on the twelve-column Thai rows.
@@ -22,6 +23,43 @@ enum KeyFont {
     /// 123 and กขค set small in a corner, as the larger iPads set .?123 and abc.
     static func cornerLabel(_ text: String) -> (font: Font, lift: CGFloat) {
         text.isThai ? (.custom("Thonburi", size: 14), -1) : (.system(size: 15), -2.5)
+    }
+}
+
+/// How an iPhone keyboard sets its character labels where it differs from iOS 26's, which the defaults are. Read off
+/// tools/keyboard_parity.py's label boxes against Apple's keyboard on the same system.
+struct LabelStyle: Equatable {
+    /// The Thai faces' size against Keycaps at 23 pt, and how far below the iOS 26 place their centre sits.
+    var thaiScale: CGFloat = 1
+    var thaiDrop: CGFloat = 0
+    /// Thai-block characters set in the figures' face, as the system sets them.
+    var thaiFigures: Set<String> = []
+    /// Figures and symbols set larger than the 22 pt figures.
+    var figureScale: [String: CGFloat] = [:]
+    /// How much lower than the figures' baseline the system sets these.
+    var sunk: [String: CGFloat] = [".": 3, ",": 3, ":": 2.8]
+    /// กขค on the page key, and 123 on the numbers page's shift key.
+    var pageThai: CGFloat = 16
+    var shiftFigures: CGFloat = 18.5
+
+    static let ios26 = LabelStyle()
+
+    init() {}
+
+    init(_ metrics: KeyMetrics) {
+        switch metrics.generation {
+        case .ios26:
+            self = .ios26
+        case .ios27:
+            // Measured on an iPhone 18 Pro (402 pt).
+            thaiScale = 22.0 / 23
+            thaiDrop = 1.3
+            thaiFigures = ["฿"]
+            figureScale = ["•": 1.65, "#": 1.3]
+            sunk["_"] = 3.3
+            pageThai = 14.3
+            shiftFigures = 15.4
+        }
     }
 }
 
@@ -63,17 +101,26 @@ struct CapLabel: View {
     /// The iPad's hints are the same faces, smaller and grey.
     var scale: CGFloat = 1
     var color = Color(.label)
+    var style = LabelStyle.ios26
 
     var body: some View {
-        if text.isThai, let font = Keycaps.keys(scale: scale) {
-            line(font, lift: Keycaps.lift)
-        } else if let mark = LoneMark(text, scale: scale) {
-            mark.fill(color)
+        let thai = scale * style.thaiScale
+        if style.thaiFigures.contains(text) {
+            figure
+        } else if text.isThai, let font = Keycaps.keys(scale: thai) {
+            line(font, lift: Keycaps.lift).offset(y: style.thaiDrop)
+        } else if let mark = LoneMark(text, scale: thai) {
+            mark.fill(color).offset(y: style.thaiDrop)
         } else if text.isThai {
-            line(.custom("Thonburi-Light", size: 24 * scale), lift: -4.5)
+            line(.custom("Thonburi-Light", size: 24 * thai), lift: -4.5).offset(y: style.thaiDrop)
         } else {
-            line(scale == 1 ? Self.figures : Self.figures(size: 22 * scale), lift: -1.2 + (Self.sunk[text] ?? 0))
+            figure
         }
+    }
+
+    private var figure: some View {
+        let size = scale * (style.figureScale[text] ?? 1)
+        return line(size == 1 ? Self.figures : Self.figures(size: 22 * size), lift: -1.2 + (style.sunk[text] ?? 0))
     }
 
     private func line(_ font: Font, lift: CGFloat) -> some View {
@@ -84,9 +131,6 @@ struct CapLabel: View {
             .foregroundStyle(color)
             .offset(y: lift * scale)
     }
-
-    /// How much lower than the figures' baseline iOS sets these, measured on its numbers page.
-    private static let sunk: [String: CGFloat] = [".": 3, ",": 3, ":": 2.8]
 
     /// Figures and symbols, with the case-sensitive forms that raise dashes and brackets to the figures.
     private static let figures = figures(size: 22)

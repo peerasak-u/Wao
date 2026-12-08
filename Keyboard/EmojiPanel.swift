@@ -51,11 +51,7 @@ enum EmojiTab: Hashable, CaseIterable {
 /// so the extension grows while it shows; the page's frame (height, search band, bar) did not change in iOS 27, its
 /// grid did: no section titles, four rows of larger emoji.
 struct EmojiMetrics {
-    enum System {
-        case ios26, ios27
-
-        static let current: System = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 ? .ios27 : .ios26
-    }
+    typealias System = OSGeneration
 
     /// The extension's height on this page.
     let height: CGFloat
