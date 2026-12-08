@@ -85,8 +85,9 @@ def load(path: Path) -> np.ndarray:
 
 def panel(img: np.ndarray, threshold: int) -> tuple[np.ndarray, np.ndarray]:
     """The panel's colour and its pixels. Of the bottom tenth's three commonest colours, the one whose region,
-    flooded from its lowest pixel on the middle column, reaches highest: on an iPhone the commonest colour is the panel
-    behind the globe and mic, while on an iPad the white caps outnumber it."""
+    flooded from its lowest pixel on the middle column, reaches highest while still reaching the screen's bottom edge:
+    on an iPhone the commonest colour is the panel behind the globe and mic, while on an iPad the white caps outnumber
+    it, and a plain page above the keyboard floods high without reaching the bottom."""
     strip = img[int(img.shape[0] * 0.9):].reshape(-1, 3)
     colours, counts = np.unique(strip, axis=0, return_counts=True)
     best = None
@@ -96,7 +97,10 @@ def panel(img: np.ndarray, threshold: int) -> tuple[np.ndarray, np.ndarray]:
         if len(column) == 0:
             continue
         region = flood(distance <= threshold, (int(column[-1]), img.shape[1] // 2))
-        top = np.flatnonzero(region.any(axis=1))[0]
+        rows = np.flatnonzero(region.any(axis=1))
+        top = rows[0]
+        if rows[-1] < img.shape[0] * 0.97:
+            continue
         if best is None or top < best[0]:
             best = (top, colour, region)
     assert best is not None, "no panel colour on the middle column"
