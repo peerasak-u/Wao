@@ -19,7 +19,25 @@ extension KeySlot {
     }
 }
 
+/// The larger iPads set a special key's label in the cap's lower corner on its own side of the keyboard, `inset` in
+/// from the cap's side and bottom.
+struct KeyCorner: Equatable {
+    let edge: HorizontalEdge
+    var inset = CGSize(width: 7, height: 5)
+}
+
 extension View {
+    /// Nil keeps the label centred.
+    @ViewBuilder
+    func cornered(_ corner: KeyCorner?) -> some View {
+        if let corner {
+            frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.edge == .leading ? .bottomLeading : .bottomTrailing)
+                .padding(EdgeInsets(top: 0, leading: corner.inset.width, bottom: corner.inset.height, trailing: corner.inset.width))
+        } else {
+            self
+        }
+    }
+
     /// The gap around a cap belongs to the key, so a tap between two keys still lands on one of them.
     func keyCap(_ fill: Color, insets: EdgeInsets = Key.gapInsets) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,24 +63,29 @@ struct SpecialKey: View {
     private let font: Font
     private let lift: CGFloat
     private let insets: EdgeInsets
+    private let corner: KeyCorner?
     private let action: () -> Void
 
-    init(systemImage: String, font: Font = .body, insets: EdgeInsets = Key.gapInsets, action: @escaping () -> Void) {
+    init(systemImage: String, font: Font = .body, insets: EdgeInsets = Key.gapInsets, corner: KeyCorner? = nil,
+         action: @escaping () -> Void) {
         self.systemImage = systemImage
         self.title = nil
         self.font = font
         self.lift = 0
         self.insets = insets
+        self.corner = corner
         self.action = action
     }
 
     /// `style.lift` moves the title up or down from the cap's centre.
-    init(title: String, style: (font: Font, lift: CGFloat), insets: EdgeInsets = Key.gapInsets, action: @escaping () -> Void) {
+    init(title: String, style: (font: Font, lift: CGFloat), insets: EdgeInsets = Key.gapInsets, corner: KeyCorner? = nil,
+         action: @escaping () -> Void) {
         self.systemImage = nil
         self.title = title
         self.font = style.font
         self.lift = style.lift
         self.insets = insets
+        self.corner = corner
         self.action = action
     }
 
@@ -77,6 +100,7 @@ struct SpecialKey: View {
             }
             .font(font)
             .keyLabel()
+            .cornered(corner)
         }
         .buttonStyle(KeyPress(insets: insets))
         .feedbackOnKeyDown()
@@ -89,6 +113,7 @@ struct DeleteKey: View {
     var insets = Key.gapInsets
     /// No cap, as on the emoji keyboard's bar; the cap shows only while held.
     var bare = false
+    var corner: KeyCorner?
     let action: () -> Void
     @State private var timer: Timer?
 
@@ -96,6 +121,7 @@ struct DeleteKey: View {
         Image(systemName: "delete.left")
             .font(font)
             .keyLabel()
+            .cornered(corner)
             .keyCap(timer != nil ? Key.pressedFill : bare ? .clear : Key.fill, insets: insets)
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -127,14 +153,22 @@ struct DeleteKey: View {
     }
 }
 
-/// The globe has to be a UIKit control so `handleInputModeList(from:with:)` gets real touch events.
+/// The globe has to be a UIKit control so `handleInputModeList(from:with:)` gets real touch events. `bare` leaves only
+/// the touch target, for a cap drawn underneath in SwiftUI.
 struct GlobeKey: UIViewRepresentable {
     let make: () -> UIView?
+    var bare = false
 
     func makeUIView(context: Context) -> UIView {
         let view = make() ?? UIView()
-        view.backgroundColor = Key.fillColor
-        view.layer.cornerRadius = Key.cornerRadius
+        if bare {
+            (view as? UIButton)?.setImage(nil, for: .normal)
+            // Fully transparent pixels pass touches through to the host app.
+            view.backgroundColor = UIColor(white: 0, alpha: 0.001)
+        } else {
+            view.backgroundColor = Key.fillColor
+            view.layer.cornerRadius = Key.cornerRadius
+        }
         return view
     }
 

@@ -159,11 +159,12 @@ private struct CreditsScreen: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
+            .readableColumn()
         }
         .scrollIndicators(.hidden)
         .screenBackground()
         .navigationTitle("เครดิต")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitleDisplayMode(.large)
     }
 }
 
@@ -324,6 +325,7 @@ private struct LicenceScreen: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 40)
+                .readableColumn()
             } else {
                 ProgressView().tint(Palette.ink).padding(.top, 60)
             }

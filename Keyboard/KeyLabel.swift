@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import WaoTyping
 
 /// The system keyboard's label faces and sizes, matched to its screenshots by the label boxes and ink that
 /// tools/keyboard_parity.py prints.
@@ -12,22 +13,45 @@ enum KeyFont {
 
     /// Shift, delete, return and the mic; smaller on the twelve-column Thai rows.
     static func icon(narrow: Bool) -> Font { .system(size: narrow ? 15 : 19, weight: .regular) }
+
+    /// The iPad's specials, which keep their full size beside its larger caps.
+    static let padIcon = Font.system(size: 23, weight: .regular)
+
+    static func padIcon(_ metrics: PadMetrics) -> Font { .system(size: metrics.icon, weight: .regular) }
+
+    /// 123 and กขค set small in a corner, as the larger iPads set .?123 and abc.
+    static func cornerLabel(_ text: String) -> (font: Font, lift: CGFloat) {
+        text.isThai ? (.custom("Thonburi", size: 14), -1) : (.system(size: 15), -2.5)
+    }
 }
 
 /// The face iOS draws its own Thai caps and popups in. It is Thonburi redrawn for a cap: ไ ใ โ ฬ ำ are shorter, and a
 /// vowel or tone mark stands alone instead of on a dotted circle. It has no public name, so it is read from its file;
 /// if a later iOS moves it, the caps fall back to Thonburi.
+@MainActor
 private enum Keycaps {
     static let keys = font(".Keycaps-Keys", size: 23)
     static let popups = font(".Keycaps-Popups", size: 37.5)
     /// Centring the face's line box on the cap puts its baseline this far above where iOS has it.
     static let lift: CGFloat = 0.8
+    private static var sized: [CGFloat: Font?] = [:]
 
-    private static func font(_ name: String, size: CGFloat) -> Font? {
+    static func keys(scale: CGFloat) -> Font? {
+        if scale == 1 { return keys }
+        if let font = sized[scale] { return font }
+        let font = font(".Keycaps-Keys", size: 23 * scale)
+        sized[scale] = font
+        return font
+    }
+
+    private static let faces: [CTFontDescriptor] = {
         // A simulator keeps the system's files under its runtime root.
         let root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
         let url = URL(fileURLWithPath: root + "/System/Library/Fonts/CoreUI/Keycaps.ttc") as CFURL
-        let faces = CTFontManagerCreateFontDescriptorsFromURL(url) as? [CTFontDescriptor] ?? []
+        return CTFontManagerCreateFontDescriptorsFromURL(url) as? [CTFontDescriptor] ?? []
+    }()
+
+    private static func font(_ name: String, size: CGFloat) -> Font? {
         let face = faces.first { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String == name }
         return face.map { Font(CTFontCreateWithFontDescriptor($0, size, nil)) }
     }
@@ -36,16 +60,19 @@ private enum Keycaps {
 /// A character cap's label: Thai in Keycaps, figures and symbols in the system font, as iOS draws them.
 struct CapLabel: View {
     let text: String
+    /// The iPad's hints are the same faces, smaller and grey.
+    var scale: CGFloat = 1
+    var color = Color(.label)
 
     var body: some View {
-        if text.isThai, let font = Keycaps.keys {
+        if text.isThai, let font = Keycaps.keys(scale: scale) {
             line(font, lift: Keycaps.lift)
-        } else if let mark = LoneMark(text) {
-            mark.fill(Color(.label))
+        } else if let mark = LoneMark(text, scale: scale) {
+            mark.fill(color)
         } else if text.isThai {
-            line(.custom("Thonburi-Light", size: 24), lift: -4.5)
+            line(.custom("Thonburi-Light", size: 24 * scale), lift: -4.5)
         } else {
-            line(Self.figures, lift: -1.2 + (Self.sunk[text] ?? 0))
+            line(scale == 1 ? Self.figures : Self.figures(size: 22 * scale), lift: -1.2 + (Self.sunk[text] ?? 0))
         }
     }
 
@@ -54,19 +81,52 @@ struct CapLabel: View {
             .font(font)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(Color(.label))
-            .offset(y: lift)
+            .foregroundStyle(color)
+            .offset(y: lift * scale)
     }
 
     /// How much lower than the figures' baseline iOS sets these, measured on its numbers page.
     private static let sunk: [String: CGFloat] = [".": 3, ",": 3, ":": 2.8]
 
     /// Figures and symbols, with the case-sensitive forms that raise dashes and brackets to the figures.
-    private static let figures: Font = {
+    private static let figures = figures(size: 22)
+
+    private static func figures(size: CGFloat) -> Font {
         let feature: [UIFontDescriptor.FeatureKey: Int] = [.type: kCaseSensitiveLayoutType, .selector: kCaseSensitiveLayoutOnSelector]
-        let font = UIFont.systemFont(ofSize: 22)
-        return Font(UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: [feature]]), size: 22))
-    }()
+        let font = UIFont.systemFont(ofSize: size)
+        return Font(UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: [feature]]), size: size))
+    }
+}
+
+/// An iPad cap: below the middle the label, and above it in small grey the character a flick down types, as iPadOS
+/// draws its Thai keys. A key being flicked shows what the flick types.
+struct PadCapLabel: View {
+    let text: String
+    let hint: String?
+    let metrics: PadMetrics.Labels
+
+    var body: some View {
+        ZStack {
+            CapLabel(text: text, scale: metrics.scale).offset(y: metrics.drop)
+            if let hint {
+                CapLabel(text: hint, scale: metrics.hintScale, color: Color(.tertiaryLabel)).offset(y: -metrics.hintRise)
+            }
+        }
+    }
+}
+
+/// The 13-inch iPad's - % key: the shifted character above the middle, the key's own below.
+struct StackedCapLabel: View {
+    let text: String
+    let above: String
+    let metrics: PadMetrics.Labels
+
+    var body: some View {
+        ZStack {
+            CapLabel(text: above, scale: metrics.stackScale).offset(y: -metrics.stackAbove)
+            CapLabel(text: text, scale: metrics.stackScale).offset(y: metrics.stackBelow)
+        }
+    }
 }
 
 /// The enlarged key above a pressed cap.
@@ -100,14 +160,14 @@ struct LoneMark: Shape {
     /// The mark's centre as a fraction of the cap's height from its middle, measured on the system keyboard.
     private let drop: CGFloat
 
-    init?(_ text: String) {
+    init?(_ text: String, scale: CGFloat = 1) {
         guard let first = text.unicodeScalars.first else { return nil }
         let below: Set<Unicode.Scalar> = ["\u{0E38}", "\u{0E39}", "\u{0E3A}"]
         if first == "\u{0E33}" {
-            (outline, drop) = (Self.mark(text, size: 22), -0.07)
+            (outline, drop) = (Self.mark(text, size: 22 * scale), -0.07)
         } else if first.properties.generalCategory == .nonspacingMark {
             // The system keyboard draws lone marks about a third larger than its letters.
-            (outline, drop) = (Self.mark(text, size: 32), below.contains(first) ? 0.116 : -0.196)
+            (outline, drop) = (Self.mark(text, size: 32 * scale), below.contains(first) ? 0.116 : -0.196)
         } else {
             return nil
         }
@@ -147,6 +207,6 @@ struct LoneMark: Shape {
     }
 }
 
-private extension String {
+extension String {
     var isThai: Bool { unicodeScalars.contains { (0x0E00...0x0E7F).contains($0.value) } }
 }

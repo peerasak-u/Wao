@@ -83,6 +83,18 @@ extension View {
             }
     }
 
+    /// A page's content on an iPad: a centred column, so a row's label and its value stay within reach of each
+    /// other. On a phone the column is wider than the screen and changes nothing.
+    func readableColumn() -> some View {
+        frame(maxWidth: 640).frame(maxWidth: .infinity)
+    }
+
+    /// A page's title: `mode` on a phone. On an iPad the title is inline, over the centred column, rather than large
+    /// at the screen's left edge, far from the content.
+    func pageTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View {
+        modifier(PageTitleDisplayMode(mode: mode))
+    }
+
     func card(lit: Bool = false) -> some View {
         background(Palette.canvas, in: InkShape.card)
             .overlay(InkShape.card.strokeBorder(Palette.ink, lineWidth: lit ? 2 : 1.5))
@@ -98,6 +110,15 @@ extension View {
                         .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1.5))
                 }
             }
+    }
+}
+
+private struct PageTitleDisplayMode: ViewModifier {
+    let mode: NavigationBarItem.TitleDisplayMode
+    @Environment(\.horizontalSizeClass) private var width
+
+    func body(content: Content) -> some View {
+        content.navigationBarTitleDisplayMode(width == .regular ? .inline : mode)
     }
 }
 

@@ -1,11 +1,27 @@
 import Foundation
 
-/// A character key: what it types unshifted and shifted.
+/// A character key: what it types unshifted and shifted, and on the iPad what its position types on the numbers page.
 public struct CharacterKey: Equatable, Hashable, Sendable {
     public let output: String
     public let shifted: String
+    /// Only the iPad's keys have it: there the cap shows the next layer up in small grey, and a flick down types it.
+    public let symbol: String?
+
+    init(output: String, shifted: String, symbol: String? = nil) {
+        self.output = output
+        self.shifted = shifted
+        self.symbol = symbol
+    }
 
     public func text(shifted isShifted: Bool) -> String { isShifted ? shifted : output }
+
+    /// The small grey character above the label: the shifted letter, or once shifted the numbers page's character.
+    /// None when it would repeat the label.
+    public func hint(shifted isShifted: Bool) -> String? {
+        guard let symbol else { return nil }
+        let hint = isShifted ? symbol : shifted
+        return hint == text(shifted: isShifted) ? nil : hint
+    }
 }
 
 /// The typing keyboard's state: whether the numbers page is up, and shift. It only exists so the keyboard still types
@@ -14,15 +30,22 @@ public struct CharacterKey: Equatable, Hashable, Sendable {
 public struct Typing: Equatable, Sendable {
     public enum Page: Sendable { case letters, numbers }
 
+    public let board: Board
     public private(set) var page: Page = .letters
     public private(set) var shifted = false
 
-    public init() {}
+    public init(board: Board = .phone) {
+        self.board = board
+    }
 
     public var rows: [[CharacterKey]] {
-        switch page {
-        case .letters: Self.kedmanee
-        case .numbers: Self.numbers
+        switch (board, page) {
+        case (.phone, .letters): Self.kedmanee
+        case (.phone, .numbers): Self.numbers
+        case (.pad, .letters): Self.padKedmanee
+        case (.pad, .numbers): Self.padNumbers
+        case (.largePad, .letters): Self.largePadKedmanee
+        case (.largePad, .numbers): Self.largePadNumbers
         }
     }
 
@@ -38,11 +61,26 @@ public struct Typing: Equatable, Sendable {
         return shifted ? "123" : "#+="
     }
 
+    /// The 13-inch iPad prints a key's shifted character above its own where neither is Thai, as on a Mac's keycap:
+    /// only its - % key. Nil on every other key and once shifted.
+    public func stacked(_ key: CharacterKey) -> String? {
+        func thai(_ s: String) -> Bool { s.unicodeScalars.contains { (0x0E00...0x0E7F).contains($0.value) } }
+        guard board == .largePad, page == .letters, !shifted, key.shifted != key.output, !thai(key.output), !thai(key.shifted) else { return nil }
+        return key.shifted
+    }
+
     /// Shift on letters lasts one character, like the system keyboard; on the numbers page it stays put.
     public mutating func type(_ key: CharacterKey) -> String {
         let text = key.text(shifted: shifted)
         if page == .letters { shifted = false }
         return text
+    }
+
+    /// A flick down types the key's hint, and ends a shift as a tap does.
+    public mutating func flick(_ key: CharacterKey) -> String? {
+        guard let hint = key.hint(shifted: shifted) else { return nil }
+        if page == .letters { shifted = false }
+        return hint
     }
 
     public mutating func toggleShift() { shifted.toggle() }
@@ -53,12 +91,13 @@ public struct Typing: Equatable, Sendable {
     }
 
     /// Splits on scalars because a Thai combining mark after a space joins the space's grapheme cluster.
-    private static func row(_ plain: String, _ shifted: String) -> [CharacterKey] {
+    private static func row(_ plain: String, _ shifted: String, _ symbols: String? = nil) -> [CharacterKey] {
         func keys(_ s: String) -> [String] { s.unicodeScalars.split(separator: " ").map { String(String.UnicodeScalarView($0)) } }
         let a = keys(plain)
         let b = keys(shifted)
-        precondition(a.count == b.count, "unshifted and shifted rows differ in length")
-        return zip(a, b).map { CharacterKey(output: $0, shifted: $1) }
+        let c = symbols.map(keys)
+        precondition(a.count == b.count && (c == nil || c!.count == a.count), "a row's layers differ in length")
+        return a.indices.map { CharacterKey(output: a[$0], shifted: b[$0], symbol: c?[$0]) }
     }
 
     /// TIS 820-2538 Kedmanee. ฃ/ฅ sit at the end of the home row, as on the iPhone's own Thai keyboard, so no row is
@@ -68,6 +107,35 @@ public struct Typing: Equatable, Sendable {
         row("ๆ ไ ำ พ ะ ั ี ร น ย บ ล", "๐ \" ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ ,"),
         row("ฟ ห ก ด เ ้ ่ า ส ว ง ฃ", "ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ . ฅ"),
         row("ผ ป แ อ ิ ื ท ม ใ ฝ", "( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ"),
+    ]
+
+    /// The iPad's Kedmanee: `_` where the iPhone has `-`, ฃ/ฅ at the end of the bottom row, and each position's
+    /// numbers-page character as its third layer.
+    static let padKedmanee: [[CharacterKey]] = [
+        row("ๅ / _ ภ ถ ุ ึ ค ต จ ข ช", "+ ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙", "+ 1 2 3 4 5 6 7 8 9 0 ="),
+        row("ๆ ไ ำ พ ะ ั ี ร น ย บ ล", "๐ \" ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ ,", "@ \" # % ^ & ฿ $ € { } ,"),
+        row("ฟ ห ก ด เ ้ ่ า ส ว ง", "ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ .", "§ _ ¥ … ; : * ' [ ] ."),
+        row("ผ ป แ อ ิ ื ท ม ใ ฝ ฃ", "( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ ฅ", "( ) ~ - \\ | ? • ! < >"),
+    ]
+
+    /// The iPad has one numbers page, without shift: each position's third layer.
+    static let padNumbers: [[CharacterKey]] = padKedmanee.map { $0.map { CharacterKey(output: $0.symbol!, shifted: $0.symbol!) } }
+
+    /// The 13-inch iPad's Kedmanee, laid like a Mac's: - and % ahead of ๅ, ฃ/ฅ at the end of the second row. Its keys
+    /// show no third layer.
+    static let largePadKedmanee: [[CharacterKey]] = [
+        row("- ๅ / _ ภ ถ ุ ึ ค ต จ ข ช", "% + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙"),
+        row("ๆ ไ ำ พ ะ ั ี ร น ย บ ล ฃ", "๐ \" ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ , ฅ"),
+        row("ฟ ห ก ด เ ้ ่ า ส ว ง", "ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ ."),
+        row("ผ ป แ อ ิ ื ท ม ใ ฝ", "( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ"),
+    ]
+
+    /// The 13-inch iPad's one numbers page, without shift.
+    static let largePadNumbers: [[CharacterKey]] = [
+        row("` 1 2 3 4 5 6 7 8 9 0 < >", "` 1 2 3 4 5 6 7 8 9 0 < >"),
+        row("[ ] { } # % ^ * + = \\ | ~", "[ ] { } # % ^ * + = \\ | ~"),
+        row("- / : ; ( ) ฿ & @ € ¥", "- / : ; ( ) ฿ & @ € ¥"),
+        row("… . , ? ! ' \" _ $", "… . , ? ! ' \" _ $"),
     ]
 
     static let numbers: [[CharacterKey]] = [

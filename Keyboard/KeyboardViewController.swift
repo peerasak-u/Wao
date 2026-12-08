@@ -30,7 +30,8 @@ final class KeyboardViewController: UIInputViewController {
         }
         model.readContext = { [weak self] in self?.textDocumentProxy.documentContextBeforeInput ?? "" }
         model.openApp = { [weak self] in self?.openContainingApp() ?? false }
-        model.screenWidth = UIScreen.main.bounds.width
+        model.dismiss = { [weak self] in self?.dismissKeyboard() }
+        model.nextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
 
         let host = UIHostingController(rootView: KeyboardView(model: model, globe: { [weak self] in self?.globeButton() }))
         // iOS hands a touch on a fully transparent part of a keyboard to the app behind it, so the touch surface
@@ -49,16 +50,13 @@ final class KeyboardViewController: UIInputViewController {
         host.didMove(toParent: self)
         self.host = host
 
-        // As tall as the system keyboard on this screen, so switching keyboards does not move the host app; the
-        // emoji page, search included, is taller, as Apple's is. `mode` publishes before it changes, so the new
-        // height and the new page land in the same layout pass.
-        let width = UIScreen.main.bounds.width
-        let height = view.heightAnchor.constraint(equalToConstant: KeyMetrics(width: width).height)
+        // `mode` publishes before it changes, so the new height and the new page land in the same layout pass.
         height.isActive = true
+        follow(screenWidth: screenWidth)
         heightFollowsMode = model.$mode
-            .map { $0.isEmojiPage ? EmojiMetrics(width: width).height : KeyMetrics(width: width).height }
+            .map(\.isEmojiPage)
             .removeDuplicates()
-            .sink { height.constant = $0 }
+            .sink { [weak self] in self?.fitHeight(emoji: $0) }
         emojiFaceFollowsPage = model.$mode
             .map(\.isEmojiPage)
             .removeDuplicates()
@@ -67,6 +65,38 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var hostObservers: [NSObjectProtocol] = []
+    private lazy var height = view.heightAnchor.constraint(equalToConstant: 0)
+
+    /// As tall as the system keyboard on this screen, so switching keyboards does not move the host app; the emoji
+    /// page, search included, is taller, as Apple's is.
+    private func fitHeight(emoji: Bool) {
+        let width = model.screenWidth ?? screenWidth
+        let target = emoji ? EmojiMetrics(width: width).height : model.typing.board.height(width: width)
+        if height.constant != target { height.constant = target }
+    }
+
+    /// The screen this keyboard is on now: turning an iPad, or folding a phone that folds, changes it while the
+    /// extension stays alive. Before the view has a window, the main screen stands in.
+    private var screenWidth: CGFloat { screenSize.width }
+
+    private var screenSize: CGSize {
+        (view.window?.windowScene?.screen ?? UIScreen.main).bounds.size
+    }
+
+    /// The width the keys spread over, and the height that goes with it, follow the screen rather than being read
+    /// once. The layout follows the device, not the width: a wide phone keeps the phone's keys, an iPad's keyboard is
+    /// the one iPadOS draws on that iPad. Only an iPad keyboard as narrow as a phone's (floating, or in a compact
+    /// window) is a phone keyboard, spread over its own width rather than the screen's.
+    private func follow(screenWidth: CGFloat) {
+        let pad = traitCollection.userInterfaceIdiom == .pad
+        let own = view.bounds.width > 0 ? view.bounds.width : screenWidth
+        let board = Board(pad: pad, screen: screenSize, width: own)
+        let width = pad && board == .phone ? own : screenWidth
+        guard width != model.screenWidth || board != model.typing.board else { return }
+        model.screenWidth = width
+        if board != model.typing.board { model.typing = Typing(board: board) }
+        fitHeight(emoji: model.mode.isEmojiPage)
+    }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -98,6 +128,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         if model.showsGlobe != needsInputModeSwitchKey { model.showsGlobe = needsInputModeSwitchKey }
+        follow(screenWidth: screenWidth)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

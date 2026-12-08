@@ -83,11 +83,28 @@ def load(path: Path) -> np.ndarray:
     return np.asarray(Image.open(path).convert("RGB"), dtype=np.int16)
 
 
-def background(img: np.ndarray) -> np.ndarray:
-    """The commonest colour of the bottom tenth, which is the panel behind the globe and mic."""
+def panel(img: np.ndarray, threshold: int) -> tuple[np.ndarray, np.ndarray]:
+    """The panel's colour and its pixels. Of the bottom tenth's three commonest colours, the one whose region,
+    flooded from its lowest pixel on the middle column, reaches highest while still reaching the screen's bottom edge:
+    on an iPhone the commonest colour is the panel behind the globe and mic, while on an iPad the white caps outnumber
+    it, and a plain page above the keyboard floods high without reaching the bottom."""
     strip = img[int(img.shape[0] * 0.9):].reshape(-1, 3)
     colours, counts = np.unique(strip, axis=0, return_counts=True)
-    return colours[counts.argmax()]
+    best = None
+    for colour in colours[np.argsort(counts)[::-1][:3]]:
+        distance = np.abs(img - colour).sum(axis=2)
+        column = np.flatnonzero(distance[:, img.shape[1] // 2] <= threshold)
+        if len(column) == 0:
+            continue
+        region = flood(distance <= threshold, (int(column[-1]), img.shape[1] // 2))
+        rows = np.flatnonzero(region.any(axis=1))
+        top = rows[0]
+        if rows[-1] < img.shape[0] * 0.97:
+            continue
+        if best is None or top < best[0]:
+            best = (top, colour, region)
+    assert best is not None, "no panel colour on the middle column"
+    return best[1], best[2]
 
 
 def flood(mask: np.ndarray, seed: tuple[int, int]) -> np.ndarray:
@@ -142,19 +159,18 @@ def components(mask: np.ndarray) -> list[tuple[int, int, int, int]]:
 
 def detect(path: Path, scale: float, threshold: int) -> Keyboard:
     img = load(path)
-    bg = background(img)
+    bg, region = panel(img, threshold)
     distance = np.abs(img - bg).sum(axis=2)
-    panel = flood(distance <= threshold, (img.shape[0] - 2, img.shape[1] // 2))
-    rows = np.flatnonzero(panel.any(axis=1))
+    rows = np.flatnonzero(region.any(axis=1))
     top = int(rows[0])
-    inside = np.zeros_like(panel)
+    inside = np.zeros_like(region)
     inside[top:] = True
     caps = []
     for x0, y0, x1, y1 in components((distance > threshold) & inside):
         w, h = (x1 - x0) / scale, (y1 - y0) / scale
         # A blob touching the screen's edge is the panel's rounded corner around the globe or mic, not a cap.
         touches_edge = x0 == 0 or x1 == img.shape[1] or y1 == img.shape[0]
-        if 18 <= w <= 330 and 30 <= h <= 70 and y0 > top and not touches_edge:
+        if 18 <= w <= 600 and 30 <= h <= 90 and y0 > top and not touches_edge:
             caps.append(Cap(x0 / scale, y0 / scale, w, h))
     caps.sort(key=lambda c: (round(c.cy / 10), c.x))
     return Keyboard(top / scale, caps, [label(img, c, scale) for c in caps], img)

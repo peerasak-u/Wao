@@ -118,6 +118,10 @@ struct Replay {
         case .character(let k): k.text(shifted: shifted)
         case .shift: "<shift>"
         case .delete: "<delete>"
+        case .enter: "<enter>"
+        case .tab: "<tab>"
+        case .nextKeyboard: "<abc>"
+        case .emoji: "<emoji>"
         case nil: "<none>"
         }
     }
