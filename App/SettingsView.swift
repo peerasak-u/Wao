@@ -73,11 +73,12 @@ struct SettingsScreen: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
+            .readableColumn()
         }
         .scrollIndicators(.hidden)
         .screenBackground()
         .navigationTitle("ตั้งค่า")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitleDisplayMode(.large)
         .onAppear(perform: model.refreshTrips)
     }
 
@@ -138,6 +139,7 @@ private struct SubScreen<Content: View>: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 40)
+                .readableColumn()
         }
         .scrollIndicators(.hidden)
         .screenBackground()

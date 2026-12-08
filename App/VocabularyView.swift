@@ -83,12 +83,13 @@ struct VocabularyScreen: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
+            .readableColumn()
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .screenBackground()
         .navigationTitle("คลังคำศัพท์")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitleDisplayMode(.large)
         .sheet(isPresented: $importing) { ImportSheet(initialTarget: nil) }
         .sheet(isPresented: $naming) {
             NameSheet(title: "กลุ่มใหม่", placeholder: "ชื่อกลุ่ม", initial: "", action: "สร้าง") { name in
@@ -286,6 +287,7 @@ private struct GroupScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .listRowSeparatorTint(Palette.hairline)
         .environment(\.defaultMinListRowHeight, 48)
+        .readableColumn()
         .screenBackground()
         .navigationTitle(group.name)
         .navigationBarTitleDisplayMode(.inline)
