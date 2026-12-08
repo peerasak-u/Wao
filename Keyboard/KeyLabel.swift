@@ -15,8 +15,7 @@ enum KeyFont {
     static func icon(narrow: Bool) -> Font { .system(size: narrow ? 15 : 19, weight: .regular) }
 
     /// The iPad's specials, which keep their full size beside its larger caps.
-    static let padIconSize: CGFloat = 23
-    static let padIcon = Font.system(size: padIconSize, weight: .regular)
+    static let padIcon = Font.system(size: 23, weight: .regular)
 
     /// 123 and กขค set small in a corner, as the larger iPads set .?123 and abc.
     static func cornerLabel(_ text: String) -> (font: Font, lift: CGFloat) {

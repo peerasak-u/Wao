@@ -147,27 +147,21 @@ struct DeleteKey: View {
     }
 }
 
-/// The globe has to be a UIKit control so `handleInputModeList(from:with:)` gets real touch events.
+/// The globe has to be a UIKit control so `handleInputModeList(from:with:)` gets real touch events. `bare` leaves only
+/// the touch target, for a cap drawn underneath in SwiftUI.
 struct GlobeKey: UIViewRepresentable {
     let make: () -> UIView?
-    var corner: HorizontalEdge?
-    var pointSize: CGFloat?
+    var bare = false
 
     func makeUIView(context: Context) -> UIView {
         let view = make() ?? UIView()
-        view.backgroundColor = Key.fillColor
-        view.layer.cornerRadius = Key.cornerRadius
-        if let button = view as? UIButton, let pointSize {
-            button.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: pointSize), forImageIn: .normal)
-        }
-        if let button = view as? UIButton, let corner {
-            var configuration = UIButton.Configuration.plain()
-            configuration.image = button.image(for: .normal)
-            configuration.baseForegroundColor = .label
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 7, bottom: 5, trailing: 7)
-            button.configuration = configuration
-            button.contentHorizontalAlignment = corner == .leading ? .leading : .trailing
-            button.contentVerticalAlignment = .bottom
+        if bare {
+            (view as? UIButton)?.setImage(nil, for: .normal)
+            // Fully transparent pixels pass touches through to the host app.
+            view.backgroundColor = UIColor(white: 0, alpha: 0.001)
+        } else {
+            view.backgroundColor = Key.fillColor
+            view.layer.cornerRadius = Key.cornerRadius
         }
         return view
     }

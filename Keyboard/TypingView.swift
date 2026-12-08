@@ -119,7 +119,14 @@ struct KeyArea: View {
         let row = grid.padBottomRow(leading: 1 + (model.showsGlobe ? 1 : 0) + (mic ? 1 : 0))
         var leading = row.leading[...]
         if model.showsGlobe, let slot = leading.popFirst() {
-            GlobeKey(make: globe, corner: corner(slot), pointSize: KeyFont.padIconSize).padded(slot.insets).placed(slot)
+            Image(systemName: "globe")
+                .font(KeyFont.padIcon)
+                .keyLabel()
+                .cornered(corner(slot))
+                .keyCap(Key.fill, insets: slot.insets)
+                .overlay { GlobeKey(make: globe, bare: true).padded(slot.insets) }
+                .accessibilityLabel("Next keyboard")
+                .placed(slot)
         }
         if let slot = leading.popFirst() {
             pageKey(slot)
