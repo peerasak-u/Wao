@@ -22,6 +22,7 @@ final class TapDecoderTests: XCTestCase {
         case .character(let k): k.output
         case .shift: "<shift>"
         case .delete: "<delete>"
+        case .enter: "<enter>"
         case nil: nil
         }
     }

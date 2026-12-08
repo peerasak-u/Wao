@@ -5,15 +5,16 @@ import UIKit
 /// and both decide what a tap types.
 final class TouchSurface: UIView {
     enum Event {
-        /// A finger is down at this point, `interval` seconds after the previous character touch went down.
-        case press(CGPoint, interval: TimeInterval)
-        case release(CGPoint, interval: TimeInterval)
+        /// A finger is down at this point, having come down at `from`, `interval` seconds after the previous
+        /// character touch went down.
+        case press(CGPoint, from: CGPoint, interval: TimeInterval)
+        case release(CGPoint, from: CGPoint, interval: TimeInterval)
         case cancel
     }
 
     var onEvent: (Event) -> Void = { _ in }
     /// The one finger still down; an earlier one was committed when this one landed.
-    private var live: (touch: UITouch, interval: TimeInterval)?
+    private var live: (touch: UITouch, from: CGPoint, interval: TimeInterval)?
     private var lastDown: TimeInterval?
 
     override init(frame: CGRect) {
@@ -28,30 +29,31 @@ final class TouchSurface: UIView {
     /// A second finger commits the first, so letters come out in the order they were touched.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
-            if let (earlier, interval) = live { onEvent(.release(clamped(earlier), interval: interval)) }
+            if let (earlier, from, interval) = live { onEvent(.release(clamped(earlier), from: from, interval: interval)) }
             let interval = lastDown.map { touch.timestamp - $0 } ?? .infinity
             lastDown = touch.timestamp
-            live = (touch, interval)
-            onEvent(.press(clamped(touch), interval: interval))
+            let from = clamped(touch)
+            live = (touch, from, interval)
+            onEvent(.press(from, from: from, interval: interval))
             KeyFeedback.shared.keyDown()
         }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let (touch, interval) = live, touches.contains(touch) else { return }
-        onEvent(.press(clamped(touch), interval: interval))
+        guard let (touch, from, interval) = live, touches.contains(touch) else { return }
+        onEvent(.press(clamped(touch), from: from, interval: interval))
     }
 
     /// A finger that slid well off the keys changed its mind.
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let (touch, interval) = live, touches.contains(touch) else { return }
+        guard let (touch, from, interval) = live, touches.contains(touch) else { return }
         live = nil
         let slack = bounds.insetBy(dx: -16, dy: -16)
-        onEvent(slack.contains(touch.location(in: self)) ? .release(clamped(touch), interval: interval) : .cancel)
+        onEvent(slack.contains(touch.location(in: self)) ? .release(clamped(touch), from: from, interval: interval) : .cancel)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let (touch, _) = live, touches.contains(touch) else { return }
+        guard let (touch, _, _) = live, touches.contains(touch) else { return }
         live = nil
         onEvent(.cancel)
     }

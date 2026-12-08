@@ -10,8 +10,8 @@ struct TypingView: View {
     var body: some View {
         GeometryReader { geo in
             let screen = model.screenWidth ?? geo.size.width
-            let strip = KeyLayout.stripHeight(width: screen)
-            let grid = KeyLayout(width: geo.size.width, screenWidth: screen, rows: model.typing.rows)
+            let strip = model.typing.board.stripHeight(width: screen)
+            let grid = KeyLayout(width: geo.size.width, screenWidth: screen, typing: model.typing)
             VStack(spacing: 0) {
                 let completions = model.completions
                 HStack(spacing: 0) {
@@ -50,22 +50,33 @@ struct KeyArea: View {
     /// How far above the keys the top row's popup may reach.
     let popupRoom: CGFloat
     @State private var pressed: PlacedKey?
+    /// The pressed key is being flicked down, so it shows and types its hint.
+    @State private var flicking = false
+
+    /// How far down a finger slides from where it landed for the touch to be a flick.
+    private static let flickDistance: CGFloat = 15
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             TouchSurfaceView { event in
                 switch event {
-                case .press(let point, let interval):
+                case .press(let point, let from, let interval):
                     // A press comes on every finger move; the keys redraw only when it lands on another key.
-                    let key = model.resolve(point, in: grid, interval: interval)
+                    let flicked = flick(to: point, from: from)
+                    let key = flicked ?? model.resolve(point, in: grid, interval: interval)
                     if key != pressed { pressed = key }
-                case .release(let point, let interval):
+                    if (flicked != nil) != flicking { flicking = flicked != nil }
+                case .release(let point, let from, let interval):
                     pressed = nil
-                    if case .character(let character) = model.resolve(point, in: grid, interval: interval)?.kind {
+                    flicking = false
+                    if let flicked = flick(to: point, from: from), case .character(let character) = flicked.kind {
+                        model.flick(character)
+                    } else if case .character(let character) = model.resolve(point, in: grid, interval: interval)?.kind {
                         model.tap(character, at: point, interval: interval, in: grid)
                     }
                 case .cancel:
                     pressed = nil
+                    flicking = false
                 }
             }
             .frame(width: grid.characterArea.width, height: grid.characterArea.height)
@@ -74,7 +85,7 @@ struct KeyArea: View {
                 keyView(key).placed(key.slot)
             }
             bottomRow
-            if let pressed, case .character(let character) = pressed.kind {
+            if grid.board.popups, let pressed, case .character(let character) = pressed.kind {
                 KeyPopup(text: model.typing.text(of: character))
                     .frame(width: max(pressed.cap.width * 1.5, 44), height: 50)
                     .position(popupCenter(for: pressed.cap))
@@ -84,10 +95,72 @@ struct KeyArea: View {
         .frame(width: grid.size.width, height: grid.size.height, alignment: .topLeading)
     }
 
+    /// A finger that came down on a key with a hint and slid down off it flicks that key.
+    private func flick(to point: CGPoint, from: CGPoint) -> PlacedKey? {
+        let dy = point.y - from.y
+        guard dy >= Self.flickDistance, dy > abs(point.x - from.x), let key = grid.key(at: from),
+              case .character(let character) = key.kind, character.hint(shifted: model.typing.shifted) != nil else { return nil }
+        return key
+    }
+
+    @ViewBuilder
+    private var bottomRow: some View {
+        switch grid.board {
+        case .phone: phoneBottomRow
+        case .pad: padBottomRow
+        }
+    }
+
+    /// iPadOS's row: globe, 123, mic, space, 123, then on the letters emoji where Apple has ABC, and the key that hides
+    /// the keyboard. Without Full Access the mic's room goes to the space bar.
+    @ViewBuilder
+    private var padBottomRow: some View {
+        let mic = model.hasFullAccess && !model.isSearchingEmoji
+        let row = grid.padBottomRow(leading: 1 + (model.showsGlobe ? 1 : 0) + (mic ? 1 : 0))
+        var leading = row.leading[...]
+        if model.showsGlobe, let slot = leading.popFirst() {
+            GlobeKey(make: globe, corner: corner(slot), pointSize: KeyFont.padIconSize).padded(slot.insets).placed(slot)
+        }
+        if let slot = leading.popFirst() {
+            pageKey(slot)
+        }
+        if mic, let slot = leading.popFirst() {
+            SpecialKey(systemImage: "mic", font: KeyFont.padIcon, insets: slot.insets, corner: corner(slot), action: model.micTapped)
+                .accessibilityLabel("Dictation")
+                .placed(slot)
+        }
+        SpaceKey(model: model, insets: row.space.insets, trackpad: !model.isSearchingEmoji)
+            .placed(row.space)
+        pageKey(row.trailing[0])
+        if row.trailing.count > 2 {
+            SpecialKey(systemImage: "face.smiling", font: KeyFont.padIcon, insets: row.trailing[1].insets, corner: corner(row.trailing[1]),
+                       action: model.showEmoji)
+                .accessibilityLabel("Emoji")
+                .placed(row.trailing[1])
+        }
+        if let hide = row.trailing.last {
+            SpecialKey(systemImage: "keyboard.chevron.compact.down", font: KeyFont.padIcon, insets: hide.insets, corner: corner(hide),
+                       action: model.dismiss)
+                .accessibilityLabel("Hide keyboard")
+                .placed(hide)
+        }
+    }
+
+    private func pageKey(_ slot: KeySlot) -> some View {
+        let label = model.typing.pageLabel, corner = corner(slot)
+        return SpecialKey(title: label, style: corner == nil ? KeyFont.label(label) : KeyFont.cornerLabel(label), insets: slot.insets,
+                          corner: corner) { model.typing.togglePage() }
+            .placed(slot)
+    }
+
+    private func corner(_ slot: KeySlot) -> HorizontalEdge? {
+        grid.corner(of: slot).map { $0 == .leading ? .leading : .trailing }
+    }
+
     /// The system keyboard's 123 and emoji; the globe (on home-button iPhones) and the mic (with Full Access) come out
     /// of the space bar.
     @ViewBuilder
-    private var bottomRow: some View {
+    private var phoneBottomRow: some View {
         let mic = model.hasFullAccess && !model.isSearchingEmoji
         let row = grid.bottomRow(leading: 2 + (model.showsGlobe ? 1 : 0) + (mic ? 1 : 0))
         let typing = model.typing
@@ -115,14 +188,23 @@ struct KeyArea: View {
     private func keyView(_ key: PlacedKey) -> some View {
         let cap = key.cap.offsetBy(dx: -key.hit.minX, dy: -key.hit.minY)
         let narrow = grid.keys.count > 30
+        let icon = grid.board == .pad ? KeyFont.padIcon : KeyFont.icon(narrow: narrow)
         switch key.kind {
         case .character(let character):
-            let label = model.typing.text(of: character)
+            let shifted = model.typing.shifted
+            let flicked = flicking && pressed?.id == key.id
+            let label = flicked ? character.hint(shifted: shifted) ?? "" : model.typing.text(of: character)
             // Drawn only: the touch surface beneath decides what a touch types.
             Color.clear
                 .overlay(alignment: .topLeading) {
-                    CapLabel(text: label)
-                        .keyLabel()
+                    Group {
+                        if let pad = grid.padMetrics {
+                            PadCapLabel(text: label, hint: flicked ? nil : character.hint(shifted: shifted), metrics: pad.labels)
+                        } else {
+                            CapLabel(text: label)
+                        }
+                    }
+                    .keyLabel()
                     .frame(width: cap.width, height: cap.height)
                     .background(pressed?.id == key.id ? Key.pressedFill : Key.fill, in: RoundedRectangle(cornerRadius: Key.cornerRadius))
                     .offset(x: cap.minX, y: cap.minY)
@@ -135,16 +217,22 @@ struct KeyArea: View {
         case .shift:
             Group {
                 if let label = model.typing.shiftLabel {
-                    SpecialKey(title: label, style: KeyFont.label(label), insets: key.slot.insets) { model.typing.toggleShift() }
+                    SpecialKey(title: label, style: KeyFont.label(label), insets: key.slot.insets, corner: corner(key.slot)) {
+                        model.typing.toggleShift()
+                    }
                 } else {
-                    SpecialKey(systemImage: model.typing.shifted ? "shift.fill" : "shift", font: KeyFont.icon(narrow: narrow), insets: key.slot.insets) {
+                    SpecialKey(systemImage: model.typing.shifted ? "shift.fill" : "shift", font: icon, insets: key.slot.insets,
+                               corner: corner(key.slot)) {
                         model.typing.toggleShift()
                     }
                     .accessibilityLabel("Shift")
                 }
             }
         case .delete:
-            DeleteKey(font: KeyFont.icon(narrow: narrow), insets: key.slot.insets, action: model.delete)
+            DeleteKey(font: icon, insets: key.slot.insets, corner: corner(key.slot), action: model.delete)
+        case .enter:
+            SpecialKey(systemImage: "return.left", font: icon, insets: key.slot.insets, corner: corner(key.slot), action: model.returnKey)
+                .accessibilityLabel("Return")
         }
     }
 

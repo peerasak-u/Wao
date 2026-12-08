@@ -77,6 +77,7 @@ final class KeyboardModel: ObservableObject {
     var readContext: () -> String = { "" }
     var readCursorText: () -> CursorText = { CursorText(before: "", after: "") }
     var openApp: () -> Bool = { false }
+    var dismiss: () -> Void = {}
 
     /// The touches behind the word being typed, which a hurried mistap is retyped from.
     private var trail = TouchTrail()
@@ -159,7 +160,7 @@ final class KeyboardModel: ObservableObject {
     }
 
     func showEmojiSearch() {
-        typing = Typing()
+        typing = Typing(board: typing.board)
         trail.reset()
         mode = .emojiSearch("")
     }
@@ -198,7 +199,7 @@ final class KeyboardModel: ObservableObject {
 
     /// Back from the emoji panel to the Thai letters, whichever page the panel was opened from.
     func showLetters() {
-        typing = Typing()
+        typing = Typing(board: typing.board)
         mode = .typing
     }
 
@@ -224,6 +225,16 @@ final class KeyboardModel: ObservableObject {
         guard retypes, let model = TypingModel.bundled else { return trail.reset() }
         trail.record(Touch(point: point, interval: interval, shifted: shifted, text: text))
         if let rewrite = trail.retype(before: context, model: model, layout: layout) { rewriteHost(rewrite) }
+    }
+
+    /// A flick down on an iPad key types the small character above its label. The touches behind the word no longer
+    /// spell it, so there is nothing to retype.
+    func flick(_ key: CharacterKey) {
+        var next = typing
+        guard let text = next.flick(key) else { return }
+        if next != typing { typing = next }
+        trail.reset()
+        insert(text)
     }
 
     /// Right after a retype, delete puts back what the touches typed, as the system keyboard undoes an

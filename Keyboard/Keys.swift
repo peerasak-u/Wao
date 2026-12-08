@@ -20,6 +20,18 @@ extension KeySlot {
 }
 
 extension View {
+    /// The larger iPads set a special key's label in the cap's lower corner on its own side of the keyboard; nil
+    /// keeps it centred.
+    @ViewBuilder
+    func cornered(_ edge: HorizontalEdge?) -> some View {
+        if let edge {
+            frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomLeading : .bottomTrailing)
+                .padding(EdgeInsets(top: 0, leading: 7, bottom: 5, trailing: 7))
+        } else {
+            self
+        }
+    }
+
     /// The gap around a cap belongs to the key, so a tap between two keys still lands on one of them.
     func keyCap(_ fill: Color, insets: EdgeInsets = Key.gapInsets) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,24 +57,29 @@ struct SpecialKey: View {
     private let font: Font
     private let lift: CGFloat
     private let insets: EdgeInsets
+    private let corner: HorizontalEdge?
     private let action: () -> Void
 
-    init(systemImage: String, font: Font = .body, insets: EdgeInsets = Key.gapInsets, action: @escaping () -> Void) {
+    init(systemImage: String, font: Font = .body, insets: EdgeInsets = Key.gapInsets, corner: HorizontalEdge? = nil,
+         action: @escaping () -> Void) {
         self.systemImage = systemImage
         self.title = nil
         self.font = font
         self.lift = 0
         self.insets = insets
+        self.corner = corner
         self.action = action
     }
 
     /// `style.lift` moves the title up or down from the cap's centre.
-    init(title: String, style: (font: Font, lift: CGFloat), insets: EdgeInsets = Key.gapInsets, action: @escaping () -> Void) {
+    init(title: String, style: (font: Font, lift: CGFloat), insets: EdgeInsets = Key.gapInsets, corner: HorizontalEdge? = nil,
+         action: @escaping () -> Void) {
         self.systemImage = nil
         self.title = title
         self.font = style.font
         self.lift = style.lift
         self.insets = insets
+        self.corner = corner
         self.action = action
     }
 
@@ -77,6 +94,7 @@ struct SpecialKey: View {
             }
             .font(font)
             .keyLabel()
+            .cornered(corner)
         }
         .buttonStyle(KeyPress(insets: insets))
         .feedbackOnKeyDown()
@@ -89,6 +107,7 @@ struct DeleteKey: View {
     var insets = Key.gapInsets
     /// No cap, as on the emoji keyboard's bar; the cap shows only while held.
     var bare = false
+    var corner: HorizontalEdge?
     let action: () -> Void
     @State private var timer: Timer?
 
@@ -96,6 +115,7 @@ struct DeleteKey: View {
         Image(systemName: "delete.left")
             .font(font)
             .keyLabel()
+            .cornered(corner)
             .keyCap(timer != nil ? Key.pressedFill : bare ? .clear : Key.fill, insets: insets)
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -130,11 +150,25 @@ struct DeleteKey: View {
 /// The globe has to be a UIKit control so `handleInputModeList(from:with:)` gets real touch events.
 struct GlobeKey: UIViewRepresentable {
     let make: () -> UIView?
+    var corner: HorizontalEdge?
+    var pointSize: CGFloat?
 
     func makeUIView(context: Context) -> UIView {
         let view = make() ?? UIView()
         view.backgroundColor = Key.fillColor
         view.layer.cornerRadius = Key.cornerRadius
+        if let button = view as? UIButton, let pointSize {
+            button.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: pointSize), forImageIn: .normal)
+        }
+        if let button = view as? UIButton, let corner {
+            var configuration = UIButton.Configuration.plain()
+            configuration.image = button.image(for: .normal)
+            configuration.baseForegroundColor = .label
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 7, bottom: 5, trailing: 7)
+            button.configuration = configuration
+            button.contentHorizontalAlignment = corner == .leading ? .leading : .trailing
+            button.contentVerticalAlignment = .bottom
+        }
         return view
     }
 

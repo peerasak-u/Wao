@@ -15,7 +15,7 @@ struct EmojiSearchView: View {
         GeometryReader { geo in
             let screen = model.screenWidth ?? geo.size.width
             let inset = (screen - geo.size.width) / 2
-            let grid = KeyLayout(width: geo.size.width, screenWidth: screen, rows: model.typing.rows)
+            let grid = KeyLayout(width: geo.size.width, screenWidth: screen, typing: model.typing)
             let results = geo.size.height - grid.size.height - EmojiMetrics.searchTop - EmojiMetrics.search
             VStack(spacing: 0) {
                 EmojiSearchField(query: query, tap: model.showEmoji)
