@@ -35,36 +35,118 @@ public struct KeySlot: Equatable, Sendable {
     public let cap: CGRect
 }
 
-/// The iPhone system keyboard's measurements (iOS 26, portrait), read off screenshots with tools/keyboard_parity.py.
+/// The iPhone system keyboard's measurements (portrait), read off screenshots with tools/keyboard_parity.py, for the
+/// system whose keyboard the pages copy.
 public struct KeyMetrics: Equatable, Sendable {
     /// Screen edge to the outermost caps.
     public let margin: CGFloat
     /// Height of the band the rows share, bottom row included, whatever the number of rows.
     public let rowsHeight: CGFloat
-    /// Between two caps in a row.
-    public let gap: CGFloat = 6
+    /// Between two caps in a row and between two rows, on the four-row numbers and symbols pages; the five-row Thai
+    /// pages keep 6 for both.
+    private let wideGap: CGFloat
+    private let wideRowGap: CGFloat
+    /// The bottom row is laid in this many columns, margin to margin, each the width of a cap and a gap.
+    public let bottomColumns: CGFloat
     /// Top of the keyboard to the top of the first row's caps; the suggestion strip lives above.
-    public let firstCapTop: CGFloat = 35
+    public let firstCapTop: CGFloat
+    /// Below the lowest caps, inside our view.
+    public let bottom: CGFloat
+    /// The iPhone Duo's keyboard, which sets its labels and icons a size of its own in both poses.
+    public let isDuo: Bool
+    /// iOS 27 fits the keyboard to each page: the bottom row stays put and a page with fewer rows is shorter by the
+    /// rows' wider gaps. iOS 26 keeps the five-row page's height for every page.
+    public let fitsPage: Bool
+    /// Which system's keyboard these copy; its labels follow it too.
+    public let generation: OSGeneration
 
-    /// Measured at 390 pt (iPhone 16e) and 440 pt (iPhone 17 Pro Max); a Pro Max class width gets the second.
-    public init(width: CGFloat) {
-        if width >= 428 {
-            margin = 20.0 / 3
-            rowsHeight = 224
-        } else {
-            margin = 26.0 / 3
-            rowsHeight = 216
+    /// iOS 26 measured at 390 pt (iPhone 16e) and 440 pt (iPhone 17 Pro Max); a Pro Max class width gets the second.
+    /// iOS 27 measured at 402 pt (iPhone 18 Pro), 466 pt (iPhone Duo, folded) and 669 pt (iPhone Duo, unfolded).
+    public init(width: CGFloat, generation: OSGeneration = .current) {
+        self.generation = generation
+        switch (generation, width) {
+        case (.ios26, _):
+            (margin, rowsHeight) = width >= 428 ? (20.0 / 3, 224) : (26.0 / 3, 216)
+            (firstCapTop, bottom, fitsPage, isDuo) = (35, 0, false, false)
+            (wideGap, wideRowGap, bottomColumns) = (6, 11, 10)
+        case (.ios27, ..<460):
+            // Apple's caps start 51 pt below the panel's top and ours 51.67: iOS 27 draws 16.67 pt of panel above
+            // a third-party keyboard's view on an iPhone, and clips the view 4 pt above where Apple's bottom row
+            // ends, which leaves every cap 4 pt higher than Apple's.
+            (margin, rowsHeight) = (20.0 / 3, width >= 428 ? 224 : 216)
+            (firstCapTop, bottom, fitsPage, isDuo) = (103.0 / 3, 0, true, false)
+            (wideGap, wideRowGap, bottomColumns) = (6, 11, 10)
+        case (.ios27, ..<600):
+            // The folded Duo: 11 pt of panel above our view, and Apple's bottom row ends 7 pt above its bottom.
+            (margin, rowsHeight) = (20.0 / 3, 224)
+            (firstCapTop, bottom, fitsPage, isDuo) = (40, 7, true, true)
+            (wideGap, wideRowGap, bottomColumns) = (6, 11, 10)
+        case (.ios27, _):
+            // The unfolded Duo: wider margins, rows only a little taller than the phone's, the numbers pages spaced
+            // wider, the bottom row's keys narrower than a tenth of the width, and 3 pt below the bottom row.
+            (margin, rowsHeight) = (18, 239.17)
+            (firstCapTop, bottom, fitsPage, isDuo) = (40, 3, true, true)
+            (wideGap, wideRowGap, bottomColumns) = (9, 14, 10.7)
         }
     }
 
     /// Gap between two rows of caps: tighter when the Thai page fits five rows into the same band.
-    public func rowGap(rows: Int) -> CGFloat { rows >= 5 ? 6 : 11 }
+    public func rowGap(rows: Int) -> CGFloat { rows >= 5 ? 6 : wideRowGap }
+
+    /// Between two caps in a row, on a page of `rows` rows, bottom row included.
+    public func gap(rows: Int) -> CGFloat { rows >= 5 ? 6 : wideGap }
 
     /// A cap plus the gap after it, when `columns` caps fill the width between the margins.
-    public func pitch(columns: Int, width: CGFloat) -> CGFloat { (width - 2 * margin + gap) / CGFloat(columns) }
+    public func pitch(columns: CGFloat, width: CGFloat, rows: Int = 5) -> CGFloat {
+        (width - 2 * margin + gap(rows: rows)) / columns
+    }
 
-    /// The keyboard's height, suggestion strip included: the bottom of the five-row page's lowest caps.
-    public var height: CGFloat { firstCapTop + rowsHeight - rowGap(rows: 5) }
+    /// Which keys flank the space bar, and how wide the leading ones and return are, in bottom-row columns. iOS 26
+    /// gives 123 and emoji two and a half columns between them and return the last two and a half, the globe and
+    /// voice keys taking the leading keys' width out of the space bar. iOS 27, when the globe is in the row (the
+    /// iPhone Duo), sets 123, globe and emoji a column each and keeps a column for dictation before a
+    /// column-and-a-half return; without our voice key the space bar takes that column.
+    public func bottomRecipe(globe: Bool, voice: Bool) -> BottomRecipe {
+        if generation == .ios27, globe {
+            return BottomRecipe(leading: [.page, .globe, .emoji], trailing: voice ? [.voice] : [], leadingColumns: 1, returnColumns: 1.5)
+        }
+        return BottomRecipe(leading: [.page, .emoji] + (globe ? [.globe] : []) + (voice ? [.voice] : []), trailing: [],
+                            leadingColumns: 1.25, returnColumns: 2.5)
+    }
+
+    /// The keyboard's height, suggestion strip included, on the five-row page.
+    public var height: CGFloat { height(rows: 5) }
+
+    /// The keyboard's height on a page of `rows` rows, bottom row included: down to its lowest caps and the band
+    /// below them.
+    public func height(rows: Int) -> CGFloat { firstCapTop + rowsHeight - rowGap(rows: fitsPage ? rows : 5) + bottom }
+}
+
+/// A bottom-row key other than space and return.
+public enum BottomKey: Equatable, Sendable {
+    case page, emoji, globe, voice
+}
+
+/// The keys either side of the space bar, outermost first on the left and innermost first on the right, and the
+/// columns each leading key and the return key take up, gap included.
+public struct BottomRecipe: Equatable, Sendable {
+    public let leading: [BottomKey]
+    public let trailing: [BottomKey]
+    public let leadingColumns: CGFloat
+    public let returnColumns: CGFloat
+}
+
+/// The bottom row laid out: each key with where it is drawn and takes touches.
+public struct BottomRow: Equatable, Sendable {
+    public struct Placed: Equatable, Sendable {
+        public let key: BottomKey
+        public let slot: KeySlot
+    }
+
+    public let leading: [Placed]
+    public let space: KeySlot
+    public let trailing: [Placed]
+    public let enter: KeySlot
 }
 
 /// Which of Apple's Thai keyboards the typing pages copy: each page's characters (`Typing`), how its rows are laid and
@@ -240,13 +322,13 @@ public struct PadMetrics: Equatable, Sendable {
 /// Coordinates start at the top of the key area, below the suggestion strip.
 public struct KeyLayout: Equatable, Sendable {
     /// Above the key area: suggestions, or the Full Access banner.
-    public static func stripHeight(width: CGFloat) -> CGFloat {
-        let metrics = KeyMetrics(width: width)
+    public static func stripHeight(width: CGFloat, generation: OSGeneration = .current) -> CGFloat {
+        let metrics = KeyMetrics(width: width, generation: generation)
         return metrics.firstCapTop - metrics.rowGap(rows: 5) / 2
     }
 
     private enum Geometry: Equatable, Sendable {
-        case phone(KeyMetrics)
+        case phone(KeyMetrics, rows: Int)
         case pad(Board, PadMetrics, Typing.Page)
     }
 
@@ -262,6 +344,10 @@ public struct KeyLayout: Equatable, Sendable {
         if case .pad(let board, _, _) = geometry { board } else { .phone }
     }
 
+    public var phoneMetrics: KeyMetrics? {
+        if case .phone(let metrics, _) = geometry { metrics } else { nil }
+    }
+
     public var padMetrics: PadMetrics? {
         if case .pad(_, let metrics, _) = geometry { metrics } else { nil }
     }
@@ -274,7 +360,7 @@ public struct KeyLayout: Equatable, Sendable {
 
     public init(width: CGFloat, screenWidth: CGFloat? = nil, typing: Typing) {
         if typing.board == .phone {
-            self.init(width: width, screenWidth: screenWidth, rows: typing.rows)
+            self.init(width: width, screenWidth: screenWidth, rows: typing.rows, generation: typing.generation)
         } else {
             self.init(padWidth: width, screenWidth: screenWidth, board: typing.board, page: typing.page, rows: typing.rows)
         }
@@ -335,19 +421,19 @@ public struct KeyLayout: Equatable, Sendable {
     /// return) comes from `bottomRow(leading:)`. iOS 26 gives a third-party keyboard a view narrower than the screen,
     /// centred on it, while the system keyboard spreads its caps over the whole `screenWidth`; the caps go where the
     /// system draws them and the hit areas stop at the edges of our `width`.
-    public init(width: CGFloat, screenWidth: CGFloat? = nil, rows: [[CharacterKey]]) {
+    public init(width: CGFloat, screenWidth: CGFloat? = nil, rows: [[CharacterKey]], generation: OSGeneration = .current) {
         let screen = max(screenWidth ?? width, width)
-        let metrics = KeyMetrics(width: screen)
-        let strip = Self.stripHeight(width: screen)
-        geometry = .phone(metrics)
-        size = CGSize(width: width, height: metrics.height - strip)
+        let metrics = KeyMetrics(width: screen, generation: generation)
+        let strip = Self.stripHeight(width: screen, generation: generation)
+        geometry = .phone(metrics, rows: rows.count + 1)
+        size = CGSize(width: width, height: metrics.height(rows: rows.count + 1) - strip)
         let inset = (screen - width) / 2, viewWidth = width
         self.inset = inset
         let width = screen
-        let m = metrics.margin, g = metrics.gap
+        let m = metrics.margin, g = metrics.gap(rows: rows.count + 1)
         let last = rows.count - 1
         let columns = max(rows.map(\.count).max() ?? 10, (rows.last?.count ?? 0) + 2, 10)
-        let pitch = metrics.pitch(columns: columns, width: width)
+        let pitch = metrics.pitch(columns: CGFloat(columns), width: width, rows: rows.count + 1)
         let capWidth = pitch - g
         let rowPitch = metrics.rowsHeight / CGFloat(rows.count + 1)
         let capHeight = rowPitch - metrics.rowGap(rows: rows.count + 1)
@@ -394,23 +480,30 @@ public struct KeyLayout: Equatable, Sendable {
         }
     }
 
-    /// The bottom row: `leading` small keys, then space, then return. The system keyboard has two leading keys
-    /// (123 and emoji) and lines space and return up with the second row's third and eighth keys; each extra
-    /// leading key, the size of the others, comes out of the space bar.
-    public func bottomRow(leading: Int) -> (leading: [KeySlot], space: KeySlot, enter: KeySlot) {
-        guard case .phone(let metrics) = geometry else { preconditionFailure("the iPad's bottom row is padBottomRow") }
+    /// The bottom row, from `metrics.bottomRecipe`: the leading keys from the left margin, return at the right margin
+    /// with the trailing keys a column each before it, and the space bar between them. On iOS 26 that lines space and
+    /// return up with the second row's third and eighth keys.
+    public func bottomRow(globe: Bool = false, voice: Bool = false) -> BottomRow {
+        guard case .phone(let metrics, let rows) = geometry else { preconditionFailure("the iPad's bottom row is padBottomRow") }
+        let recipe = metrics.bottomRecipe(globe: globe, voice: voice)
         let screen = size.width + 2 * inset
-        let m = metrics.margin, g = metrics.gap, y = bottomCap.minY, h = bottomCap.height
-        let pitch = metrics.pitch(columns: 10, width: screen)
-        let returnX = m + 7.5 * pitch
-        let small = (m + 2.5 * pitch - g - m - g) / 2
-        var caps = (0..<leading).map { CGRect(x: m + CGFloat($0) * (small + g), y: y, width: small, height: h) }
-        let spaceX = m + CGFloat(leading) * (small + g)
-        caps.append(CGRect(x: spaceX, y: y, width: returnX - g - spaceX, height: h))
+        let m = metrics.margin, g = metrics.gap(rows: rows), y = bottomCap.minY, h = bottomCap.height
+        let pitch = metrics.pitch(columns: metrics.bottomColumns, width: screen, rows: rows)
+        let returnX = m + (metrics.bottomColumns - recipe.returnColumns) * pitch
+        let small = (m + 2 * recipe.leadingColumns * pitch - g - m - g) / 2
+        let lead = recipe.leading.count, trail = recipe.trailing.count
+        var caps = (0..<lead).map { CGRect(x: m + CGFloat($0) * (small + g), y: y, width: small, height: h) }
+        let spaceX = m + CGFloat(lead) * (small + g)
+        let trailX = returnX - CGFloat(trail) * pitch
+        caps.append(CGRect(x: spaceX, y: y, width: trailX - g - spaceX, height: h))
+        caps += (0..<trail).map { CGRect(x: trailX + CGFloat($0) * pitch, y: y, width: pitch - g, height: h) }
         caps.append(CGRect(x: returnX, y: y, width: screen - m - returnX, height: h))
         let hits = Self.hits(caps, inset: inset, width: size.width, top: bottomHitTop, bottom: size.height)
         let slots = zip(hits, caps.map { $0.offsetBy(dx: -inset, dy: 0) }).map(KeySlot.init)
-        return (Array(slots.prefix(leading)), slots[leading], slots[leading + 1])
+        return BottomRow(leading: zip(recipe.leading, slots).map(BottomRow.Placed.init),
+                         space: slots[lead],
+                         trailing: zip(recipe.trailing, slots.dropFirst(lead + 1)).map(BottomRow.Placed.init),
+                         enter: slots[lead + trail + 1])
     }
 
     /// The iPad's bottom row: `leading` keys at the measured widths from the left margin, the page's own keys right

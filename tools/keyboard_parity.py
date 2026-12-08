@@ -160,18 +160,33 @@ def components(mask: np.ndarray) -> list[tuple[int, int, int, int]]:
 def detect(path: Path, scale: float, threshold: int) -> Keyboard:
     img = load(path)
     bg, region = panel(img, threshold)
-    distance = np.abs(img - bg).sum(axis=2)
     rows = np.flatnonzero(region.any(axis=1))
     top = int(rows[0])
-    inside = np.zeros_like(region)
-    inside[top:] = True
-    caps = []
-    for x0, y0, x1, y1 in components((distance > threshold) & inside):
-        w, h = (x1 - x0) / scale, (y1 - y0) / scale
-        # A blob touching the screen's edge is the panel's rounded corner around the globe or mic, not a cap.
-        touches_edge = x0 == 0 or x1 == img.shape[1] or y1 == img.shape[0]
-        if 18 <= w <= 600 and 30 <= h <= 90 and y0 > top and not touches_edge:
-            caps.append(Cap(x0 / scale, y0 / scale, w, h))
+
+    def key_sized(mask: np.ndarray) -> list[tuple[int, int, int, int]]:
+        found = []
+        for x0, y0, x1, y1 in components(mask):
+            w, h = (x1 - x0) / scale, (y1 - y0) / scale
+            # A blob touching the screen's edge is the panel's rounded corner around the globe or mic, not a cap.
+            touches_edge = x0 == 0 or x1 == img.shape[1] or y1 == img.shape[0]
+            if 18 <= w <= 600 and 30 <= h <= 90 and not touches_edge:
+                found.append((x0, y0 + top, x1, y1 + top))
+        return found
+
+    # iOS 27's panel is glass: the host app's content shows through it blurred, so a blob that merely differs from
+    # the panel can run from a cap into whatever is behind. A cap is drawn in one opaque fill, so each fill common in
+    # the panel is traced on its own; a label is a hole in its cap's blob and does not change its box.
+    below = img[top:]
+    colours, counts = np.unique(below[:, ::3].reshape(-1, 3), axis=0, return_counts=True)
+    fills = [c for c, n in zip(colours, counts) if n >= counts.sum() * 0.002 and np.abs(c - bg).sum() > threshold]
+    boxes = [b for fill in fills for b in key_sized(np.abs(below - fill).sum(axis=2) <= threshold)]
+    # Near-identical fills trace the same cap; keep the largest box of any that overlap.
+    boxes.sort(key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)
+    kept: list[tuple[int, int, int, int]] = []
+    for b in boxes:
+        if not any(b[0] < k[2] and k[0] < b[2] and b[1] < k[3] and k[1] < b[3] for k in kept):
+            kept.append(b)
+    caps = [Cap(x0 / scale, y0 / scale, (x1 - x0) / scale, (y1 - y0) / scale) for x0, y0, x1, y1 in kept]
     caps.sort(key=lambda c: (round(c.cy / 10), c.x))
     return Keyboard(top / scale, caps, [label(img, c, scale) for c in caps], img)
 

@@ -128,12 +128,15 @@ def readme_paths_exist() -> None:
             fail("doc-paths", f"README.md or AGENTS.md names {ref}, which does not exist")
 
 
-# The iOS 27 emoji grid is checked by forcing EmojiMetrics.System.current locally; the override must never be committed.
+# The iOS 27 keyboard and emoji grid are checked by forcing OSGeneration.current locally; the override must never be
+# committed, and the emoji grid must follow the same generation as the keys.
 def emoji_system_not_forced() -> None:
-    text = read("Keyboard/EmojiPanel.swift")
-    line = re.search(r"static let current: System = (.+)", text)
-    if not line or "operatingSystemVersion" not in line.group(1):
-        fail("emoji-system", "Keyboard/EmojiPanel.swift: EmojiMetrics.System.current must come from the running OS, not a forced case")
+    text = read("Packages/WaoCore/Sources/WaoTyping/Typing.swift")
+    block = re.search(r"static let current: OSGeneration = \{(.+?)\n    \}\(\)", text, re.S)
+    if not block or "operatingSystemVersion" not in block.group(1):
+        fail("emoji-system", "Typing.swift: OSGeneration.current must come from the running OS, not a forced case")
+    if not re.search(r"typealias System = OSGeneration", read("Keyboard/EmojiPanel.swift")):
+        fail("emoji-system", "Keyboard/EmojiPanel.swift: EmojiMetrics.System must be OSGeneration, so the grid follows the keys")
 
 
 def main() -> int:

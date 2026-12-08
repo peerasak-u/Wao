@@ -10,7 +10,7 @@ struct TypingView: View {
     var body: some View {
         GeometryReader { geo in
             let screen = model.screenWidth ?? geo.size.width
-            let strip = model.typing.board.stripHeight(width: screen)
+            let strip = model.typing.stripHeight(width: screen)
             let grid = KeyLayout(width: geo.size.width, screenWidth: screen, typing: model.typing)
             VStack(spacing: 0) {
                 let completions = model.completions
@@ -158,43 +158,66 @@ struct KeyArea: View {
             .placed(slot)
     }
 
+    /// How the iPhone's labels are set on this system; the iPad keeps iOS 26's.
+    private var labelStyle: LabelStyle { grid.phoneMetrics.map(LabelStyle.init) ?? .ios26 }
+
     private func corner(_ slot: KeySlot) -> KeyCorner? {
         guard let side = grid.corner(of: slot), let metrics = grid.padMetrics else { return nil }
         return KeyCorner(edge: side == .leading ? .leading : .trailing, inset: metrics.corner)
     }
 
-    /// The system keyboard's 123 and emoji; the globe (on home-button iPhones) and the mic (with Full Access) come out
-    /// of the space bar.
+    /// The system keyboard's bottom row as `KeyMetrics.bottomRecipe` orders it: the globe shows where the system asks
+    /// for one and the mic with Full Access.
     @ViewBuilder
     private var phoneBottomRow: some View {
-        let mic = model.hasFullAccess && !model.isSearchingEmoji
-        let row = grid.bottomRow(leading: 2 + (model.showsGlobe ? 1 : 0) + (mic ? 1 : 0))
-        let typing = model.typing
-        SpecialKey(title: typing.pageLabel, style: KeyFont.label(typing.pageLabel), insets: row.leading[0].insets) { model.typing.togglePage() }
-            .placed(row.leading[0])
-        SpecialKey(systemImage: "face.smiling", font: KeyFont.icon(narrow: false), insets: row.leading[1].insets, action: model.showEmoji)
-            .accessibilityLabel("Emoji")
-            .placed(row.leading[1])
-        if model.showsGlobe {
-            GlobeKey(make: globe).padded(row.leading[2].insets).placed(row.leading[2])
-        }
-        if mic, let slot = row.leading.last {
-            SpecialKey(systemImage: "mic", font: KeyFont.icon(narrow: false), insets: slot.insets, action: model.micTapped)
-                .accessibilityLabel("Dictation")
-                .placed(slot)
+        let row = grid.bottomRow(globe: model.showsGlobe, voice: model.hasFullAccess && !model.isSearchingEmoji)
+        ForEach(row.leading + row.trailing, id: \.key) { placed in
+            bottomKey(placed.key, placed.slot)
         }
         SpaceKey(model: model, insets: row.space.insets, trackpad: !model.isSearchingEmoji)
             .placed(row.space)
-        SpecialKey(systemImage: "return.left", font: KeyFont.icon(narrow: false), insets: row.enter.insets, action: model.returnKey)
+        SpecialKey(systemImage: "return.left", font: KeyFont.icon(narrow: false, style: labelStyle), insets: row.enter.insets, action: model.returnKey)
             .accessibilityLabel("Return")
             .placed(row.enter)
+    }
+
+    @ViewBuilder
+    private func bottomKey(_ key: BottomKey, _ slot: KeySlot) -> some View {
+        switch key {
+        case .page:
+            let label = model.typing.pageLabel
+            SpecialKey(title: label, style: KeyFont.label(label, style: labelStyle), insets: slot.insets) {
+                model.typing.togglePage()
+            }
+                .placed(slot)
+        case .emoji:
+            SpecialKey(systemImage: "face.smiling", font: KeyFont.icon(narrow: false, style: labelStyle), insets: slot.insets, action: model.showEmoji)
+                .accessibilityLabel("Emoji")
+                .placed(slot)
+        case .globe:
+            if let size = labelStyle.globe {
+                Image(systemName: "globe")
+                    .font(.system(size: size, weight: .regular))
+                    .keyLabel()
+                    .keyCap(Key.fill, insets: slot.insets)
+                    .overlay { GlobeKey(make: globe, bare: true).padded(slot.insets) }
+                    .accessibilityLabel("Next keyboard")
+                    .placed(slot)
+            } else {
+                GlobeKey(make: globe).padded(slot.insets).placed(slot)
+            }
+        case .voice:
+            SpecialKey(systemImage: "mic", font: KeyFont.icon(narrow: false, style: labelStyle), insets: slot.insets, action: model.micTapped)
+                .accessibilityLabel("Dictation")
+                .placed(slot)
+        }
     }
 
     @ViewBuilder
     private func keyView(_ key: PlacedKey) -> some View {
         let cap = key.cap.offsetBy(dx: -key.hit.minX, dy: -key.hit.minY)
         let narrow = grid.keys.count > 30
-        let icon = grid.padMetrics.map { KeyFont.padIcon($0) } ?? KeyFont.icon(narrow: narrow)
+        let icon = grid.padMetrics.map { KeyFont.padIcon($0) } ?? KeyFont.icon(narrow: narrow, style: labelStyle)
         switch key.kind {
         case .character(let character):
             let shifted = model.typing.shifted
@@ -209,7 +232,7 @@ struct KeyArea: View {
                         } else if let pad = grid.padMetrics {
                             PadCapLabel(text: label, hint: flicked ? nil : character.hint(shifted: shifted), metrics: pad.labels)
                         } else {
-                            CapLabel(text: label)
+                            CapLabel(text: label, style: labelStyle)
                         }
                     }
                     .keyLabel()
@@ -225,7 +248,8 @@ struct KeyArea: View {
         case .shift:
             Group {
                 if let label = model.typing.shiftLabel {
-                    SpecialKey(title: label, style: KeyFont.label(label), insets: key.slot.insets, corner: corner(key.slot)) {
+                    SpecialKey(title: label, style: KeyFont.label(label, style: labelStyle, shift: true), insets: key.slot.insets,
+                               corner: corner(key.slot)) {
                         model.typing.toggleShift()
                     }
                 } else {

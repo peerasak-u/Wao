@@ -24,6 +24,21 @@ public struct CharacterKey: Equatable, Hashable, Sendable {
     }
 }
 
+/// Which system's keyboard the iPhone pages copy. iOS 27 moved the keys and changed a few characters, and a
+/// simulator or phone on an older system still draws the old keyboard, so the running system picks it.
+public enum OSGeneration: Equatable, Sendable {
+    case ios26, ios27
+
+    /// The tests and tools run on a Mac, where they get iOS 26 unless they ask for another.
+    public static let current: OSGeneration = {
+        #if os(iOS)
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 ? .ios27 : .ios26
+        #else
+        .ios26
+        #endif
+    }()
+}
+
 /// The typing keyboard's state: whether the numbers page is up, and shift. It only exists so the keyboard still types
 /// without Full Access (App Review 4.4.1). The letters are Thai only; English comes from dictation or the system's
 /// own keyboard through the globe.
@@ -31,21 +46,40 @@ public struct Typing: Equatable, Sendable {
     public enum Page: Sendable { case letters, numbers }
 
     public let board: Board
+    /// Only the iPhone pages follow it; the iPad's are iPadOS 26's.
+    public let generation: OSGeneration
     public private(set) var page: Page = .letters
     public private(set) var shifted = false
 
-    public init(board: Board = .phone) {
+    public init(board: Board = .phone, generation: OSGeneration = .current) {
         self.board = board
+        self.generation = generation
     }
 
     public var rows: [[CharacterKey]] {
         switch (board, page) {
-        case (.phone, .letters): Self.kedmanee
-        case (.phone, .numbers): Self.numbers
+        case (.phone, .letters): generation == .ios27 ? Self.kedmanee27 : Self.kedmanee
+        case (.phone, .numbers): generation == .ios27 ? Self.numbers27 : Self.numbers
         case (.pad, .letters): Self.padKedmanee
         case (.pad, .numbers): Self.padNumbers
         case (.largePad, .letters): Self.largePadKedmanee
         case (.largePad, .numbers): Self.largePadNumbers
+        }
+    }
+
+    /// The keyboard's height on this page, suggestion strip included.
+    public func height(width: CGFloat) -> CGFloat {
+        switch board {
+        case .phone: KeyMetrics(width: width, generation: generation).height(rows: rows.count + 1)
+        case .pad, .largePad: board.height(width: width)
+        }
+    }
+
+    /// Above the keys: suggestions, or the Full Access banner.
+    public func stripHeight(width: CGFloat) -> CGFloat {
+        switch board {
+        case .phone: KeyLayout.stripHeight(width: width, generation: generation)
+        case .pad, .largePad: board.stripHeight(width: width)
         }
     }
 
@@ -109,6 +143,9 @@ public struct Typing: Equatable, Sendable {
         row("ผ ป แ อ ิ ื ท ม ใ ฝ", "( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ"),
     ]
 
+    /// iOS 27 puts `_` where iOS 26 has `-`, as the iPad does.
+    static let kedmanee27: [[CharacterKey]] = [row("ๅ / _ ภ ถ ุ ึ ค ต จ ข ช", "+ ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙")] + kedmanee.dropFirst()
+
     /// The iPad's Kedmanee: `_` where the iPhone has `-`, ฃ/ฅ at the end of the bottom row, and each position's
     /// numbers-page character as its third layer.
     static let padKedmanee: [[CharacterKey]] = [
@@ -143,4 +180,7 @@ public struct Typing: Equatable, Sendable {
         row("- / : ; ( ) ฿ & @ \"", "_ \\ | ~ < > $ € £ •"),
         row(". , ? ! '", ". , ? ! '"),
     ]
+
+    /// iOS 27 has ¥ where iOS 26 has £.
+    static let numbers27: [[CharacterKey]] = [numbers[0], row("- / : ; ( ) ฿ & @ \"", "_ \\ | ~ < > $ € ¥ •"), numbers[2]]
 }
