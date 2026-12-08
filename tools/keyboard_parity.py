@@ -170,7 +170,7 @@ def detect(path: Path, scale: float, threshold: int) -> Keyboard:
         w, h = (x1 - x0) / scale, (y1 - y0) / scale
         # A blob touching the screen's edge is the panel's rounded corner around the globe or mic, not a cap.
         touches_edge = x0 == 0 or x1 == img.shape[1] or y1 == img.shape[0]
-        if 18 <= w <= 600 and 30 <= h <= 70 and y0 > top and not touches_edge:
+        if 18 <= w <= 600 and 30 <= h <= 90 and y0 > top and not touches_edge:
             caps.append(Cap(x0 / scale, y0 / scale, w, h))
     caps.sort(key=lambda c: (round(c.cy / 10), c.x))
     return Keyboard(top / scale, caps, [label(img, c, scale) for c in caps], img)
