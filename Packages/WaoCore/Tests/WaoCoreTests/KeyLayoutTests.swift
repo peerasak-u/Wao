@@ -66,21 +66,21 @@ final class KeyLayoutTests: XCTestCase {
         let measured: [CGFloat: (space: CGFloat, enter: CGFloat)] = [390: (103.0, 292.4), 440: (114.8, 331.2)]
         for width in widths {
             for rows in [Typing.kedmanee, Typing.numbers] {
-                let bottom = KeyLayout(width: width, rows: rows).bottomRow(leading: 2)
+                let bottom = KeyLayout(width: width, rows: rows).bottomRow()
                 if let x = measured[width] {
                     XCTAssertEqual(bottom.space.cap.minX, x.space, accuracy: 1, "space at \(width)")
                     XCTAssertEqual(bottom.enter.cap.minX, x.enter, accuracy: 1, "return at \(width)")
                 }
                 XCTAssertEqual(bottom.enter.cap.maxX, width - KeyMetrics(width: width).margin, accuracy: 1e-9)
-                XCTAssertEqual(bottom.leading[0].cap.width, bottom.leading[1].cap.width, accuracy: 1e-9)
+                XCTAssertEqual(bottom.leading[0].slot.cap.width, bottom.leading[1].slot.cap.width, accuracy: 1e-9)
             }
         }
     }
 
     func testAnExtraBottomKeyTakesItsRoomFromTheSpaceBar() {
         let layout = KeyLayout(width: 390, rows: Typing.kedmanee)
-        let two = layout.bottomRow(leading: 2), three = layout.bottomRow(leading: 3)
-        XCTAssertEqual(three.leading[2].cap.width, two.leading[1].cap.width, accuracy: 1e-9)
+        let two = layout.bottomRow(), three = layout.bottomRow(voice: true)
+        XCTAssertEqual(three.leading[2].slot.cap.width, two.leading[1].slot.cap.width, accuracy: 1e-9)
         XCTAssertEqual(three.space.cap.maxX, two.space.cap.maxX, accuracy: 1e-9)
         XCTAssertEqual(three.enter.cap, two.enter.cap)
         XCTAssertEqual(three.enter.hit.minX, two.enter.hit.minX, accuracy: 1e-9)
@@ -110,8 +110,8 @@ final class KeyLayoutTests: XCTestCase {
         }
         XCTAssertEqual(narrow.key(at: CGPoint(x: 0, y: 1))?.id, "0.0")
         XCTAssertEqual(narrow.key(at: CGPoint(x: 380.9, y: 1))?.id, "0.11")
-        let bottom = narrow.bottomRow(leading: 2)
-        XCTAssertEqual(bottom.leading[0].hit.minX, 0)
+        let bottom = narrow.bottomRow()
+        XCTAssertEqual(bottom.leading[0].slot.hit.minX, 0)
         XCTAssertEqual(bottom.enter.hit.maxX, 381, accuracy: 1e-9)
         XCTAssertEqual(bottom.enter.cap.maxX, 390 - KeyMetrics(width: 390).margin - 4.5, accuracy: 1e-9)
     }
@@ -119,7 +119,7 @@ final class KeyLayoutTests: XCTestCase {
     func testTheLowestThaiCapsReachTheBottomOfTheKeyboard() {
         for width in widths {
             let layout = KeyLayout(width: width, rows: Typing.kedmanee)
-            XCTAssertEqual(layout.bottomRow(leading: 2).space.cap.maxY, layout.size.height, accuracy: 1e-9)
+            XCTAssertEqual(layout.bottomRow().space.cap.maxY, layout.size.height, accuracy: 1e-9)
         }
     }
 

@@ -13,7 +13,9 @@ enum KeyFont {
     }
 
     /// Shift, delete, return and the mic; smaller on the twelve-column Thai rows.
-    static func icon(narrow: Bool) -> Font { .system(size: narrow ? 15 : 19, weight: .regular) }
+    static func icon(narrow: Bool, style: LabelStyle = .ios26) -> Font {
+        .system(size: narrow ? style.narrowIcon : style.icon, weight: .regular)
+    }
 
     /// The iPad's specials, which keep their full size beside its larger caps.
     static let padIcon = Font.system(size: 23, weight: .regular)
@@ -34,13 +36,21 @@ struct LabelStyle: Equatable {
     var thaiDrop: CGFloat = 0
     /// Thai-block characters set in the figures' face, as the system sets them.
     var thaiFigures: Set<String> = []
-    /// Figures and symbols set larger than the 22 pt figures.
+    /// Figures and symbols against 22 pt and how far below the iOS 26 place they sit, and those set larger than
+    /// the rest.
+    var figures: CGFloat = 1
+    var figureDrop: CGFloat = 0
     var figureScale: [String: CGFloat] = [:]
     /// How much lower than the figures' baseline the system sets these.
     var sunk: [String: CGFloat] = [".": 3, ",": 3, ":": 2.8]
     /// กขค on the page key, and 123 on the numbers page's shift key.
     var pageThai: CGFloat = 16
     var shiftFigures: CGFloat = 18.5
+    /// Shift, delete, return, emoji and the mic, and shift and delete on the twelve-column Thai rows.
+    var icon: CGFloat = 19
+    var narrowIcon: CGFloat = 15
+    /// The globe drawn at this size, or nil for the system's own globe button.
+    var globe: CGFloat?
 
     static let ios26 = LabelStyle()
 
@@ -59,6 +69,14 @@ struct LabelStyle: Equatable {
             sunk["_"] = 3.3
             pageThai = 14.3
             shiftFigures = 15.4
+            if metrics.isDuo {
+                // Measured on the iPhone Duo, the same folded (466 pt) and unfolded (669 pt): smaller Thai and
+                // figures, a larger กขค, and one size for every icon.
+                (thaiScale, thaiDrop) = (15.0 / 23, -0.2)
+                (figures, figureDrop) = (18.0 / 22, 0.7)
+                pageThai = 18.5
+                (icon, narrowIcon, globe) = (20, 20, 20)
+            }
         }
     }
 }
@@ -119,8 +137,9 @@ struct CapLabel: View {
     }
 
     private var figure: some View {
-        let size = scale * (style.figureScale[text] ?? 1)
+        let size = scale * style.figures * (style.figureScale[text] ?? 1)
         return line(size == 1 ? Self.figures : Self.figures(size: 22 * size), lift: -1.2 + (style.sunk[text] ?? 0))
+            .offset(y: style.figureDrop)
     }
 
     private func line(_ font: Font, lift: CGFloat) -> some View {
