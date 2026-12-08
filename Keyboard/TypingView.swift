@@ -105,22 +105,20 @@ struct KeyArea: View {
 
     @ViewBuilder
     private var bottomRow: some View {
-        switch grid.board {
-        case .phone: phoneBottomRow
-        case .pad: padBottomRow
-        }
+        if grid.board == .phone { phoneBottomRow } else { padBottomRow }
     }
 
-    /// iPadOS's row: globe, 123, mic, space, 123, then on the letters emoji where Apple has ABC, and the key that hides
-    /// the keyboard. Without Full Access the mic's room goes to the space bar.
+    /// iPadOS's row: globe, 123, mic, space, 123, then on the standard keyboard's letters emoji where Apple has ABC, and
+    /// the key that hides the keyboard. Without Full Access the mic's room goes to the space bar.
     @ViewBuilder
     private var padBottomRow: some View {
         let mic = model.hasFullAccess && !model.isSearchingEmoji
         let row = grid.padBottomRow(leading: 1 + (model.showsGlobe ? 1 : 0) + (mic ? 1 : 0))
+        let icon = grid.padMetrics.map { KeyFont.padIcon($0) } ?? KeyFont.padIcon
         var leading = row.leading[...]
         if model.showsGlobe, let slot = leading.popFirst() {
             Image(systemName: "globe")
-                .font(KeyFont.padIcon)
+                .font(icon)
                 .keyLabel()
                 .cornered(corner(slot))
                 .keyCap(Key.fill, insets: slot.insets)
@@ -132,7 +130,7 @@ struct KeyArea: View {
             pageKey(slot)
         }
         if mic, let slot = leading.popFirst() {
-            SpecialKey(systemImage: "mic", font: KeyFont.padIcon, insets: slot.insets, corner: corner(slot), action: model.micTapped)
+            SpecialKey(systemImage: "mic", font: icon, insets: slot.insets, corner: corner(slot), action: model.micTapped)
                 .accessibilityLabel("Dictation")
                 .placed(slot)
         }
@@ -140,13 +138,13 @@ struct KeyArea: View {
             .placed(row.space)
         pageKey(row.trailing[0])
         if row.trailing.count > 2 {
-            SpecialKey(systemImage: "face.smiling", font: KeyFont.padIcon, insets: row.trailing[1].insets, corner: corner(row.trailing[1]),
+            SpecialKey(systemImage: "face.smiling", font: icon, insets: row.trailing[1].insets, corner: corner(row.trailing[1]),
                        action: model.showEmoji)
                 .accessibilityLabel("Emoji")
                 .placed(row.trailing[1])
         }
         if let hide = row.trailing.last {
-            SpecialKey(systemImage: "keyboard.chevron.compact.down", font: KeyFont.padIcon, insets: hide.insets, corner: corner(hide),
+            SpecialKey(systemImage: "keyboard.chevron.compact.down", font: icon, insets: hide.insets, corner: corner(hide),
                        action: model.dismiss)
                 .accessibilityLabel("Hide keyboard")
                 .placed(hide)
@@ -160,8 +158,9 @@ struct KeyArea: View {
             .placed(slot)
     }
 
-    private func corner(_ slot: KeySlot) -> HorizontalEdge? {
-        grid.corner(of: slot).map { $0 == .leading ? .leading : .trailing }
+    private func corner(_ slot: KeySlot) -> KeyCorner? {
+        guard let side = grid.corner(of: slot), let metrics = grid.padMetrics else { return nil }
+        return KeyCorner(edge: side == .leading ? .leading : .trailing, inset: metrics.corner)
     }
 
     /// The system keyboard's 123 and emoji; the globe (on home-button iPhones) and the mic (with Full Access) come out
@@ -195,7 +194,7 @@ struct KeyArea: View {
     private func keyView(_ key: PlacedKey) -> some View {
         let cap = key.cap.offsetBy(dx: -key.hit.minX, dy: -key.hit.minY)
         let narrow = grid.keys.count > 30
-        let icon = grid.board == .pad ? KeyFont.padIcon : KeyFont.icon(narrow: narrow)
+        let icon = grid.padMetrics.map { KeyFont.padIcon($0) } ?? KeyFont.icon(narrow: narrow)
         switch key.kind {
         case .character(let character):
             let shifted = model.typing.shifted
@@ -205,7 +204,9 @@ struct KeyArea: View {
             Color.clear
                 .overlay(alignment: .topLeading) {
                     Group {
-                        if let pad = grid.padMetrics {
+                        if let pad = grid.padMetrics, let above = model.typing.stacked(character) {
+                            StackedCapLabel(text: label, above: above, metrics: pad.labels)
+                        } else if let pad = grid.padMetrics {
                             PadCapLabel(text: label, hint: flicked ? nil : character.hint(shifted: shifted), metrics: pad.labels)
                         } else {
                             CapLabel(text: label)
@@ -240,6 +241,16 @@ struct KeyArea: View {
         case .enter:
             SpecialKey(systemImage: "return.left", font: icon, insets: key.slot.insets, corner: corner(key.slot), action: model.returnKey)
                 .accessibilityLabel("Return")
+        case .tab:
+            SpecialKey(systemImage: "arrow.right.to.line", font: icon, insets: key.slot.insets, corner: corner(key.slot)) { model.insert("\t") }
+                .accessibilityLabel("Tab")
+        case .nextKeyboard:
+            SpecialKey(title: "abc", style: (.system(size: (grid.padMetrics?.icon ?? 20) * 0.85), 0), insets: key.slot.insets, corner: corner(key.slot),
+                       action: model.nextKeyboard)
+                .accessibilityLabel("Next keyboard")
+        case .emoji:
+            SpecialKey(systemImage: "face.smiling", font: icon, insets: key.slot.insets, corner: corner(key.slot), action: model.showEmoji)
+                .accessibilityLabel("Emoji")
         }
     }
 

@@ -78,6 +78,8 @@ final class KeyboardModel: ObservableObject {
     var readCursorText: () -> CursorText = { CursorText(before: "", after: "") }
     var openApp: () -> Bool = { false }
     var dismiss: () -> Void = {}
+    /// The 13-inch iPad's abc: the next keyboard in the user's list, as the globe's tap.
+    var nextKeyboard: () -> Void = {}
 
     /// The touches behind the word being typed, which a hurried mistap is retyped from.
     private var trail = TouchTrail()

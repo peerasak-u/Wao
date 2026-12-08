@@ -19,14 +19,20 @@ extension KeySlot {
     }
 }
 
+/// The larger iPads set a special key's label in the cap's lower corner on its own side of the keyboard, `inset` in
+/// from the cap's side and bottom.
+struct KeyCorner: Equatable {
+    let edge: HorizontalEdge
+    var inset = CGSize(width: 7, height: 5)
+}
+
 extension View {
-    /// The larger iPads set a special key's label in the cap's lower corner on its own side of the keyboard; nil
-    /// keeps it centred.
+    /// Nil keeps the label centred.
     @ViewBuilder
-    func cornered(_ edge: HorizontalEdge?) -> some View {
-        if let edge {
-            frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomLeading : .bottomTrailing)
-                .padding(EdgeInsets(top: 0, leading: 7, bottom: 5, trailing: 7))
+    func cornered(_ corner: KeyCorner?) -> some View {
+        if let corner {
+            frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.edge == .leading ? .bottomLeading : .bottomTrailing)
+                .padding(EdgeInsets(top: 0, leading: corner.inset.width, bottom: corner.inset.height, trailing: corner.inset.width))
         } else {
             self
         }
@@ -57,10 +63,10 @@ struct SpecialKey: View {
     private let font: Font
     private let lift: CGFloat
     private let insets: EdgeInsets
-    private let corner: HorizontalEdge?
+    private let corner: KeyCorner?
     private let action: () -> Void
 
-    init(systemImage: String, font: Font = .body, insets: EdgeInsets = Key.gapInsets, corner: HorizontalEdge? = nil,
+    init(systemImage: String, font: Font = .body, insets: EdgeInsets = Key.gapInsets, corner: KeyCorner? = nil,
          action: @escaping () -> Void) {
         self.systemImage = systemImage
         self.title = nil
@@ -72,7 +78,7 @@ struct SpecialKey: View {
     }
 
     /// `style.lift` moves the title up or down from the cap's centre.
-    init(title: String, style: (font: Font, lift: CGFloat), insets: EdgeInsets = Key.gapInsets, corner: HorizontalEdge? = nil,
+    init(title: String, style: (font: Font, lift: CGFloat), insets: EdgeInsets = Key.gapInsets, corner: KeyCorner? = nil,
          action: @escaping () -> Void) {
         self.systemImage = nil
         self.title = title
@@ -107,7 +113,7 @@ struct DeleteKey: View {
     var insets = Key.gapInsets
     /// No cap, as on the emoji keyboard's bar; the cap shows only while held.
     var bare = false
-    var corner: HorizontalEdge?
+    var corner: KeyCorner?
     let action: () -> Void
     @State private var timer: Timer?
 

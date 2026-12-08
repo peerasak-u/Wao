@@ -44,6 +44,8 @@ public struct Typing: Equatable, Sendable {
         case (.phone, .numbers): Self.numbers
         case (.pad, .letters): Self.padKedmanee
         case (.pad, .numbers): Self.padNumbers
+        case (.largePad, .letters): Self.largePadKedmanee
+        case (.largePad, .numbers): Self.largePadNumbers
         }
     }
 
@@ -57,6 +59,14 @@ public struct Typing: Equatable, Sendable {
     public var shiftLabel: String? {
         guard page == .numbers else { return nil }
         return shifted ? "123" : "#+="
+    }
+
+    /// The 13-inch iPad prints a key's shifted character above its own where neither is Thai, as on a Mac's keycap:
+    /// only its - % key. Nil on every other key and once shifted.
+    public func stacked(_ key: CharacterKey) -> String? {
+        func thai(_ s: String) -> Bool { s.unicodeScalars.contains { (0x0E00...0x0E7F).contains($0.value) } }
+        guard board == .largePad, page == .letters, !shifted, key.shifted != key.output, !thai(key.output), !thai(key.shifted) else { return nil }
+        return key.shifted
     }
 
     /// Shift on letters lasts one character, like the system keyboard; on the numbers page it stays put.
@@ -110,6 +120,23 @@ public struct Typing: Equatable, Sendable {
 
     /// The iPad has one numbers page, without shift: each position's third layer.
     static let padNumbers: [[CharacterKey]] = padKedmanee.map { $0.map { CharacterKey(output: $0.symbol!, shifted: $0.symbol!) } }
+
+    /// The 13-inch iPad's Kedmanee, laid like a Mac's: - and % ahead of ๅ, ฃ/ฅ at the end of the second row. Its keys
+    /// show no third layer.
+    static let largePadKedmanee: [[CharacterKey]] = [
+        row("- ๅ / _ ภ ถ ุ ึ ค ต จ ข ช", "% + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙"),
+        row("ๆ ไ ำ พ ะ ั ี ร น ย บ ล ฃ", "๐ \" ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ , ฅ"),
+        row("ฟ ห ก ด เ ้ ่ า ส ว ง", "ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ ."),
+        row("ผ ป แ อ ิ ื ท ม ใ ฝ", "( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ"),
+    ]
+
+    /// The 13-inch iPad's one numbers page, without shift.
+    static let largePadNumbers: [[CharacterKey]] = [
+        row("` 1 2 3 4 5 6 7 8 9 0 < >", "` 1 2 3 4 5 6 7 8 9 0 < >"),
+        row("[ ] { } # % ^ * + = \\ | ~", "[ ] { } # % ^ * + = \\ | ~"),
+        row("- / : ; ( ) ฿ & @ € ¥", "- / : ; ( ) ฿ & @ € ¥"),
+        row("… . , ? ! ' \" _ $", "… . , ? ! ' \" _ $"),
+    ]
 
     static let numbers: [[CharacterKey]] = [
         row("1 2 3 4 5 6 7 8 9 0", "[ ] { } # % ^ * + ="),

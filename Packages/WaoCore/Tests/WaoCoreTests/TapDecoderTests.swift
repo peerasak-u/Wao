@@ -23,6 +23,7 @@ final class TapDecoderTests: XCTestCase {
         case .shift: "<shift>"
         case .delete: "<delete>"
         case .enter: "<enter>"
+        case .tab, .nextKeyboard, .emoji: "<special>"
         case nil: nil
         }
     }

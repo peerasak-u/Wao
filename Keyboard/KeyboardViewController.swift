@@ -31,6 +31,7 @@ final class KeyboardViewController: UIInputViewController {
         model.readContext = { [weak self] in self?.textDocumentProxy.documentContextBeforeInput ?? "" }
         model.openApp = { [weak self] in self?.openContainingApp() ?? false }
         model.dismiss = { [weak self] in self?.dismissKeyboard() }
+        model.nextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
 
         let host = UIHostingController(rootView: KeyboardView(model: model, globe: { [weak self] in self?.globeButton() }))
         // iOS hands a touch on a fully transparent part of a keyboard to the app behind it, so the touch surface
@@ -76,14 +77,21 @@ final class KeyboardViewController: UIInputViewController {
 
     /// The screen this keyboard is on now: turning an iPad, or folding a phone that folds, changes it while the
     /// extension stays alive. Before the view has a window, the main screen stands in.
-    private var screenWidth: CGFloat {
-        (view.window?.windowScene?.screen ?? UIScreen.main).bounds.width
+    private var screenWidth: CGFloat { screenSize.width }
+
+    private var screenSize: CGSize {
+        (view.window?.windowScene?.screen ?? UIScreen.main).bounds.size
     }
 
     /// The width the keys spread over, and the height that goes with it, follow the screen rather than being read
-    /// once. The layout follows the device, not the width: a wide phone keeps the phone's keys.
-    private func follow(screenWidth width: CGFloat) {
-        let board = Board(pad: traitCollection.userInterfaceIdiom == .pad)
+    /// once. The layout follows the device, not the width: a wide phone keeps the phone's keys, an iPad's keyboard is
+    /// the one iPadOS draws on that iPad. Only an iPad keyboard as narrow as a phone's (floating, or in a compact
+    /// window) is a phone keyboard, spread over its own width rather than the screen's.
+    private func follow(screenWidth: CGFloat) {
+        let pad = traitCollection.userInterfaceIdiom == .pad
+        let own = view.bounds.width > 0 ? view.bounds.width : screenWidth
+        let board = Board(pad: pad, screen: screenSize, width: own)
+        let width = pad && board == .phone ? own : screenWidth
         guard width != model.screenWidth || board != model.typing.board else { return }
         model.screenWidth = width
         if board != model.typing.board { model.typing = Typing(board: board) }

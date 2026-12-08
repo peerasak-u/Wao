@@ -17,6 +17,8 @@ enum KeyFont {
     /// The iPad's specials, which keep their full size beside its larger caps.
     static let padIcon = Font.system(size: 23, weight: .regular)
 
+    static func padIcon(_ metrics: PadMetrics) -> Font { .system(size: metrics.icon, weight: .regular) }
+
     /// 123 and กขค set small in a corner, as the larger iPads set .?123 and abc.
     static func cornerLabel(_ text: String) -> (font: Font, lift: CGFloat) {
         text.isThai ? (.custom("Thonburi", size: 14), -1) : (.system(size: 15), -2.5)
@@ -109,6 +111,20 @@ struct PadCapLabel: View {
             if let hint {
                 CapLabel(text: hint, scale: metrics.hintScale, color: Color(.tertiaryLabel)).offset(y: -metrics.hintRise)
             }
+        }
+    }
+}
+
+/// The 13-inch iPad's - % key: the shifted character above the middle, the key's own below.
+struct StackedCapLabel: View {
+    let text: String
+    let above: String
+    let metrics: PadMetrics.Labels
+
+    var body: some View {
+        ZStack {
+            CapLabel(text: above, scale: metrics.stackScale).offset(y: -metrics.stackAbove)
+            CapLabel(text: text, scale: metrics.stackScale).offset(y: metrics.stackBelow)
         }
     }
 }
