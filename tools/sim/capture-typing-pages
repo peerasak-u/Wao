@@ -5,12 +5,14 @@
 #
 # Start with the keyboard (เว่า or Apple's ภาษาไทย) showing its Thai letters page, unshifted, in the host field. Writes
 # thai-letters, thai-shifted, thai-numbers and thai-symbols (each prefixed, e.g. dark-) and leaves the keyboard back on Thai letters. Keys are found by the parity tool's own cap detection, not fixed coordinates.
+# SHOT_FLAGS replaces the screenshot flags: the unfolded iPhone Duo needs `--capture-backend runner`, which takes no
+# --pixel-density but still writes 3x pixels.
 set -euo pipefail
 AD=$1 OUT=$2 PREFIX=${3:-}
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 mkdir -p "$OUT"
 
-shot() { sleep 0.8; "$AD" screenshot "$OUT/$PREFIX$1.png" --pixel-density 3 >/dev/null; }
+shot() { sleep 0.8; "$AD" screenshot "$OUT/$PREFIX$1.png" ${SHOT_FLAGS:---pixel-density 3} >/dev/null; }
 
 # tap <screenshot> <row> <index>: the centre of that cap, counted from 0 within its row.
 tap() {
