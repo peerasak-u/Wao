@@ -1,7 +1,7 @@
 // swift-tools-version:5.10
 import PackageDescription
 
-// Beam search is plain Swift array work: unoptimized, a 9 s clip took 5.9 s to decode instead of 0.75 s.
+// Debug builds run optimized too, so typing and dictation on a phone feel as they will in Release.
 let optimizedInDebug: [SwiftSetting] = [.unsafeFlags(["-O"], .when(configuration: .debug))]
 
 let package = Package(

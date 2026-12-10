@@ -2,35 +2,6 @@
 import XCTest
 
 final class TextCleanupTests: XCTestCase {
-    func testHotwordMatchesAnySplitAndTakesBackBrokenMatches() {
-        let h = Hotwords(list: "Nvidia\nGPU")
-        let (s1, d1) = h.advance(.init(), piece: "\u{2581}N", bonus: 2)
-        let (s2, d2) = h.advance(s1, piece: "vid", bonus: 2)
-        let (s3, d3) = h.advance(s2, piece: "ia", bonus: 2)
-        XCTAssertEqual([d1, d2, d3], [2, 2, 2])
-        XCTAssertEqual(s3.pending, 0, "a finished hotword keeps its bonus")
-        let (g, _) = h.advance(.init(), piece: "G", bonus: 2)
-        XCTAssertEqual(g.pending, 2)
-        let (broken, d) = h.advance(g, piece: "อา", bonus: 2)
-        XCTAssertEqual(d, -2, "a broken match gives the bonus back")
-        XCTAssertEqual(broken.pending, 0)
-    }
-
-    func testBrokenMatchCanStartAnotherHotword() {
-        let h = Hotwords(list: "GPU\nNvidia")
-        let (g, _) = h.advance(.init(), piece: "G", bonus: 2)
-        let (n, d) = h.advance(g, piece: "N", bonus: 2)
-        XCTAssertEqual(d, 0, "loses G's 2, earns N's 2")
-        XCTAssertEqual(n.pending, 2)
-    }
-
-    func testEmptyListAndSpacePiecesScoreNothing() {
-        XCTAssertEqual(Hotwords(list: "# only a comment\n\n").advance(.init(), piece: "GPU", bonus: 2).1, 0)
-        let h = Hotwords(list: "GPU")
-        let (g, _) = h.advance(.init(), piece: "G", bonus: 2)
-        XCTAssertEqual(h.advance(g, piece: "\u{2581}", bonus: 2).0, g)
-    }
-
     func testWritesHotwordsAndAcronymsTheUsualWay() {
         let h = Hotwords(list: "Nvidia\nOpenAI")
         XCTAssertEqual(h.canonicalCase("ซื้อ nvidia กับ openai ไม่ใช่ nvidiax"), "ซื้อ Nvidia กับ OpenAI ไม่ใช่ nvidiax")

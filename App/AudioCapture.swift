@@ -43,7 +43,7 @@ final class AudioCapture: @unchecked Sendable {
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
             throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "No microphone input"])
         }
-        let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(MelFeaturizer.sampleRate), channels: 1, interleaved: false)!
+        let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(AudioFile.sampleRate), channels: 1, interleaved: false)!
         let converter = AVAudioConverter(from: inputFormat, to: target)!
         input.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { [weak self] buffer, _ in
             self?.receive(buffer, converter: converter, target: target)
@@ -80,7 +80,7 @@ final class AudioCapture: @unchecked Sendable {
     /// The last `seconds` of the utterance so far; `clipped` when earlier audio was left out.
     func recent(seconds: Double) -> (samples: [Float], clipped: Bool) {
         lock.withLock {
-            let window = Int(seconds * Double(MelFeaturizer.sampleRate))
+            let window = Int(seconds * Double(AudioFile.sampleRate))
             return (Array(samples.suffix(window)), samples.count > window)
         }
     }
@@ -122,7 +122,7 @@ final class AudioCapture: @unchecked Sendable {
         let hitLimit: Bool = lock.withLock {
             guard capturing else { return false }
             samples.append(contentsOf: chunk)
-            guard samples.count >= Self.maxUtteranceSeconds * MelFeaturizer.sampleRate, !limitReported else { return false }
+            guard samples.count >= Self.maxUtteranceSeconds * AudioFile.sampleRate, !limitReported else { return false }
             limitReported = true
             return true
         }
@@ -147,7 +147,7 @@ final class AudioCapture: @unchecked Sendable {
                 utterance = began
                 fed = 0
             }
-            let due = Int(Date().timeIntervalSince(began) * Double(MelFeaturizer.sampleRate))
+            let due = Int(Date().timeIntervalSince(began) * Double(AudioFile.sampleRate))
             guard due > fed else { return }
             var chunk = [Float](repeating: 0, count: due - fed)
             if fed < audio.count {

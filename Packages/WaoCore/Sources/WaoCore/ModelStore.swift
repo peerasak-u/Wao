@@ -52,7 +52,6 @@ public struct ModelManifest: Sendable {
     }
 
     public enum Unpacking: Sendable {
-        case storedZip
         case recipe([RangeRecipe.Output])
     }
 
@@ -65,28 +64,7 @@ public struct ModelManifest: Sendable {
         self.packed = packed
     }
 
-    /// One weights file, and a zip of the rest.
-    public init(weights: RemoteFile, archive: RemoteFile, archiveEntries: [String: UInt64]) {
-        self.init(kept: [weights], packed: [Packed(file: archive, outputs: archiveEntries, unpacking: .storedZip)])
-    }
-
-    public var weights: RemoteFile { kept[0] }
-    public var archive: RemoteFile { packed[0].file }
-    public var archiveEntries: [String: UInt64] { packed[0].outputs }
     public var files: [RemoteFile] { kept + packed.map(\.file) }
-
-    /// Pinned to the revision released under OpenMDW-1.1, so a relicence upstream cannot change what users download.
-    public static let openThaiInt8: ModelManifest = {
-        let base = URL(string: "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/resolve/9f142a43e4d35a422c1c7dac40772ef707387ebc/")!
-        return ModelManifest(
-            weights: RemoteFile(
-                name: "encoder.int8.onnx.data", url: base.appendingPathComponent("encoder.int8.onnx.data"),
-                size: 883_175_424),
-            archive: RemoteFile(
-                name: "openthai2.0-asr-streaming-int8.asr.zip",
-                url: base.appendingPathComponent("openthai2.0-asr-streaming-int8.asr.zip"), size: 109_014_005),
-            archiveEntries: ["encoder.int8.onnx": 1_589_571, "decoder_joint.onnx": 107_330_778, "tokens.txt": 93_160])
-    }()
 }
 
 /// How to continue fetching one file, decided from what is on disk.
@@ -113,16 +91,11 @@ public struct ModelStore: Sendable {
     /// Where URLSession keeps the bytes behind a resume data blob, searched when salvaging them into a `.part`.
     public let temporaryDirectories: [URL]
 
-    public init(directory: URL, manifest: ModelManifest = .openThaiInt8,
+    public init(directory: URL, manifest: ModelManifest,
                 temporaryDirectories: [URL] = ModelStore.defaultTemporaryDirectories) {
         self.directory = directory
         self.manifest = manifest
         self.temporaryDirectories = temporaryDirectories
-    }
-
-    public static var defaultDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Models/openthai2.0-asr-streaming-int8", isDirectory: true)
     }
 
     public static var defaultTemporaryDirectories: [URL] {
@@ -259,12 +232,6 @@ public struct ModelStore: Sendable {
     private func unpack(_ packed: ModelManifest.Packed, _ names: [String]) throws {
         let source = url(packed.file.name)
         switch packed.unpacking {
-        case .storedZip:
-            let zip = try StoredZip(url: source)
-            for name in names {
-                guard let entry = zip.entry(named: name) else { throw StoredZipError.unsupported("no \(name) in archive") }
-                try zip.extract(entry, to: url(name))
-            }
         case .recipe(let outputs):
             for output in outputs where names.contains(output.path) {
                 try output.assemble(from: source, to: url(output.path))

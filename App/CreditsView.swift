@@ -100,7 +100,7 @@ private struct CreditsScreen: View {
                 Credit(
                     title: "ONNX Runtime 1.32.0",
                     byline: "Microsoft · MIT",
-                    detail: "รันโมเดล Paxa PoopeyASR-50M และ OpenThai2.0-ASR บนเครื่อง ฝังอยู่ในแอป",
+                    detail: "รันโมเดล Paxa PoopeyASR-50M บนเครื่อง ฝังอยู่ในแอป",
                     links: [
                         .web("NuGet · Microsoft.ML.OnnxRuntime", "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0"),
                         .licence("สัญญาอนุญาต MIT", .onnxRuntime),
@@ -111,7 +111,7 @@ private struct CreditsScreen: View {
                 Credit(
                     title: "PoodPim",
                     byline: "Thirawat Sutalungka · MIT",
-                    detail: "การถอดรหัส การเกลาข้อความ และรายการคำเริ่มต้น ดัดแปลงมาจาก PoodPim",
+                    detail: "การเกลาข้อความ และรายการคำเริ่มต้น ดัดแปลงมาจาก PoodPim",
                     links: [
                         .web("GitHub", "https://github.com/thirawat/PoodPim"),
                         .licence("สัญญาอนุญาต MIT", .poodPim),
@@ -365,7 +365,6 @@ private func reflow(_ paragraph: String) -> String {
 private extension Notice {
     var title: String {
         switch self {
-        case .openThaiASR: "OpenThai2.0-ASR · OpenMDW-1.1"
         case .openThaiEdge: "OpenThai2.1 ASR Edge · OpenThai Community License 1.0"
         case .typhoonASR: "Typhoon ASR Edge · CC-BY-SA-4.0"
         case .poopey: "Paxa PoopeyASR-50M · CC-BY-SA-4.0 และ Apache-2.0"

@@ -3,10 +3,6 @@ import XCTest
 
 final class NoticeTests: XCTestCase {
     func testEveryNoticeShipsWithItsLicence() {
-        XCTAssertTrue(Notice.openThaiASR.text().contains("OpenMDW License Agreement, version 1.1"))
-        XCTAssertTrue(Notice.openThaiASR.text().contains("iApp Technology"))
-        XCTAssertTrue(Notice.openThaiASR.text().contains("9f142a43e4d35a422c1c7dac40772ef707387ebc"))
-        XCTAssertTrue(Notice.openThaiASR.text().contains("OpenThai2.1-ASR-Streaming-20261202/tree/v2.0"))
         XCTAssertTrue(Notice.onnxRuntime.text().contains("Copyright (c) Microsoft Corporation"))
         XCTAssertTrue(Notice.onnxRuntimeThirdParty.text().contains("THIRD PARTY SOFTWARE NOTICES"))
         XCTAssertTrue(Notice.openThaiEdge.text().contains("OpenThai Community License"))

@@ -48,12 +48,10 @@ extension VocabularyBook {
 /// What a recognizer favours and how its text is cleaned up, from the same words.
 public struct Lexicon: Sendable {
     public let entries: [KeywordEntry]
-    public let hotwords: Hotwords
     public let cleanup: TextCleanup
 
     public init(entries: [KeywordEntry], cleanup: TextCleanup? = nil) {
         self.entries = entries
-        hotwords = Hotwords(words: entries.map(\.text))
-        self.cleanup = cleanup ?? TextCleanup(hotwords: hotwords, corrections: .bundled)
+        self.cleanup = cleanup ?? TextCleanup(hotwords: Hotwords(words: entries.map(\.text)), corrections: .bundled)
     }
 }

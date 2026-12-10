@@ -208,7 +208,6 @@ extension SpeechModel {
 
     var size: String {
         switch self {
-        case .openThai: "1 GB"
         case .typhoonEdge: "150 MB"
         case .poopey: "57 MB"
         case .openThaiEdge: "130 MB"

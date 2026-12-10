@@ -29,35 +29,50 @@ final class SpeechModelTests: XCTestCase {
     }
 
     func testAnUpdateKeepsTheModelAlreadyOnThePhone() {
-        XCTAssertEqual(standing([.openThai]), .openThai)
-        XCTAssertEqual(standing([.openThai, .typhoonEdge]), .typhoonEdge)
+        XCTAssertEqual(standing([.openThaiEdge]), .openThaiEdge)
+        XCTAssertEqual(standing([.openThaiEdge, .typhoonEdge]), .typhoonEdge)
     }
 
     func testAChoicePersistsWhateverIsOnThePhone() {
-        SpeechModelChoice(defaults: defaults).chosen = .openThai
-        XCTAssertEqual(standing([.typhoonEdge]), .openThai)
+        SpeechModelChoice(defaults: defaults).chosen = .openThaiEdge
+        XCTAssertEqual(standing([.typhoonEdge]), .openThaiEdge)
         SpeechModelChoice(defaults: defaults).chosen = .typhoonEdge
-        XCTAssertEqual(standing([.openThai]), .typhoonEdge)
+        XCTAssertEqual(standing([.openThaiEdge]), .typhoonEdge)
         defaults.set("a-model-of-the-future", forKey: SpeechModelChoice.key)
-        XCTAssertEqual(standing([.openThai]), .openThai, "an unknown choice is no choice")
+        XCTAssertEqual(standing([.openThaiEdge]), .openThaiEdge, "an unknown choice is no choice")
     }
 
-    /// An update in the middle of a first OpenThai download finds its bytes nowhere in the store yet.
+    /// OpenThai2.0-ASR-Streaming was a choice until it was retired.
+    func testARetiredChoiceFallsBackToWhatIsOnThePhone() {
+        defaults.set("openthai2.0-asr-streaming-int8", forKey: SpeechModelChoice.key)
+        XCTAssertEqual(standing([]), .typhoonEdge)
+        XCTAssertEqual(standing([.lomasubOpen]), .lomasubOpen)
+    }
+
+    func testARetiredModelsFilesAreDeletedAndDeletingAgainIsHarmless() throws {
+        let models = root.appendingPathComponent("Models")
+        let retired = models.appendingPathComponent("openthai2.0-asr-streaming-int8")
+        let kept = models.appendingPathComponent(SpeechModel.typhoonEdge.rawValue)
+        for directory in [retired, kept] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: directory.appendingPathComponent("weights"))
+        }
+        SpeechModel.removeRetired(from: models)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: retired.path))
+        SpeechModel.removeRetired(from: models)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: retired.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.appendingPathComponent("weights").path), "a model still offered is kept")
+    }
+
+    /// An update in the middle of a first download finds its bytes nowhere in the store yet.
     func testADownloadUnderWayCountsAsOnThePhone() throws {
-        let store = ModelStore(directory: root.appendingPathComponent("Models/t"))
+        let store = ModelStore(directory: root.appendingPathComponent("Models/t"), manifest: .lomasubOpen())
         XCTAssertFalse(store.hasDirectory)
         try store.prepare()
         XCTAssertTrue(store.hasDirectory)
         XCTAssertEqual(store.state(), .missing)
         try store.delete()
         XCTAssertFalse(store.hasDirectory)
-    }
-
-    func testOpenThaiIsWhereAndWhatItAlwaysWas() {
-        XCTAssertEqual(SpeechModel.openThai.directory, ModelStore.defaultDirectory)
-        XCTAssertEqual(SpeechModel.openThai.manifest.files, ModelManifest.openThaiInt8.files)
-        XCTAssertEqual(ModelManifest.openThaiInt8.files.map(\.name), ["encoder.int8.onnx.data", "openthai2.0-asr-streaming-int8.asr.zip"])
-        XCTAssertNotEqual(SpeechModel.typhoonEdge.directory, SpeechModel.openThai.directory)
     }
 
     func testTyphoonIsPinned() throws {
@@ -112,13 +127,14 @@ final class SpeechModelTests: XCTestCase {
 
     func testEveryModelHasItsOwnDirectory() {
         XCTAssertEqual(Set(SpeechModel.allCases.map(\.directory)).count, SpeechModel.allCases.count)
-        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .poopey, .openThaiEdge, .openThai, .lomasubOpen])
+        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .poopey, .openThaiEdge, .lomasubOpen])
+        XCTAssertTrue(SpeechModel.typhoonEdge.directory.path.hasSuffix("/Application Support/Models/typhoon-asr-edge"))
     }
 
     /// Choosing lomasub-open is kept like any choice; it is never picked unasked except as the only model on the phone.
     func testLomasubIsUsedOnlyWhenChosenOrAlone() {
         XCTAssertEqual(standing([.lomasubOpen, .typhoonEdge]), .typhoonEdge)
-        XCTAssertEqual(standing([.lomasubOpen, .openThai]), .openThai)
+        XCTAssertEqual(standing([.lomasubOpen, .openThaiEdge]), .openThaiEdge)
         XCTAssertEqual(standing([.lomasubOpen]), .lomasubOpen)
         SpeechModelChoice(defaults: defaults).chosen = .lomasubOpen
         XCTAssertEqual(standing([.typhoonEdge]), .lomasubOpen)

@@ -6,19 +6,29 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     case typhoonEdge = "typhoon-asr-edge"
     case poopey = "paxa-poopeyasr-50m"
     case openThaiEdge = "openthai2.1-asr-edge"
-    case openThai = "openthai2.0-asr-streaming-int8"
     case lomasubOpen = "lomasub-open"
 
     public static let standard = SpeechModel.typhoonEdge
 
-    public var directory: URL {
+    public static var models: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Models/\(rawValue)", isDirectory: true)
+            .appendingPathComponent("Models", isDirectory: true)
+    }
+
+    public var directory: URL { Self.models.appendingPathComponent(rawValue, isDirectory: true) }
+
+    /// Models the app no longer offers. Phones that had one keep its files until `removeRetired` deletes them.
+    static let retired = ["openthai2.0-asr-streaming-int8"]
+
+    /// Safe to run at every launch: a directory already gone is left alone.
+    public static func removeRetired(from models: URL = models) {
+        for name in retired {
+            try? FileManager.default.removeItem(at: models.appendingPathComponent(name, isDirectory: true))
+        }
     }
 
     public var manifest: ModelManifest {
         switch self {
-        case .openThai: .openThaiInt8
         case .typhoonEdge: .typhoonEdge()
         case .openThaiEdge: .openThaiEdge()
         case .lomasubOpen: .lomasubOpen()
@@ -43,8 +53,8 @@ public struct SpeechModelChoice {
         nonmutating set { defaults.set(newValue?.rawValue, forKey: Self.key) }
     }
 
-    /// Until the user chooses, the standard model, unless only another one has anything on the phone. People who set
-    /// the app up when OpenThai was the standard can then keep dictating after an update.
+    /// Until the user chooses, the standard model, unless only another one has anything on the phone, so an update
+    /// that changes the standard never strands someone with a model already downloaded. A retired choice is no choice.
     public func model(onPhone: (SpeechModel) -> Bool) -> SpeechModel {
         if let chosen { return chosen }
         if onPhone(.standard) { return .standard }

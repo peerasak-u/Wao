@@ -60,30 +60,4 @@ final class VocabularyBookTests: XCTestCase {
         let book = VocabularyBook.bundled
         XCTAssertEqual(try JSONDecoder().decode(VocabularyBook.self, from: JSONEncoder().encode(book)), book)
     }
-
-    /// The clip is "วันนี้ต้องแก้ Redis ก่อนส่งงานนะครับ", Thai and English system voices spliced; with Redis on, the
-    /// beam takes a different path. One transcriber throughout: edits must not need the model reloaded.
-    func testEditsReachTheLiveTranscriber() throws {
-        let transcriber = try Transcriber(modelDirectory: try Paths.modelDirectory())
-        let audio = try AudioFile.load16kMono(Paths.fixtures.appendingPathComponent("hotword-redis.wav"))
-        func decode(_ book: VocabularyBook) throws -> Transcription {
-            let hotwords = book.hotwords
-            transcriber.use(hotwords: hotwords, cleanup: TextCleanup(hotwords: hotwords, corrections: .bundled))
-            return try transcriber.transcribe(audio, language: .thaiEnglishMix)
-        }
-        var book = VocabularyBook(groups: [VocabularyGroup(name: "Cloud", words: ["Kubernetes"])])
-        let before = try decode(book)
-        let databases = VocabularyGroup(name: "ฐานข้อมูล")
-        book.groups.append(databases)
-        book.importWords("Redis", into: databases.id)
-        let enabled = try decode(book)
-        XCTAssertEqual(transcriber.hotwords.words, ["Kubernetes", "Redis"])
-        book.groups[1].isEnabled = false
-        let disabled = try decode(book)
-        XCTAssertEqual(transcriber.hotwords.words, ["Kubernetes"])
-        print("before: \(before.text)\nenabled: \(enabled.text)\ndisabled: \(disabled.text)")
-
-        XCTAssertNotEqual(enabled.tokens, before.tokens, enabled.text)
-        XCTAssertEqual(disabled.tokens, before.tokens, disabled.text)
-    }
 }

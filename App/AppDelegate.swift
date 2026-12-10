@@ -11,14 +11,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             configuration: .background(withIdentifier: sessionIdentifier(model))))
     })
 
-    /// The first model's has no suffix: it is the one downloads under way were started with.
+    /// A retired model's session, under the bare prefix, matches none of these: its events are acknowledged and dropped.
     private static func sessionIdentifier(_ model: SpeechModel) -> String {
-        let base = "com.peerasak.wao.model-download"
-        return model == .openThai ? base : "\(base).\(model.rawValue)"
+        "com.peerasak.wao.model-download.\(model.rawValue)"
     }
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        SpeechModel.removeRetired()
         _ = Self.downloaders
         return true
     }

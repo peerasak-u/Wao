@@ -35,7 +35,7 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | | Feature |
 | :-: | --- |
 | 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
-| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. [Paxa PoopeyASR-50M](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) (57 MB) is the newest and the smallest download, and the most accurate on our TVSpeech set, without the vocabulary. |
+| 🌀 | **A choice of model.** [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. [Paxa PoopeyASR-50M](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) (57 MB) is the newest and the smallest download, and the most accurate on our TVSpeech set, without the vocabulary. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
@@ -47,13 +47,6 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 
 ## Credits
 
-- **OpenThai2.0-ASR-Streaming.** [Version 2.0](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0)
-  by **iApp Technology**, launched with **AIEAT** and released free under
-  [OpenMDW-1.1](https://openmdw.ai/license/1-1/) (version 2.0). It is part of OpenThai (formerly OpenThaiGPT) and built
-  on NVIDIA's Nemotron ASR streaming model. The app downloads the int8 files of its ONNX export,
-  [iapp/OpenThai2.0-ASR-Streaming-ONNX](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc)
-  at revision `9f142a4`, when you choose it. Version 2.1 of the streaming model is under the OpenThai Community License
-  1.0 instead, and the app does not use it. Thank you to iApp and AIEAT for opening it up.
 - **OpenThai2.1 ASR Edge.** [OpenThai2.1-ASR-Edge-20261205](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205)
   by **iApp Technology**, part of OpenThai and released under the
   [OpenThai Community License 1.0](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/blob/783ff111a86527de0997a4ab9293a4b5fec84096/LICENSE).
@@ -84,9 +77,9 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 - **[whisper.cpp](https://github.com/ggml-org/whisper.cpp) b5454** (the ggml authors, MIT) runs Lomasub-open and
   ships inside the app, from its own release build.
 - **[ONNX Runtime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) 1.32.0** (Microsoft, MIT) runs
-  Paxa PoopeyASR-50M and OpenThai2.0-ASR and ships inside the app.
-- **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The beam search with hotword
-  biasing, the text clean-up and the default vocabulary and corrections lists are adapted from it.
+  Paxa PoopeyASR-50M and ships inside the app.
+- **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The text clean-up and the
+  default vocabulary and corrections lists are adapted from it.
 - **Typing data** (CC0). Common Voice Thai sentences, wisesight-sentiment and PyThaiNLP's word list and Thai
   National Corpus frequencies. The keyboard's language model and word suggestions are built from them.
 - **[Unicode Emoji 15.0](https://www.unicode.org/Public/emoji/15.0/emoji-test.txt)** (Unicode, Inc., Unicode

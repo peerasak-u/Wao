@@ -1,6 +1,26 @@
 import Foundation
 import WaoCore
 
+public struct Transcription: Equatable, Sendable {
+    public let text: String
+    public let tokens: [Int]
+    public let audioSeconds: Double
+    public let featureSeconds: Double
+    public let encoderSeconds: Double
+    public let decoderSeconds: Double
+    /// The vocabulary words the recognizer wrote in on purpose, where it knows.
+    public var keywords: [String] = []
+
+    public var totalSeconds: Double { featureSeconds + encoderSeconds + decoderSeconds }
+}
+
+public enum Decoding: String, Sendable, CaseIterable {
+    /// The cheapest; for the live preview.
+    case greedy
+    /// The final transcription, where a recognizer may take longer and write in words from the vocabulary.
+    case beam
+}
+
 /// A loaded speech model. Calls may come from several threads: the live preview and the final transcription overlap.
 public protocol SpeechRecognizer: AnyObject, Sendable {
     /// `audio` is 16 kHz mono in [-1, 1).
@@ -13,8 +33,6 @@ extension SpeechModel {
     /// Loads the model that `ModelStore` made ready in `directory`.
     public func load(from directory: URL, lexicon: Lexicon) throws -> any SpeechRecognizer {
         switch self {
-        case .openThai:
-            try Transcriber(modelDirectory: directory, threads: 1, hotwords: lexicon.hotwords, cleanup: lexicon.cleanup)
         case .typhoonEdge:
             try TyphoonTranscriber(modelDirectory: directory, lexicon: lexicon)
         case .openThaiEdge:

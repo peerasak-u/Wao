@@ -11,8 +11,8 @@ DD="$ROOT/build/verify-dd"
 APP="$DD/Build/Products/Debug-iphonesimulator/Wao.app"
 MARKS="$ROOT/build/verify-state"
 EVIDENCE="$ROOT/build/verify-evidence"
-MODEL_SUBDIR="Library/Application Support/Models/openthai2.0-asr-streaming-int8"
-MODEL_FILES=(encoder.int8.onnx.data openthai2.0-asr-streaming-int8.asr.zip encoder.int8.onnx decoder_joint.onnx tokens.txt)
+MODEL_SUBDIR="Library/Application Support/Models/typhoon-asr-edge"
+MODEL_MARKER=edge/model.safetensors
 
 usage() {
   cat <<EOF
@@ -38,13 +38,13 @@ group_dir() { xcrun simctl get_app_container "$1" "$BUNDLE" "$GROUP" 2>/dev/null
 
 model_cache() {
   local common main
-  for c in "${WAO_MODEL_CACHE:-}" "$ROOT/.model-cache/int8"; do
-    [ -n "$c" ] && [ -f "$c/encoder.int8.onnx.data" ] && { echo "$c"; return; }
+  for c in "${WAO_MODEL_CACHE:-}" "$ROOT/.model-cache/typhoon-asr-edge"; do
+    [ -n "$c" ] && [ -f "$c/$MODEL_MARKER" ] && { echo "$c"; return; }
   done
   common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)"
-  main="$(dirname "$common")/.model-cache/int8"
-  [ -f "$main/encoder.int8.onnx.data" ] && { echo "$main"; return; }
-  die "no model cache: set WAO_MODEL_CACHE or put the int8 files in .model-cache/int8"
+  main="$(dirname "$common")/.model-cache/typhoon-asr-edge"
+  [ -f "$main/$MODEL_MARKER" ] && { echo "$main"; return; }
+  die "no model cache: set WAO_MODEL_CACHE or run wao-transcribe --fetch-typhoon .model-cache/typhoon-asr-edge"
 }
 
 cmd_build() {
@@ -89,9 +89,7 @@ cmd_prepare() {
   if [ $seed = 1 ]; then
     local cache; cache="$(model_cache)"
     mkdir -p "$data/$MODEL_SUBDIR"
-    for f in "${MODEL_FILES[@]}"; do
-      [ -f "$data/$MODEL_SUBDIR/$f" ] || cp "$cache/$f" "$data/$MODEL_SUBDIR/$f"
-    done
+    [ -f "$data/$MODEL_SUBDIR/$MODEL_MARKER" ] || cp -R "$cache/." "$data/$MODEL_SUBDIR/"
     echo "model seeded from $cache"
   else
     rm -rf "$data/$(dirname "$MODEL_SUBDIR")"
@@ -117,8 +115,7 @@ cmd_doctor() {
     if [ -d "$APP" ] && ! cmp -s "$APP/Wao.debug.dylib" "$(xcrun simctl get_app_container "$udid" "$BUNDLE" app)/Wao.debug.dylib"; then
       echo "WARN installed binary differs from build/verify-dd; re-run prepare"
     fi
-    local n=0 f; for f in "${MODEL_FILES[@]}"; do [ -f "$data/$MODEL_SUBDIR/$f" ] && n=$((n+1)); done
-    echo "info model files ${n}/${#MODEL_FILES[@]} in data container"
+    [ -f "$data/$MODEL_SUBDIR/$MODEL_MARKER" ] && echo "info Typhoon model in data container" || echo "info no Typhoon model in data container"
     group="$(group_dir "$udid")" && echo "ok   App Group container $group" || { echo "FAIL App Group container missing"; ok=0; }
   else echo "FAIL $BUNDLE not installed"; ok=0; fi
   local fake; fake="$(xcrun simctl spawn "$udid" launchctl getenv WAO_FAKE_MIC 2>/dev/null || true)"
