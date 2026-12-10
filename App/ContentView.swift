@@ -248,10 +248,10 @@ private struct HomeScreen: View {
                     EmptyView()
                 }
                 switch model.model {
-                case .missing: PillButton(title: "โหลดโมเดล \(model.speechModel.size)", prominent: true, action: model.download)
-                case .downloading: PillButton(title: "หยุด", action: model.pauseDownload)
-                case .paused: PillButton(title: "โหลดต่อ", prominent: true, action: model.download)
-                case .failed: PillButton(title: "ลองอีกครั้ง", prominent: true, action: model.download)
+                case .missing: PillButton(title: "โหลดโมเดล \(model.speechModel.size)", prominent: true, action: { model.download() })
+                case .downloading: PillButton(title: "หยุด", action: { model.pauseDownload() })
+                case .paused: PillButton(title: "โหลดต่อ", prominent: true, action: { model.download() })
+                case .failed: PillButton(title: "ลองอีกครั้ง", prominent: true, action: { model.download() })
                 case .ready: EmptyView()
                 }
             }

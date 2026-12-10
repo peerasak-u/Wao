@@ -2,50 +2,78 @@ import SwiftUI
 import WaoCore
 import WaoInference
 
-/// Which speech model to use. Choosing one that is not on the phone downloads nothing by itself: the setup card
-/// below then asks for it, with its size.
+/// The speech models, installed ones first. A row's button installs or removes that model; tapping the row uses it,
+/// and starts its download when it is not on the phone yet.
 struct ModelCard: View {
     @EnvironmentObject private var model: AppModel
-    @State private var confirmingRemoval = false
+    @State private var removing: SpeechModel?
+
+    private var installed: [SpeechModel] { SpeechModel.allCases.filter { state($0).isReady } }
+    private var available: [SpeechModel] { SpeechModel.allCases.filter { !state($0).isReady } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("โมเดลที่ใช้")
-                .font(.ink(13, .medium))
-                .foregroundStyle(Palette.tertiary)
-                .padding([.horizontal, .top], 18)
-            ForEach(SpeechModel.allCases, id: \.self) { choice in
-                if choice != SpeechModel.allCases.first {
-                    Divider().overlay(Palette.hairline).padding(.leading, 60)
-                }
-                row(choice)
-            }
+        VStack(spacing: 16) {
+            section("ติดตั้งแล้ว", installed)
+            section("ยังไม่ติดตั้ง", available)
         }
-        .card()
+        .animation(.snappy, value: installed)
         .animation(.snappy, value: model.speechModel)
-        .confirmationDialog("ลบ \(model.speechModel.title) ออกจากเครื่อง?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
-            Button("ลบโมเดล", role: .destructive) { Task { await model.removeModel() } }
-        } message: {
-            Text("ดาวน์โหลดใหม่ได้ภายหลัง (\(model.speechModel.size))")
+        .confirmationDialog(
+            "ลบ \(removing?.title ?? "") ออกจากเครื่อง?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible,
+            presenting: removing
+        ) { target in
+            Button("ลบโมเดล", role: .destructive) { Task { await model.remove(target) } }
+        } message: { target in
+            Text("ดาวน์โหลดใหม่ได้ภายหลัง (\(target.size))")
         }
     }
 
+    @ViewBuilder private func section(_ title: String, _ models: [SpeechModel]) -> some View {
+        if !models.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(.ink(13, .medium))
+                    .foregroundStyle(Palette.tertiary)
+                    .padding([.horizontal, .top], 18)
+                ForEach(models, id: \.self) { choice in
+                    if choice != models.first {
+                        Divider().overlay(Palette.hairline).padding(.leading, 60)
+                    }
+                    row(choice)
+                }
+            }
+            .card()
+        }
+    }
+
+    private func state(_ choice: SpeechModel) -> ModelState { model.models[choice] ?? .missing }
+
     private func row(_ choice: SpeechModel) -> some View {
         let chosen = choice == model.speechModel
-        return VStack(alignment: .leading, spacing: 10) {
-            Button { Task { await model.choose(choice) } } label: {
+        let state = state(choice)
+        return HStack(alignment: .center, spacing: 10) {
+            Button { use(choice) } label: {
                 HStack(alignment: .top, spacing: 14) {
                     RadioMark(on: chosen)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(choice.title).font(.ink(16, .medium))
-                        Text("\(choice.maker) · \(choice.size)\n\(choice.strength) · \(choice.credit.licence)")
-                            .font(.ink(13))
-                            .foregroundStyle(Palette.secondary)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(choice.title)
+                            .font(.ink(16, .medium))
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(status(choice))
-                            .font(.ink(13, .medium))
-                            .foregroundStyle(chosen ? Palette.ink : Palette.tertiary)
+                        HStack(spacing: 8) {
+                            SizeTag(text: choice.size)
+                            Text(choice.maker)
+                                .font(.ink(13))
+                                .foregroundStyle(Palette.secondary)
+                                .lineLimit(1)
+                        }
+                        if let status = status(choice, state, chosen: chosen) {
+                            Text(status)
+                                .font(.ink(13, .medium))
+                                .foregroundStyle(chosen && state.isReady ? Palette.ink : Palette.tertiary)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -55,39 +83,110 @@ struct ModelCard: View {
             .disabled(!model.canSwitchModel)
             .accessibilityAddTraits(chosen ? .isSelected : [])
             .accessibilityIdentifier("model-\(choice.rawValue)")
-            if chosen { removal.padding(.leading, 28 + 14) }
+            InstallButton(state: state) { install(choice, state) }
+                .disabled(chosen && state.isReady && !model.canSwitchModel)
+                .accessibilityIdentifier("model-install-\(choice.rawValue)")
         }
         .padding(18)
-    }
-
-    @ViewBuilder private var removal: some View {
-        switch model.model {
-        case .missing:
-            EmptyView()
-        case .downloading, .paused, .failed:
-            removalButton("ยกเลิกและลบที่โหลดไว้") { Task { await model.removeModel() } }
-        case .ready:
-            removalButton("ลบโมเดล") { confirmingRemoval = true }
+        .contextMenu {
+            if state != .missing {
+                Button(state.isReady ? "ลบออกจากเครื่อง" : "ยกเลิกและลบที่โหลดไว้", systemImage: "trash", role: .destructive) {
+                    if state.isReady { removing = choice } else { Task { await model.remove(choice) } }
+                }
+            }
         }
     }
 
-    private func removalButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(.ink(13, .medium))
-            .underline()
-            .buttonStyle(.plain)
-            .disabled(!model.canSwitchModel)
-            .accessibilityIdentifier("model-remove")
+    private func use(_ choice: SpeechModel) {
+        switch state(choice) {
+        case .missing, .paused, .failed: model.download(choice)
+        case .downloading, .ready: break
+        }
+        Task { await model.choose(choice) }
     }
 
-    private func status(_ choice: SpeechModel) -> String {
-        switch model.models[choice] ?? .missing {
-        case .missing: choice == model.speechModel ? "ยังไม่ได้ดาวน์โหลด · เริ่มได้ที่ขั้นที่ 1" : "ยังไม่ได้ดาวน์โหลด"
+    private func install(_ choice: SpeechModel, _ state: ModelState) {
+        switch state {
+        case .missing, .paused, .failed: model.download(choice)
+        case .downloading: model.pauseDownload(choice)
+        case .ready: removing = choice
+        }
+    }
+
+    private func status(_ choice: SpeechModel, _ state: ModelState, chosen: Bool) -> String? {
+        switch state {
+        case .missing: chosen ? "เลือกไว้ · ยังไม่ได้ดาวน์โหลด" : nil
         case .downloading(let progress): "กำลังดาวน์โหลด · \(progress.megabytes)"
         case .paused(let progress): "หยุดไว้ · \(progress.megabytes)"
         case .failed: "ดาวน์โหลดไม่สำเร็จ"
-        case .ready: "พร้อมใช้บนเครื่อง"
+        case .ready: chosen ? "ใช้อยู่" : "พร้อมใช้"
         }
+    }
+}
+
+/// Download, stop, resume or retry, and a check once the model is on the phone.
+private struct InstallButton: View {
+    let state: ModelState
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                switch state {
+                case .missing:
+                    Image(systemName: "arrow.down.circle").font(.system(size: 26, weight: .regular))
+                case .downloading(let progress):
+                    ring(progress.fraction)
+                    RoundedRectangle(cornerRadius: 2).frame(width: 9, height: 9)
+                case .paused(let progress):
+                    ring(progress.fraction)
+                    Image(systemName: "arrow.down").font(.system(size: 12, weight: .bold))
+                case .failed:
+                    Image(systemName: "arrow.clockwise.circle").font(.system(size: 26, weight: .regular))
+                case .ready:
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 26, weight: .regular))
+                }
+            }
+            .foregroundStyle(Palette.ink)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressable(scale: 0.9))
+        .accessibilityLabel(label)
+    }
+
+    private func ring(_ fraction: Double) -> some View {
+        ZStack {
+            Circle().stroke(Palette.hairline, lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: max(0.02, fraction))
+                .stroke(Palette.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeOut, value: fraction)
+        }
+        .frame(width: 24, height: 24)
+    }
+
+    private var label: String {
+        switch state {
+        case .missing: "ดาวน์โหลด"
+        case .downloading: "หยุดดาวน์โหลด"
+        case .paused: "ดาวน์โหลดต่อ"
+        case .failed: "ลองดาวน์โหลดอีกครั้ง"
+        case .ready: "ติดตั้งแล้ว แตะเพื่อลบ"
+        }
+    }
+}
+
+private struct SizeTag: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.ink(12, .semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1.2))
     }
 }
 
@@ -109,21 +208,11 @@ extension SpeechModel {
 
     var size: String {
         switch self {
-        case .openThai: "ประมาณ 1 GB"
-        case .typhoonEdge: "ประมาณ 150 MB"
-        case .poopey: "ประมาณ 60 MB"
-        case .openThaiEdge: "ประมาณ 130 MB"
-        case .lomasubOpen: "ประมาณ 100 MB"
-        }
-    }
-
-    var strength: String {
-        switch self {
-        case .openThai: "ไทยปนอังกฤษ"
-        case .typhoonEdge: "แนะนำ · เล็กและเร็ว เน้นภาษาไทย คำอังกฤษเขียนตามคลังคำศัพท์"
-        case .poopey: "ใหม่ · ไฟล์เล็กที่สุด แม่นที่สุดในการทดสอบของเรา ไทยปนอังกฤษและอีสาน ไม่ใช้คลังคำศัพท์"
-        case .openThaiEdge: "เล็กและเร็วพอ ๆ กับ Typhoon แม่นกว่าในเสียงประชุมและภาษาอีสาน ไม่ใช้คลังคำศัพท์"
-        case .lomasubOpen: "Whisper small ปรับมาสำหรับภาษาไทย แม่นกับภาษาไทยล้วน ไม่ใช้คลังคำศัพท์"
+        case .openThai: "1 GB"
+        case .typhoonEdge: "150 MB"
+        case .poopey: "57 MB"
+        case .openThaiEdge: "130 MB"
+        case .lomasubOpen: "100 MB"
         }
     }
 
