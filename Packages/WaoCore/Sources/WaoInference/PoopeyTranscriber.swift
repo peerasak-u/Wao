@@ -11,8 +11,8 @@ import WaoCore
 public final class PoopeyTranscriber: SpeechRecognizer, @unchecked Sendable {
     public static let graph = "paxa-poopeyasr-50m.int8"
     public static let weights = "model.int8.safetensors"
-    static let maxPiece = 30 * MelFeaturizer.sampleRate
-    static let minPiece = 15 * MelFeaturizer.sampleRate
+    static let maxPiece = 30 * AudioFile.sampleRate
+    static let minPiece = 15 * AudioFile.sampleRate
 
     private struct Config: Decodable {
         let nch: Int
@@ -78,7 +78,7 @@ public final class PoopeyTranscriber: SpeechRecognizer, @unchecked Sendable {
         }
         return Transcription(
             text: lexicon.cleanup(texts.joined(separator: " ")), tokens: tokens,
-            audioSeconds: Double(audio.count) / Double(MelFeaturizer.sampleRate),
+            audioSeconds: Double(audio.count) / Double(AudioFile.sampleRate),
             featureSeconds: featureSeconds, encoderSeconds: encoderSeconds, decoderSeconds: decoderSeconds)
     }
 
@@ -104,7 +104,7 @@ public final class PoopeyTranscriber: SpeechRecognizer, @unchecked Sendable {
     /// Sample positions from 0 to `audio.count`, cutting it into pieces of at most 30 s, each at the quietest 0.1 s
     /// between 15 and 30 s into its piece.
     static func cutPoints(_ audio: [Float]) -> [Int] {
-        let hop = MelFeaturizer.sampleRate / 10
+        let hop = AudioFile.sampleRate / 10
         var cuts = [0]
         while audio.count - cuts.last! > maxPiece {
             let a = cuts.last! + minPiece
@@ -194,7 +194,7 @@ struct PoopeyFeatures: Sendable {
         let logStep = log(6.4) / 27
         func hzToMel(_ f: Double) -> Double { f >= 1000 ? 15 + log(max(f, 1e-10) / 1000) / logStep : 3 * f / 200 }
         func melToHz(_ m: Double) -> Double { m >= 15 ? 1000 * exp(logStep * (m - 15)) : 200 * m / 3 }
-        let rate = Double(MelFeaturizer.sampleRate)
+        let rate = Double(AudioFile.sampleRate)
         let fft = (0..<bins).map { rate / 2 * Double($0) / Double(bins - 1) }
         let low = hzToMel(0), high = hzToMel(8000)
         let points = (0..<(melCount + 2)).map { melToHz(low + (high - low) * Double($0) / Double(melCount + 1)) }

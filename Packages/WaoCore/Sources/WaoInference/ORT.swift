@@ -53,14 +53,6 @@ final class Tensor {
         try self.init(floats, shape: shape, type: ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
     }
 
-    convenience init(int64s: [Int64], shape: [Int64]) throws {
-        try self.init(int64s, shape: shape, type: ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64)
-    }
-
-    convenience init(int32s: [Int32], shape: [Int64]) throws {
-        try self.init(int32s, shape: shape, type: ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32)
-    }
-
     deinit {
         ORT.api.ReleaseValue(value)
         storage.deallocate()
@@ -100,12 +92,6 @@ final class Output {
 
 final class Session {
     private let handle: OpaquePointer
-
-    init(path: URL, threads: Int, prepack: Bool = true) throws {
-        handle = try Self.make(threads: threads, config: prepack ? [:] : ["session.disable_prepacking": "1"]) { options, session in
-            try path.path.withCString { try ORT.check(ORT.api.CreateSession(ORT.env, $0, options, &session)) }
-        }
-    }
 
     /// A graph held in memory whose tensors are external data in files in `weights`.
     init(graph: Data, weights: URL, threads: Int, config: [String: String] = [:]) throws {

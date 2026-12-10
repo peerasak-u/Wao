@@ -31,8 +31,6 @@ final class ModelCreditTests: XCTestCase {
         let surfaces = try ["README.md", "site/public/credits.html"].map { ($0, try text($0)) }
         for model in SpeechModel.allCases {
             let credit = model.credit
-            // The App Store description drops OpenThai's "-Streaming".
-            let names = [credit.title, credit.title.replacingOccurrences(of: "-Streaming", with: "")]
             for (path, body) in surfaces {
                 XCTAssertTrue(body.contains(credit.title), "\(path) does not name \(credit.title)")
                 for source in credit.sources {
@@ -42,7 +40,7 @@ final class ModelCreditTests: XCTestCase {
             }
             for path in metadata {
                 let body = try text("metadata/version/\(path)")
-                XCTAssertTrue(names.contains(where: body.contains), "metadata/version/\(path) does not credit \(credit.title)")
+                XCTAssertTrue(body.contains(credit.title), "metadata/version/\(path) does not credit \(credit.title)")
             }
         }
     }

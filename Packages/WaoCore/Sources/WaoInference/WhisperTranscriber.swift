@@ -12,7 +12,7 @@ public struct WhisperError: LocalizedError, Equatable {
 public final class WhisperTranscriber: SpeechRecognizer, @unchecked Sendable {
     public static let weights = "ggml-lomasub-open-q4_0.bin"
     /// Whisper reads 30 s windows; shorter audio is padded with silence, so anything under 0.1 s says nothing.
-    static let minimumSamples = MelFeaturizer.sampleRate / 10
+    static let minimumSamples = AudioFile.sampleRate / 10
     static let beamSize: Int32 = 4
 
     private let context: OpaquePointer
@@ -77,7 +77,7 @@ public final class WhisperTranscriber: SpeechRecognizer, @unchecked Sendable {
 
     public func transcribe(_ audio: [Float], language: Language, decoding: Decoding = .beam) throws -> Transcription {
         let lexicon = lock.withLock { self.lexicon }
-        let audioSeconds = Double(audio.count) / Double(MelFeaturizer.sampleRate)
+        let audioSeconds = Double(audio.count) / Double(AudioFile.sampleRate)
         guard audio.count >= Self.minimumSamples else {
             return Transcription(text: "", tokens: [], audioSeconds: audioSeconds, featureSeconds: 0, encoderSeconds: 0, decoderSeconds: 0)
         }

@@ -1,29 +1,8 @@
 import Foundation
 
-/// English terms to favour while decoding, in a character trie keyed lower-case without spaces, so a term
-/// matches however the model splits it into pieces ("Nvidia" = "N" + "vid" + "ia" or "▁Nv" + "idia").
-/// Only Latin spellings go in: boosting a Thai spelling ("จีพียู") would reinforce the wrong output.
+/// The user's English terms, which the text clean-up writes the way the list does.
 public struct Hotwords: Sendable {
-    struct Node: Sendable {
-        var children: [(Unicode.Scalar, Int32)] = []
-        var end = false
-    }
-
-    /// Where a hypothesis is in the trie, and the bonus it would lose if the match broke.
-    public struct State: Hashable, Sendable {
-        var node: Int32 = 0
-        public internal(set) var pending: Float = 0
-
-        public init() {}
-
-        init(node: Int32, pending: Float) {
-            self.node = node
-            self.pending = pending
-        }
-    }
-
-    private(set) var nodes = [Node()]
-    public private(set) var words: [String] = []
+    public let words: [String]
 
     /// One term per line; blank lines and lines starting with # are skipped.
     public init(list: String) {
@@ -32,58 +11,8 @@ public struct Hotwords: Sendable {
             .filter { !$0.isEmpty && !$0.hasPrefix("#") })
     }
 
-    public init(words terms: [String]) {
-        for word in terms {
-            var node = 0
-            for c in Self.key(word) {
-                if let next = nodes[node].children.first(where: { $0.0 == c }) {
-                    node = Int(next.1)
-                } else {
-                    nodes.append(Node())
-                    nodes[node].children.append((c, Int32(nodes.count - 1)))
-                    node = nodes.count - 1
-                }
-            }
-            if node != 0 {
-                nodes[node].end = true
-                words.append(word)
-            }
-        }
-    }
-
-    public var isEmpty: Bool { words.isEmpty }
-
-    static func key(_ s: String) -> [Unicode.Scalar] {
-        s.unicodeScalars
-            .filter { !$0.properties.isWhitespace && $0 != "\u{2581}" }
-            .flatMap { String($0).lowercased().unicodeScalars }
-    }
-
-    private func walk(from: Int, _ key: [Unicode.Scalar]) -> Int? {
-        var node = from
-        for c in key {
-            guard let next = nodes[node].children.first(where: { $0.0 == c }) else { return nil }
-            node = Int(next.1)
-        }
-        return node
-    }
-
-    /// After emitting `piece`: the new state and the change to the hypothesis's score.
-    public func advance(_ state: State, piece: String, bonus: Float) -> (State, Float) {
-        let k = Self.key(piece)
-        if isEmpty || k.isEmpty { return (state, 0) }
-        func step(_ node: Int, _ pending: Float) -> (State, Float) {
-            // A whole term keeps its bonus for good; the state stays so a longer term can go on.
-            nodes[node].end
-                ? (State(node: Int32(node), pending: 0), bonus)
-                : (State(node: Int32(node), pending: pending + bonus), bonus)
-        }
-        if let n = walk(from: Int(state.node), k) { return step(n, state.pending) }
-        if let n = walk(from: 0, k) {
-            let (s, d) = step(n, 0)
-            return (s, d - state.pending)
-        }
-        return (State(), -state.pending)
+    public init(words: [String]) {
+        self.words = words.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
     /// Acronyms the model wrote with a letter doubled ("MVPP", "GPUU", "CCPU": it spells them letter by letter

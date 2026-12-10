@@ -60,7 +60,7 @@ public final class TyphoonTranscriber: SpeechRecognizer, @unchecked Sendable {
         let output = try JSONDecoder().decode(Output.self, from: Data(String(cString: raw).utf8))
         return Transcription(
             text: lexicon.cleanup(KeywordSplice.apply(output.hits, to: output.base)), tokens: output.tokens,
-            audioSeconds: Double(audio.count) / Double(MelFeaturizer.sampleRate),
+            audioSeconds: Double(audio.count) / Double(AudioFile.sampleRate),
             featureSeconds: output.feature_seconds, encoderSeconds: output.encoder_seconds,
             decoderSeconds: output.decoder_seconds + output.keyword_seconds, keywords: output.hits.map(\.text))
     }

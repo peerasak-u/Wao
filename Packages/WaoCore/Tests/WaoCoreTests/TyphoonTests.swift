@@ -88,14 +88,14 @@ final class TyphoonTests: XCTestCase {
     }
 
     func testSwitchingModelsAndBackGivesTheSameText() throws {
-        let openThai = try Paths.modelDirectory()
         let typhoon = try Paths.typhoonDirectory()
+        let openThaiEdge = try Paths.openThaiEdgeDirectory()
         let audio = try sample("greeting")
         func text(_ model: SpeechModel, _ directory: URL) throws -> String {
             try model.load(from: directory, lexicon: VocabularyBook.bundled.lexicon).transcribe(audio, language: .thaiEnglishMix, decoding: .beam).text
         }
-        let before = try text(.openThai, openThai)
-        XCTAssertFalse(try text(.typhoonEdge, typhoon).isEmpty)
-        XCTAssertEqual(try text(.openThai, openThai), before)
+        let before = try text(.typhoonEdge, typhoon)
+        XCTAssertFalse(try text(.openThaiEdge, openThaiEdge).isEmpty)
+        XCTAssertEqual(try text(.typhoonEdge, typhoon), before)
     }
 }

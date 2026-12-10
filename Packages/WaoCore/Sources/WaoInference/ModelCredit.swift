@@ -109,29 +109,6 @@ extension SpeechModel {
                     .init(repository: "iapp/OpenThai2.1-ASR-Edge-20261205", revision: "783ff111a86527de0997a4ab9293a4b5fec84096"),
                 ],
                 notice: .openThaiEdge)
-        case .openThai:
-            ModelCredit(
-                title: "OpenThai2.0-ASR-Streaming",
-                maker: "iApp Technology",
-                licence: "OpenMDW-1.1",
-                licenceURL: URL(string: "https://openmdw.ai/license/1-1/")!,
-                thanks: "ขอบคุณ iApp Technology และ AIEAT ที่เปิดโมเดลถอดเสียงภาษาไทยให้ใช้ฟรี",
-                summary: "โมเดลถอดเสียงภาษาไทยปนอังกฤษ รุ่น 2.0 ดาวน์โหลดไฟล์ ONNX (int8) ของ iApp โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป และไม่ได้แก้ไขไฟล์",
-                facts: [
-                    ("ผู้พัฒนา", "iApp Technology (iApp) เปิดตัวร่วมกับ AIEAT"),
-                    ("โครงการ", "OpenThai (เดิมคือ OpenThaiGPT)"),
-                    ("พื้นฐาน", "Nemotron ASR streaming ของ NVIDIA"),
-                    ("ไฟล์ที่ใช้", "iapp/OpenThai2.0-ASR-Streaming-ONNX (int8) รุ่น 2.0 ดาวน์โหลดเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป"),
-                ],
-                links: [
-                    .init("Hugging Face · ONNX", "https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc"),
-                    .init("Hugging Face · NeMo (รุ่น 2.0)", "https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0"),
-                    .init("OpenMDW-1.1 · openmdw.ai", "https://openmdw.ai/license/1-1/"),
-                ],
-                sources: [
-                    .init(repository: "iapp/OpenThai2.0-ASR-Streaming-ONNX", revision: "9f142a43e4d35a422c1c7dac40772ef707387ebc"),
-                ],
-                notice: .openThaiASR)
         case .lomasubOpen:
             ModelCredit(
                 title: "Lomasub-open",

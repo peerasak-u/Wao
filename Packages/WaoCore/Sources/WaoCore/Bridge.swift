@@ -4,13 +4,6 @@ import Foundation
 public enum Language: String, Codable, Sendable, CaseIterable {
     case thai = "th-TH"
     case thaiEnglishMix = "th-mix"
-
-    public var promptIndex: Int64 {
-        switch self {
-        case .thai: 32
-        case .thaiEnglishMix: 63
-        }
-    }
 }
 
 /// Written only by the keyboard, to `command.json`.

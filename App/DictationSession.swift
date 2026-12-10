@@ -237,8 +237,7 @@ actor DictationSession {
             while !Task.isCancelled {
                 let started = clock.now
                 let (audio, clipped) = capture.recent(seconds: Self.previewWindowSeconds)
-                if audio.count >= MelFeaturizer.sampleRate,
-                   // Greedy: beam with its greedy guard costs ~2.3x the decoder time, too much every 700 ms.
+                if audio.count >= AudioFile.sampleRate,
                    let result = try? transcriber.transcribe(audio, language: language, decoding: .greedy),
                    // A window of trailing silence reads as nothing; keep the words already shown.
                    !result.text.isEmpty, !Task.isCancelled {

@@ -15,28 +15,29 @@ final class ModelStoreTests: XCTestCase {
 
     func testConvergesToReadyAndNeverRefetchesFinishedFiles() async throws {
         let remote = root.appendingPathComponent("remote")
-        let (manifest, entries) = try makeModel(in: remote, weights: Data(repeating: 1, count: 300_000)) {
-            remote.appendingPathComponent($0)
-        }
+        let weights = Data(repeating: 1, count: 300_000)
+        try FileManager.default.createDirectory(at: remote, withIntermediateDirectories: true)
+        try weights.write(to: remote.appendingPathComponent("w.data"))
+        try Self.small.write(to: remote.appendingPathComponent("m.data"))
+        let manifest = manifest(weights: weights) { remote.appendingPathComponent($0) }
         let local = root.appendingPathComponent("Models/m")
         let store = ModelStore(directory: local, manifest: manifest)
 
         XCTAssertEqual(store.state(), .missing)
         let first = await run(ModelDownloader(store: store, configuration: .ephemeral))
         XCTAssertEqual(first, .ready(directory: local))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: local.appendingPathComponent("m.zip").path))
 
         try FileManager.default.removeItem(at: remote.appendingPathComponent("w.data"))
         let second = await run(ModelDownloader(store: store, configuration: .ephemeral))
         XCTAssertEqual(second, .ready(directory: local), "a finished file was fetched again")
 
-        try FileManager.default.removeItem(at: local.appendingPathComponent("tokens.txt"))
+        try FileManager.default.removeItem(at: local.appendingPathComponent("m.data"))
         let third = await run(ModelDownloader(store: store, configuration: .ephemeral))
-        XCTAssertEqual(third, .ready(directory: local), "a lost entry should be restored from the archive")
-        XCTAssertEqual(try Data(contentsOf: local.appendingPathComponent("tokens.txt")), entries["tokens.txt"])
+        XCTAssertEqual(third, .ready(directory: local), "a lost local file is fetched again")
+        XCTAssertEqual(try Data(contentsOf: local.appendingPathComponent("m.data")), Self.small)
 
-        try FileManager.default.removeItem(at: remote.appendingPathComponent("m.zip"))
-        try FileManager.default.removeItem(at: local.appendingPathComponent("tokens.txt"))
+        try FileManager.default.removeItem(at: remote.appendingPathComponent("m.data"))
+        try FileManager.default.removeItem(at: local.appendingPathComponent("m.data"))
         guard case .failed = await run(ModelDownloader(store: store, configuration: .ephemeral)) else {
             return XCTFail("missing source should fail")
         }
@@ -50,7 +51,7 @@ final class ModelStoreTests: XCTestCase {
         let kept = try await pauseMidway(store)
         let relaunched = ModelDownloader(store: store, configuration: .ephemeral)
         guard case .paused(let progress) = await next(relaunched) else { return XCTFail("a relaunch should show it paused") }
-        XCTAssertEqual(progress.received, kept + store.manifest.archive.size, "paused progress is derived from disk")
+        XCTAssertEqual(progress.received, kept + small(store).size, "paused progress is derived from disk")
 
         let before = server.requests.count
         let state = await run(relaunched)
@@ -79,12 +80,12 @@ final class ModelStoreTests: XCTestCase {
         let (server, store) = try serve(weights: weights, expiresIn: 3600)
         defer { withExtendedLifetime(server) {} }
         try store.prepare()
-        try weights.prefix(1000).write(to: store.partURL(store.manifest.weights))
-        store.saveResumeData(Data("not resume data".utf8), for: store.manifest.weights)
+        try weights.prefix(1000).write(to: store.partURL(self.weights(store)))
+        store.saveResumeData(Data("not resume data".utf8), for: self.weights(store))
 
         let downloader = ModelDownloader(store: store, configuration: .ephemeral)
         guard case .failed = await run(downloader) else { return XCTFail("bad resume data should fail") }
-        XCTAssertEqual(store.keptBytes(store.manifest.weights), 1000, "kept bytes survive the failure")
+        XCTAssertEqual(store.keptBytes(self.weights(store)), 1000, "kept bytes survive the failure")
         let retried = await run(downloader)
         XCTAssertEqual(retried, .ready(directory: store.directory))
         XCTAssertEqual(try Data(contentsOf: store.directory.appendingPathComponent("w.data")), weights)
@@ -117,15 +118,15 @@ final class ModelStoreTests: XCTestCase {
         let temps = root.appendingPathComponent("tmp")
         try FileManager.default.createDirectory(at: temps, withIntermediateDirectories: true)
         let file = RemoteFile(name: "w.data", url: URL(string: "https://example.com/w.data")!, size: 1000)
-        let manifest = ModelManifest(weights: file, archive: RemoteFile(name: "m.zip", url: file.url, size: 10), archiveEntries: [:])
-        let store = ModelStore(directory: root.appendingPathComponent("m"), manifest: manifest, temporaryDirectories: [temps])
+        let store = ModelStore(directory: root.appendingPathComponent("m"), manifest: ModelManifest(kept: [file], packed: []),
+                               temporaryDirectories: [temps])
         try store.prepare()
         try Data(repeating: 1, count: 100).write(to: store.partURL(file))
         try Data(repeating: 2, count: 80).write(to: temps.appendingPathComponent("CFNetworkDownload_x.tmp"))
         let now = Date()
         store.saveResumeData(resumeData(temp: "CFNetworkDownload_x.tmp", bytes: 50, expires: now.timeIntervalSince1970 - 1), for: file)
 
-        XCTAssertEqual(store.progress().received, 150 + manifest.archive.size, "bytes behind resume data count before they are salvaged")
+        XCTAssertEqual(store.progress().received, 150, "bytes behind resume data count before they are salvaged")
         XCTAssertEqual(store.fetch(file, now: now), .range(offset: 150))
         XCTAssertEqual(try Data(contentsOf: store.partURL(file)), Data(repeating: 1, count: 100) + Data(repeating: 2, count: 50))
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.resumeURL(file).path))
@@ -138,50 +139,37 @@ final class ModelStoreTests: XCTestCase {
 
     func testPrepareSettlesPartsACrashLeftBehind() throws {
         let file = RemoteFile(name: "w.data", url: URL(string: "https://example.com/w.data")!, size: 10)
-        let archive = RemoteFile(name: "m.zip", url: file.url, size: 4)
-        let store = ModelStore(directory: root.appendingPathComponent("m"),
-                               manifest: ModelManifest(weights: file, archive: archive, archiveEntries: ["x": 1]))
+        let other = RemoteFile(name: "m.data", url: file.url, size: 4)
+        let store = ModelStore(directory: root.appendingPathComponent("m"), manifest: ModelManifest(kept: [file, other], packed: []))
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         try Data(repeating: 1, count: 10).write(to: store.partURL(file))
-        try Data(repeating: 1, count: 9).write(to: store.partURL(archive))
+        try Data(repeating: 1, count: 9).write(to: store.partURL(other))
         try store.prepare()
-        XCTAssertEqual(store.pending(), [archive], "a complete part is promoted, an oversized one dropped")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: store.partURL(archive).path))
+        XCTAssertEqual(store.pending(), [other], "a complete part is promoted, an oversized one dropped")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.partURL(other).path))
     }
 
     // MARK: - Helpers
 
-    private func makeModel(in remote: URL, weights: Data, url: (String) -> URL) throws -> (ModelManifest, [String: Data]) {
-        try FileManager.default.createDirectory(at: remote, withIntermediateDirectories: true)
-        try weights.write(to: remote.appendingPathComponent("w.data"))
-        let entries = ["encoder.int8.onnx": Data("enc".utf8), "tokens.txt": Data("a\nb\n".utf8)]
-        for (name, data) in entries { try data.write(to: remote.appendingPathComponent(name)) }
-        let zip = Process()
-        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-        zip.currentDirectoryURL = remote
-        zip.arguments = ["-q", "-0", "-X", "m.zip"] + entries.keys.sorted()
-        try zip.run()
-        zip.waitUntilExit()
-        let zipSize = (try FileManager.default.attributesOfItem(atPath: remote.appendingPathComponent("m.zip").path)[.size] as! NSNumber).uint64Value
-        let manifest = ModelManifest(
-            weights: RemoteFile(name: "w.data", url: url("w.data"), size: UInt64(weights.count)),
-            archive: RemoteFile(name: "m.zip", url: url("m.zip"), size: zipSize),
-            archiveEntries: entries.mapValues { UInt64($0.count) })
-        return (manifest, entries)
+    private static let small = Data("a\nb\n".utf8)
+
+    /// Two files used as they download: the weights, and a small one that lands long before them.
+    private func manifest(weights: Data, url: (String) -> URL) -> ModelManifest {
+        ModelManifest(
+            kept: [
+                RemoteFile(name: "w.data", url: url("w.data"), size: UInt64(weights.count)),
+                RemoteFile(name: "m.data", url: url("m.data"), size: UInt64(Self.small.count)),
+            ],
+            packed: [])
     }
 
+    private func weights(_ store: ModelStore) -> RemoteFile { store.manifest.kept[0] }
+    private func small(_ store: ModelStore) -> RemoteFile { store.manifest.kept[1] }
+
     private func serve(weights: Data, expiresIn: TimeInterval) throws -> (RangeServer, ModelStore) {
-        let remote = root.appendingPathComponent("remote")
-        let (manifest, _) = try makeModel(in: remote, weights: weights) { remote.appendingPathComponent($0) }
-        let files = try ["w.data", "m.zip"].reduce(into: [String: Data]()) {
-            $0[$1] = try Data(contentsOf: remote.appendingPathComponent($1))
-        }
-        let server = try RangeServer(files: files, expiresIn: expiresIn)
-        let served = ModelManifest(
-            weights: RemoteFile(name: "w.data", url: server.url("w.data"), size: manifest.weights.size),
-            archive: RemoteFile(name: "m.zip", url: server.url("m.zip"), size: manifest.archive.size),
-            archiveEntries: manifest.archiveEntries)
-        return (server, ModelStore(directory: root.appendingPathComponent("Models/m"), manifest: served))
+        let server = try RangeServer(files: ["w.data": weights, "m.data": Self.small], expiresIn: expiresIn)
+        let manifest = manifest(weights: weights) { server.url($0) }
+        return (server, ModelStore(directory: root.appendingPathComponent("Models/m"), manifest: manifest))
     }
 
     /// Starts the download, pauses it once a quarter of the weights are in, and returns the bytes kept.
@@ -189,18 +177,18 @@ final class ModelStoreTests: XCTestCase {
         let downloader = ModelDownloader(store: store, configuration: .ephemeral)
         let states = stream(downloader)
         downloader.start()
-        let quarter = store.manifest.archive.size + store.manifest.weights.size / 4
+        let quarter = small(store).size + weights(store).size / 4
         for await state in states {
             if case .downloading(let progress) = state, progress.received >= quarter { break }
         }
         downloader.pause()
-        let resume = store.resumeURL(store.manifest.weights)
+        let resume = store.resumeURL(weights(store))
         for _ in 0..<200 where !FileManager.default.fileExists(atPath: resume.path) {
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         let info = try XCTUnwrap(ResumeInfo(Data(contentsOf: resume)), "pausing should keep resume data")
         XCTAssertGreaterThan(info.bytesReceived, 0)
-        XCTAssertLessThan(info.bytesReceived, store.manifest.weights.size, "paused before the end")
+        XCTAssertLessThan(info.bytesReceived, weights(store).size, "paused before the end")
         return info.bytesReceived
     }
 

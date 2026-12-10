@@ -17,8 +17,7 @@ final class KeywordEntryTests: XCTestCase {
             VocabularyGroup(name: "c", isEnabled: false, words: ["Vercel = เวอร์เซล"]),
         ])
         XCTAssertEqual(book.entries, [KeywordEntry(text: "Linux", spoken: ["ลินุกซ์", "ลีนุกซ์"]), KeywordEntry(text: "GPU")])
-        XCTAssertEqual(book.hotwords.words, ["Linux", "GPU"], "the other model never sees the spoken forms")
-        XCTAssertEqual(book.lexicon.hotwords.words, ["Linux", "GPU"])
+        XCTAssertEqual(book.hotwords.words, ["Linux", "GPU"], "the clean-up never sees the spoken forms")
     }
 
     func testWithoutSpokenFormsTheHotwordsAreTheWords() {

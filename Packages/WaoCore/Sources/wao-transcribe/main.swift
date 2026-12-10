@@ -3,14 +3,13 @@ import WaoCore
 import WaoInference
 
 let usage = """
-    wao-transcribe [--engine openthai|typhoon|openthai-edge|lomasub|poopey] [--model DIR] [--language th-TH|th-mix] [--decoding greedy|beam] [--hotwords FILE] [--no-cleanup] [--threads N]
-        [--beam-width N] [--hotword-bonus X] [--beam-blank-bias X]
-        [--deletion-guard SHARE | --no-deletion-guard] WAV...
+    wao-transcribe [--engine typhoon|openthai-edge|lomasub|poopey] [--model DIR] [--language th-TH|th-mix] [--decoding greedy|beam]
+        [--hotwords FILE] [--no-cleanup] [--threads N] [--threshold X] [--memory] WAV...
     wao-transcribe --fetch-typhoon DIR | --fetch-openthai-edge DIR | --fetch-lomasub DIR | --fetch-poopey DIR
 
     Prints one JSON line per file: file, text, tokens, audio_seconds, seconds (features + encoder + decoder),
     encoder_seconds, decoder_seconds. --hotwords replaces the bundled vocabulary with FILE, one term per line
-    (an empty file turns biasing off). The model defaults to $WAO_MODEL_DIR or .model-cache/int8, and for typhoon to
+    (an empty file turns biasing off). The engine defaults to typhoon. The model defaults, for typhoon, to
     $WAO_TYPHOON_DIR or .model-cache/typhoon-asr-edge, laid out as the app lays it out (edge/ and translit/), for
     openthai-edge to $WAO_OPENTHAI_EDGE_DIR or .model-cache/openthai2.1-asr-edge (edge/), for lomasub to
     $WAO_LOMASUB_DIR or .model-cache/lomasub-open, and for poopey to $WAO_POOPEY_DIR or .model-cache/paxa-poopeyasr-50m.
@@ -39,7 +38,7 @@ func fetch(_ model: SpeechModel, into directory: URL) -> Never {
     dispatchMain()
 }
 
-var engine = "openthai"
+var engine = "typhoon"
 var model: String?
 var threshold: Float?
 var memory = false
@@ -48,7 +47,6 @@ var decoding = Decoding.beam
 var words = Hotwords.bundled.words
 var cleanup: TextCleanup?
 var threads = 2
-var beam = BeamSettings.poodPim
 var files: [String] = []
 var args = CommandLine.arguments.dropFirst()
 while let arg = args.popFirst() {
@@ -57,7 +55,7 @@ while let arg = args.popFirst() {
         return v
     }
     switch arg {
-    case "--engine": engine = value { ["openthai", "typhoon", "openthai-edge", "lomasub", "poopey"].contains($0) ? $0 : nil }
+    case "--engine": engine = value { ["typhoon", "openthai-edge", "lomasub", "poopey"].contains($0) ? $0 : nil }
     case "--model": model = value { $0 }
     case "--threshold": threshold = value { Float($0) }
     case "--memory": memory = true
@@ -70,11 +68,6 @@ while let arg = args.popFirst() {
     case "--hotwords": words = Hotwords(list: value { try? String(contentsOfFile: $0, encoding: .utf8) }).words
     case "--no-cleanup": cleanup = TextCleanup.none
     case "--threads": threads = value { Int($0) }
-    case "--beam-width": beam.width = value { Int($0) }
-    case "--hotword-bonus": beam.hotwordBonus = value { Float($0) }
-    case "--beam-blank-bias": beam.blankBias = value { Float($0) }
-    case "--deletion-guard": beam.deletionGuard = value { Double($0) }
-    case "--no-deletion-guard": beam.deletionGuard = nil
     case "-h", "--help":
         print(usage)
         exit(0)
@@ -97,32 +90,25 @@ struct Line: Encodable {
 }
 
 let environment = ProcessInfo.processInfo.environment
+let entries = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon.entries
+let lexicon = Lexicon(entries: entries, cleanup: cleanup)
 let transcriber: any SpeechRecognizer
 if engine == "typhoon" {
-    let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
     transcriber = try TyphoonTranscriber(
         modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_TYPHOON_DIR"] ?? ".model-cache/typhoon-asr-edge"),
-        lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, threshold: threshold)
+        lexicon: lexicon, threshold: threshold)
 } else if engine == "openthai-edge" {
-    let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
     transcriber = try TyphoonTranscriber(
         modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_OPENTHAI_EDGE_DIR"] ?? ".model-cache/openthai2.1-asr-edge"),
-        lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, keywords: false)
+        lexicon: lexicon, keywords: false)
 } else if engine == "lomasub" {
-    let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
     transcriber = try WhisperTranscriber(
         modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_LOMASUB_DIR"] ?? ".model-cache/lomasub-open"),
-        lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, threads: threads)
-} else if engine == "poopey" {
-    let lexicon = VocabularyBook(groups: [VocabularyGroup(name: "", words: words)]).lexicon
+        lexicon: lexicon, threads: threads)
+} else {
     transcriber = try PoopeyTranscriber(
         modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_POOPEY_DIR"] ?? ".model-cache/paxa-poopeyasr-50m"),
-        lexicon: cleanup.map { Lexicon(entries: lexicon.entries, cleanup: $0) } ?? lexicon, threads: threads)
-} else {
-    let hotwords = Hotwords(words: words)
-    transcriber = try Transcriber(
-        modelDirectory: URL(fileURLWithPath: model ?? environment["WAO_MODEL_DIR"] ?? ".model-cache/int8"), threads: threads,
-        hotwords: hotwords, cleanup: cleanup ?? TextCleanup(hotwords: hotwords, corrections: .bundled), beam: beam)
+        lexicon: lexicon, threads: threads)
 }
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
