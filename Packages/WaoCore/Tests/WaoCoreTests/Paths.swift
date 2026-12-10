@@ -38,6 +38,16 @@ enum Paths {
         return url
     }
 
+    /// Paxa PoopeyASR-50M as the app downloads it, from `WAO_POOPEY_DIR` or `.model-cache/paxa-poopeyasr-50m`.
+    static func poopeyDirectory() throws -> URL {
+        let url = ProcessInfo.processInfo.environment["WAO_POOPEY_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? repo.appendingPathComponent(".model-cache/paxa-poopeyasr-50m")
+        guard FileManager.default.fileExists(atPath: url.appendingPathComponent("model.int8.safetensors").path) else {
+            throw XCTSkip("no Paxa PoopeyASR-50M model at \(url.path); wao-transcribe --fetch-poopey puts it there")
+        }
+        return url
+    }
+
     /// lomasub-open laid out as the app lays it out, from `WAO_LOMASUB_DIR` or `.model-cache/lomasub-open`.
     static func lomasubDirectory() throws -> URL {
         let url = ProcessInfo.processInfo.environment["WAO_LOMASUB_DIR"].map { URL(fileURLWithPath: $0) }

@@ -65,6 +65,29 @@ extension SpeechModel {
                     .init(repository: "pongib/typhoon-asr-inference", revision: "b22488108e9bd7123aa94327f377cf78fa41d2dc"),
                 ],
                 notice: .typhoonASR)
+        case .poopey:
+            ModelCredit(
+                title: "Paxa PoopeyASR-50M",
+                maker: "Paxa Labs",
+                licence: "CC-BY-SA-4.0",
+                licenceURL: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!,
+                thanks: "ขอบคุณ Paxa Labs ที่เปิดโมเดลถอดเสียงภาษาไทยและอังกฤษให้ใช้ฟรี",
+                summary: "โมเดลถอดเสียงภาษาไทยและภาษาไทยปนอังกฤษ ขนาด 50 ล้านพารามิเตอร์ อ่านเสียงทีละพยางค์ ดาวน์โหลดไฟล์ int8 จาก Paxa Labs โดยตรงเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป และไม่ได้แก้ไขไฟล์ แอปมีแค่โครงข่ายที่ตัว export ของ Paxa เขียนออกมา ซึ่งอ่านค่าจากไฟล์ที่ดาวน์โหลดโดยตรง",
+                facts: [
+                    ("ผู้พัฒนา", "Paxa Labs"),
+                    ("เครดิต", "Paxa PoopeyASR by Paxa Labs"),
+                    ("ไฟล์ที่ใช้", "model.int8.safetensors จาก weights.paxalabs.com ดาวน์โหลดเมื่อเลือกใช้ ไม่ได้รวมไว้ในแอป"),
+                ],
+                links: [
+                    .init("Hugging Face · paxa-poopeyasr-50m", "https://huggingface.co/paxalabs/paxa-poopeyasr-50m"),
+                    .init("GitHub · paxa-poopeyasr", "https://github.com/paxalabs/paxa-poopeyasr"),
+                    .init("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+                ],
+                sources: [
+                    .init(repository: "paxalabs/paxa-poopeyasr-50m", revision: "8663a4bceb31ca0c7993a786dd1ea7fbb418c220"),
+                    .init(repository: "paxalabs/paxa-poopeyasr", revision: "26d86bd5278c104311cfb3eba140cbf1915dd7aa"),
+                ],
+                notice: .poopey)
         case .openThaiEdge:
             ModelCredit(
                 title: "OpenThai2.1 ASR Edge",

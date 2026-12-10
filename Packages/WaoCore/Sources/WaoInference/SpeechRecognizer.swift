@@ -21,6 +21,8 @@ extension SpeechModel {
             try TyphoonTranscriber(modelDirectory: directory, lexicon: lexicon, keywords: false)
         case .lomasubOpen:
             try WhisperTranscriber(modelDirectory: directory, lexicon: lexicon)
+        case .poopey:
+            try PoopeyTranscriber(modelDirectory: directory, lexicon: lexicon)
         }
     }
 }

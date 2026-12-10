@@ -4,6 +4,7 @@ import WaoCore
 /// The speech models the user can choose between. None ships in the app; each is downloaded once chosen.
 public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     case typhoonEdge = "typhoon-asr-edge"
+    case poopey = "paxa-poopeyasr-50m"
     case openThaiEdge = "openthai2.1-asr-edge"
     case openThai = "openthai2.0-asr-streaming-int8"
     case lomasubOpen = "lomasub-open"
@@ -21,6 +22,7 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
         case .typhoonEdge: .typhoonEdge()
         case .openThaiEdge: .openThaiEdge()
         case .lomasubOpen: .lomasubOpen()
+        case .poopey: .poopey()
         }
     }
 }
@@ -111,6 +113,26 @@ extension ModelManifest {
                 RemoteFile(
                     name: WhisperTranscriber.weights, url: lomasub.appendingPathComponent(WhisperTranscriber.weights),
                     size: 102_627_514, sha256: "cd9eaddff5ab9dee62267a62a92292f87efdfbcd89725bef24941931bd18661d"),
+            ],
+            packed: [])
+    }
+}
+
+extension ModelManifest {
+    /// Paxa's own copy of the release, the folder its JavaScript package loads from: Hugging Face gates the model
+    /// behind a sign-in, and this folder never changes, since a new release of the weights gets a new one. The graph
+    /// that reads the weights ships in the app (PoopeyTranscriber). `paxa` can point at a mirror or a test server.
+    public static func poopey(
+        paxa: URL = URL(string: "https://weights.paxalabs.com/paxa-poopeyasr-50m/")!
+    ) -> ModelManifest {
+        ModelManifest(
+            kept: [
+                RemoteFile(
+                    name: "config.json", url: paxa.appendingPathComponent("config.json"),
+                    size: 1109, sha256: "78358f5c3641330c906baa889367943c5d7d145d3c88a234f4112a7b24c4ca4b"),
+                RemoteFile(
+                    name: PoopeyTranscriber.weights, url: paxa.appendingPathComponent(PoopeyTranscriber.weights),
+                    size: 56_904_080, sha256: "7eab7579fcf01491119c088eccef7d009095bb6ff877d77f99d11ffaafef001a"),
             ],
             packed: [])
     }

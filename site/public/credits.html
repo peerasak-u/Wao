@@ -36,6 +36,12 @@
       <p class="links"><a href="https://huggingface.co/typhoon-ai/typhoon-asr-edge">Hugging Face</a> · <a href="https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge">typhoon-asr-inference</a></p>
     </div>
     <div class="card">
+      <h3>Paxa PoopeyASR-50M <span class="tag">ใหม่</span></h3>
+      <p class="by">Paxa Labs · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+      <p>ประมาณ 60 MB ดาวน์โหลดไฟล์ int8 จาก Paxa Labs โดยตรง (ชุดเดียวกับ Hugging Face รุ่น <code>8663a4b</code>) ใช้ตามที่เผยแพร่ ไม่ได้แก้ไข แอปมีแค่โครงข่ายในรูปกราฟ ONNX ที่ไม่มีน้ำหนักโมเดล เขียนด้วยตัว export ของ Paxa (paxa-poopeyasr, Apache-2.0, รุ่น <code>26d86bd</code>) Paxa PoopeyASR by Paxa Labs.</p>
+      <p class="links"><a href="https://huggingface.co/paxalabs/paxa-poopeyasr-50m">Hugging Face</a> · <a href="https://github.com/paxalabs/paxa-poopeyasr">GitHub</a></p>
+    </div>
+    <div class="card">
       <h3>OpenThai2.1 ASR Edge</h3>
       <p class="by">iApp Technology · <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/blob/783ff111a86527de0997a4ab9293a4b5fec84096/LICENSE">OpenThai Community License 1.0</a></p>
       <p>ประมาณ 130 MB ส่วนหนึ่งของโครงการ OpenThai ดาวน์โหลดไฟล์ .nemo จาก iApp (รุ่น <code>783ff11</code>) แอปจัดเรียงไฟล์ใหม่บนเครื่องให้ตัวถอดเสียงอ่านได้ โดยไม่แก้ค่าในโมเดล ใช้ตัวรันเดียวกับ Typhoon ASR Edge เพราะโครงข่ายเหมือนกัน Built on OpenThai2.1 ASR Edge by iApp Technology, released under the OpenThai Community License 1.0.</p>
@@ -73,7 +79,7 @@
     <div class="card">
       <h3>ONNX Runtime 1.32.0</h3>
       <p class="by">Microsoft · MIT</p>
-      <p>รัน OpenThai2.0-ASR บนเครื่อง</p>
+      <p>รัน Paxa PoopeyASR-50M และ OpenThai2.0-ASR บนเครื่อง</p>
       <p class="links"><a href="https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0">NuGet</a></p>
     </div>
   </div>
@@ -117,6 +123,7 @@
     <h2>Speech models</h2>
     <ul>
       <li><strong>Typhoon ASR Edge</strong> (default, about 150 MB) by Typhoon (typhoon-ai), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, revision <code>da33d5b</code>. The app rearranges its tensors, unaltered, on the phone. Its configuration, tokenizer and keyword verifiers are derived from Typhoon ASR Edge by pongib (<a href="https://github.com/pongib/typhoon-asr-inference/tree/b22488108e9bd7123aa94327f377cf78fa41d2dc/models/typhoon-asr-edge">typhoon-asr-inference</a>, revision <code>b224881</code>), also under CC BY-SA 4.0. <a href="https://huggingface.co/typhoon-ai/typhoon-asr-edge">Hugging Face</a></li>
+      <li><strong>Paxa PoopeyASR-50M</strong> (about 60 MB) by Paxa Labs, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>: Paxa PoopeyASR by Paxa Labs. Its int8 weights, downloaded from Paxa's own folder (the files of revision <code>8663a4b</code>), used unchanged. The app holds only the network, as an ONNX graph with no weights, written by Paxa's exporter (<a href="https://github.com/paxalabs/paxa-poopeyasr">paxa-poopeyasr</a>, Apache-2.0, revision <code>26d86bd</code>). <a href="https://huggingface.co/paxalabs/paxa-poopeyasr-50m">Hugging Face</a></li>
       <li><strong>OpenThai2.1 ASR Edge</strong> (about 130 MB) by iApp Technology, <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/blob/783ff111a86527de0997a4ab9293a4b5fec84096/LICENSE">OpenThai Community License 1.0</a>, revision <code>783ff11</code>. Built on OpenThai2.1 ASR Edge by iApp Technology, released under the OpenThai Community License 1.0. The app rearranges its tensors, unaltered, on the phone, and writes its configuration and tokenizer pieces in the engine's format; it has Typhoon ASR Edge's network, so the same engine runs it. <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205">Hugging Face</a></li>
       <li><strong>OpenThai2.0-ASR-Streaming</strong> (about 1 GB) by iApp Technology, launched with AIEAT, <a href="https://openmdw.ai/license/1-1/">OpenMDW-1.1</a> (version 2.0). The int8 ONNX export at revision <code>9f142a4</code>, built on NVIDIA's Nemotron ASR streaming model. Wao uses version 2.0 only; version 2.1 of the streaming model is under other terms. <a href="https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/9f142a43e4d35a422c1c7dac40772ef707387ebc">ONNX</a> · <a href="https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0">NeMo (version 2.0)</a></li>
       <li><strong>Lomasub-open</strong> (about 100 MB) by lomasub (Nawawit Kessaraphong, with Innovative Extremist Co., Ltd.), <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a>, a fine-tune of OpenAI's Whisper small. Its 4-bit whisper.cpp file at revision <code>59c72db</code>, used unchanged. <a href="https://huggingface.co/lomasub/lomasub-open">Hugging Face</a></li>
@@ -126,7 +133,7 @@
     <ul>
       <li><strong>typhoon-asr 0.1.1</strong> (pongib, Apache-2.0) runs Typhoon ASR Edge and OpenThai2.1 ASR Edge, patched for iOS. <a href="https://github.com/pongib/typhoon-asr-inference">GitHub</a></li>
       <li><strong>whisper.cpp b5454</strong> (the ggml authors, MIT) runs Lomasub-open. <a href="https://github.com/ggml-org/whisper.cpp">GitHub</a></li>
-      <li><strong>ONNX Runtime 1.32.0</strong> (Microsoft, MIT) runs OpenThai2.0-ASR. <a href="https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0">NuGet</a></li>
+      <li><strong>ONNX Runtime 1.32.0</strong> (Microsoft, MIT) runs Paxa PoopeyASR-50M and OpenThai2.0-ASR. <a href="https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0">NuGet</a></li>
     </ul>
 
     <h2>Code, data and fonts</h2>

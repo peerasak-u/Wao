@@ -100,7 +100,7 @@ private struct CreditsScreen: View {
                 Credit(
                     title: "ONNX Runtime 1.32.0",
                     byline: "Microsoft · MIT",
-                    detail: "รันโมเดล OpenThai2.0-ASR บนเครื่อง ฝังอยู่ในแอป",
+                    detail: "รันโมเดล Paxa PoopeyASR-50M และ OpenThai2.0-ASR บนเครื่อง ฝังอยู่ในแอป",
                     links: [
                         .web("NuGet · Microsoft.ML.OnnxRuntime", "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0"),
                         .licence("สัญญาอนุญาต MIT", .onnxRuntime),
@@ -368,6 +368,7 @@ private extension Notice {
         case .openThaiASR: "OpenThai2.0-ASR · OpenMDW-1.1"
         case .openThaiEdge: "OpenThai2.1 ASR Edge · OpenThai Community License 1.0"
         case .typhoonASR: "Typhoon ASR Edge · CC-BY-SA-4.0"
+        case .poopey: "Paxa PoopeyASR-50M · CC-BY-SA-4.0 และ Apache-2.0"
         case .typhoonEngine: "typhoon-asr · Apache-2.0"
         case .lomasubOpen: "Lomasub-open · Apache-2.0"
         case .whisperCpp: "whisper.cpp · MIT"

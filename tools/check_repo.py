@@ -96,9 +96,16 @@ def app_group_channels_are_fixed() -> None:
 
 
 # No weights ship in the app: every model is downloaded, pinned and checked (SpeechModel.swift, ModelCreditTests).
+# A network graph whose tensors are external data in a downloaded file may ship (tools/build_poopey_graph.py): it lives
+# in WaoInference's resources and stays far below the size of any speech model's weights.
+GRAPHS, GRAPH_LIMIT = "Packages/WaoCore/Sources/WaoInference/Resources/", 256_000
+
+
 def no_weights_in_repo() -> None:
     weights = re.compile(r"\.(onnx|onnx\.data|safetensors|nemo|pt|ckpt|gguf)$|(^|/)ggml[^/]*\.bin$")
     for path in tracked():
+        if path.endswith(".onnx") and path.startswith(GRAPHS) and (ROOT / path).stat().st_size < GRAPH_LIMIT:
+            continue
         if weights.search(path):
             fail("no-weights", f"{path} looks like model weights; models are downloaded, never committed or bundled")
         elif path.startswith(("App/", "Keyboard/", "Packages/WaoCore/Sources/")) and (ROOT / path).is_file() \

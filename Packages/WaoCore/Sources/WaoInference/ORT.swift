@@ -102,18 +102,36 @@ final class Session {
     private let handle: OpaquePointer
 
     init(path: URL, threads: Int, prepack: Bool = true) throws {
+        handle = try Self.make(threads: threads, config: prepack ? [:] : ["session.disable_prepacking": "1"]) { options, session in
+            try path.path.withCString { try ORT.check(ORT.api.CreateSession(ORT.env, $0, options, &session)) }
+        }
+    }
+
+    /// A graph held in memory whose tensors are external data in files in `weights`.
+    init(graph: Data, weights: URL, threads: Int, config: [String: String] = [:]) throws {
+        let config = config.merging(["session.model_external_initializers_file_folder_path": weights.path]) { $1 }
+        handle = try Self.make(threads: threads, config: config) { options, session in
+            try graph.withUnsafeBytes {
+                try ORT.check(ORT.api.CreateSessionFromArray(ORT.env, $0.baseAddress, $0.count, options, &session))
+            }
+        }
+    }
+
+    private static func make(
+        threads: Int, config: [String: String], create: (OpaquePointer?, inout OpaquePointer?) throws -> Void
+    ) throws -> OpaquePointer {
         var options: OpaquePointer?
         try ORT.check(ORT.api.CreateSessionOptions(&options))
         defer { ORT.api.ReleaseSessionOptions(options) }
         try ORT.check(ORT.api.SetIntraOpNumThreads(options, Int32(threads)))
         try ORT.check(ORT.api.SetInterOpNumThreads(options, 1))
         try ORT.check(ORT.api.SetSessionGraphOptimizationLevel(options, ORT_ENABLE_ALL))
-        if !prepack {
-            try ORT.check(ORT.api.AddSessionConfigEntry(options, "session.disable_prepacking", "1"))
+        for (key, value) in config {
+            try ORT.check(ORT.api.AddSessionConfigEntry(options, key, value))
         }
         var session: OpaquePointer?
-        try path.path.withCString { try ORT.check(ORT.api.CreateSession(ORT.env, $0, options, &session)) }
-        handle = session!
+        try create(options, &session)
+        return session!
     }
 
     deinit {
