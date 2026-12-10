@@ -35,7 +35,7 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | | Feature |
 | :-: | --- |
 | 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
-| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. |
+| 🌀 | **A choice of model.** [OpenThai2.0-ASR](https://huggingface.co/iapp/OpenThai2.1-ASR-Streaming-20261202/tree/v2.0) (1 GB) can be chosen instead. It is slower and bigger, and is made for Thai mixed with English. [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. [Paxa PoopeyASR-50M](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) (57 MB) is the newest and the smallest download, and the most accurate on our TVSpeech set, without the vocabulary. |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
@@ -61,6 +61,14 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
   downloads its .nemo file from iApp (revision `783ff11`) when you choose it, and on the phone rearranges its tensors,
   unaltered, and writes its configuration and tokenizer pieces in the engine's format
   (`tools/build_typhoon_recipe.py --openthai-edge`). It has the network of Typhoon ASR Edge, so the same engine runs it.
+- **Paxa PoopeyASR-50M.** [paxa-poopeyasr-50m](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) by **Paxa Labs**,
+  released under [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/): Paxa PoopeyASR by Paxa Labs. The app
+  downloads `config.json` and `model.int8.safetensors` when you choose it, from the folder Paxa's own JavaScript package
+  loads them from (weights.paxalabs.com), pinned by SHA-256; they are the files of Hugging Face revision `8663a4b`,
+  where the model is gated behind a sign-in. The weights are used unchanged. The app ships the network as an ONNX
+  graph with no weights in it: Paxa's exporter ([paxa-poopeyasr](https://github.com/paxalabs/paxa-poopeyasr), Apache-2.0,
+  revision `26d86bd`) writes it from the release, and `tools/build_poopey_graph.py` points each tensor at its bytes
+  in the downloaded file. Features and text follow Paxa's `onnx_transcribe.py` (Apache-2.0).
 - **Typhoon ASR Edge.** [typhoon-asr-edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by **Typhoon**
   (typhoon-ai), released under [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app downloads it
   from typhoon-ai at setup (revision `da33d5b`), and rearranges its tensors, unaltered, on the phone. Its configuration,
@@ -76,7 +84,7 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 - **[whisper.cpp](https://github.com/ggml-org/whisper.cpp) b5454** (the ggml authors, MIT) runs Lomasub-open and
   ships inside the app, from its own release build.
 - **[ONNX Runtime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) 1.32.0** (Microsoft, MIT) runs
-  OpenThai2.0-ASR and ships inside the app.
+  Paxa PoopeyASR-50M and OpenThai2.0-ASR and ships inside the app.
 - **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The beam search with hotword
   biasing, the text clean-up and the default vocabulary and corrections lists are adapted from it.
 - **Typing data** (CC0). Common Voice Thai sentences, wisesight-sentiment and PyThaiNLP's word list and Thai

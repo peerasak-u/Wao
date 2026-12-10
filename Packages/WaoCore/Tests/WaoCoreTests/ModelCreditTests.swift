@@ -47,14 +47,17 @@ final class ModelCreditTests: XCTestCase {
         }
     }
 
+    /// A folder without revisions (Paxa's) pins each file by a SHA-256 the notice names instead.
     func testEveryDownloadIsPinnedToARevisionItsNoticeNames() {
         for model in SpeechModel.allCases {
             let sources = model.credit.sources
+            let notice = model.credit.notice.text()
             for file in model.manifest.files {
                 let url = file.url.absoluteString
                 XCTAssertTrue(
-                    sources.contains { url.contains("/\($0.repository)/") && url.contains("/\($0.revision)/") },
-                    "\(model): \(url) is not pinned to a revision its credit names")
+                    sources.contains { url.contains("/\($0.repository)/") && url.contains("/\($0.revision)/") }
+                        || file.sha256.map(notice.contains) == true,
+                    "\(model): \(url) is not pinned to a revision its credit names, nor by a SHA-256 its notice names")
             }
         }
     }

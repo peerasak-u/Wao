@@ -3,7 +3,7 @@ import WaoCore
 
 /// The licences and notices of what the app ships or downloads, for its credits screen.
 public enum Notice: CaseIterable, Hashable, Sendable {
-    case openThaiASR, openThaiEdge, typhoonASR, typhoonEngine, lomasubOpen, whisperCpp, onnxRuntime, onnxRuntimeThirdParty, poodPim, unicode
+    case openThaiASR, openThaiEdge, typhoonASR, poopey, typhoonEngine, lomasubOpen, whisperCpp, onnxRuntime, onnxRuntimeThirdParty, poodPim, unicode
 
     /// Read on demand: ONNX Runtime's third-party notices alone run to 341 KB.
     public func text() -> String {
@@ -11,6 +11,7 @@ public enum Notice: CaseIterable, Hashable, Sendable {
         case .openThaiASR: Self.resource("OpenThai2.0-ASR-Streaming-LICENSE")
         case .openThaiEdge: Self.resource("OpenThai2.1-ASR-Edge-LICENSE")
         case .typhoonASR: Self.resource("Typhoon-ASR-Edge-LICENSE")
+        case .poopey: Self.resource("Paxa-PoopeyASR-50M-LICENSE")
         case .typhoonEngine: Self.resource("typhoon-ThirdPartyNotices")
         case .lomasubOpen: Self.resource("lomasub-open-LICENSE")
         case .whisperCpp: Self.resource("whisper.cpp-LICENSE")

@@ -81,6 +81,25 @@ final class SpeechModelTests: XCTestCase {
         XCTAssertEqual(Set(manifest.packed[0].outputs.keys), ["edge/model.safetensors", "edge/config.json", "edge/vocab.json"])
     }
 
+    /// Paxa's own folder, which a new release never changes, so each file is pinned by its SHA-256.
+    func testPoopeyIsPinned() {
+        let files = SpeechModel.poopey.manifest.files
+        XCTAssertEqual(files.map(\.name), ["config.json", "model.int8.safetensors"])
+        XCTAssertEqual(files.map(\.size), [1109, 56_904_080])
+        XCTAssertEqual(files.map(\.sha256), [
+            "78358f5c3641330c906baa889367943c5d7d145d3c88a234f4112a7b24c4ca4b",
+            "7eab7579fcf01491119c088eccef7d009095bb6ff877d77f99d11ffaafef001a",
+        ])
+        XCTAssertEqual(files[1].url.absoluteString, "https://weights.paxalabs.com/paxa-poopeyasr-50m/model.int8.safetensors")
+    }
+
+    func testPoopeyIsUsedOnlyWhenChosenOrAlone() {
+        XCTAssertEqual(standing([.poopey, .typhoonEdge]), .typhoonEdge)
+        XCTAssertEqual(standing([.poopey]), .poopey)
+        SpeechModelChoice(defaults: defaults).chosen = .poopey
+        XCTAssertEqual(standing([.typhoonEdge]), .poopey)
+    }
+
     func testLomasubIsPinned() throws {
         let files = SpeechModel.lomasubOpen.manifest.files
         XCTAssertEqual(files.count, 1)
@@ -93,7 +112,7 @@ final class SpeechModelTests: XCTestCase {
 
     func testEveryModelHasItsOwnDirectory() {
         XCTAssertEqual(Set(SpeechModel.allCases.map(\.directory)).count, SpeechModel.allCases.count)
-        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .openThaiEdge, .openThai, .lomasubOpen])
+        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .poopey, .openThaiEdge, .openThai, .lomasubOpen])
     }
 
     /// Choosing lomasub-open is kept like any choice; it is never picked unasked except as the only model on the phone.

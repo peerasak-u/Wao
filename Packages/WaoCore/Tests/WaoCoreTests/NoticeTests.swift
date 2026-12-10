@@ -18,6 +18,10 @@ final class NoticeTests: XCTestCase {
         XCTAssertTrue(Notice.typhoonASR.text().contains("Attribution-ShareAlike 4.0 International"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("typhoon-ai"))
         XCTAssertTrue(Notice.typhoonASR.text().contains("Typhoon ASR Edge by pongib"))
+        // The credit Paxa Labs asks for, word for word, and both licences of the release.
+        XCTAssertTrue(Notice.poopey.text().replacingOccurrences(of: "\n", with: " ").contains("Paxa PoopeyASR by Paxa Labs"))
+        XCTAssertTrue(Notice.poopey.text().contains("Attribution-ShareAlike 4.0 International"))
+        XCTAssertTrue(Notice.poopey.text().contains("Apache License"))
         XCTAssertTrue(Notice.typhoonEngine.text().contains("typhoon-asr 0.1.1, Apache-2.0"))
         XCTAssertTrue(Notice.typhoonEngine.text().contains("Apache License"))
         XCTAssertTrue(Notice.lomasubOpen.text().contains("Apache License"))
