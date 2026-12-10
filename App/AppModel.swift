@@ -49,7 +49,6 @@ final class AppModel: ObservableObject {
     private let liveActivity = SessionLiveActivity()
 
     private let choice = SpeechModelChoice()
-    private var downloader: ModelDownloader { AppDelegate.downloaders[speechModel]! }
     private var dictation: DictationSession!
     private var interruptionObserver: NSObjectProtocol?
     private var memoryWarningObserver: NSObjectProtocol?
@@ -124,21 +123,23 @@ final class AppModel: ObservableObject {
         await dictation.forgetModel()
     }
 
-    /// Cancels the chosen model's download, or deletes it from the phone.
-    func removeModel() async {
-        guard canSwitchModel else { return }
-        if isSessionLive { await dictation.end() }
-        await dictation.forgetModel()
-        downloader.remove()
+    /// Cancels a model's download, or deletes it from the phone. The model in use waits for the session to be idle.
+    func remove(_ target: SpeechModel) async {
+        if target == speechModel {
+            guard canSwitchModel else { return }
+            if isSessionLive { await dictation.end() }
+            await dictation.forgetModel()
+        }
+        AppDelegate.downloaders[target]!.remove()
     }
 
-    /// Starts, resumes, or retries; whatever is on disk is kept.
-    func download() {
-        downloader.start()
+    /// Starts, resumes, or retries; whatever is on disk is kept. Several models may download at once.
+    func download(_ target: SpeechModel? = nil) {
+        AppDelegate.downloaders[target ?? speechModel]!.start()
     }
 
-    func pauseDownload() {
-        downloader.pause()
+    func pauseDownload(_ target: SpeechModel? = nil) {
+        AppDelegate.downloaders[target ?? speechModel]!.pause()
     }
 
     func requestMicrophone() async {

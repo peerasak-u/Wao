@@ -426,10 +426,10 @@ private struct SetupCard: View {
     @ViewBuilder private var modelStep: some View {
         Step(number: 1, done: model.model.isReady, title: "โมเดลถอดเสียง", detail: modelDetail) {
             switch model.model {
-            case .missing: PillButton(title: "ดาวน์โหลด", action: model.download)
-            case .downloading: PillButton(title: "หยุด", action: model.pauseDownload)
-            case .paused: PillButton(title: "ดาวน์โหลดต่อ", action: model.download)
-            case .failed: PillButton(title: "ลองอีกครั้ง", action: model.download)
+            case .missing: PillButton(title: "ดาวน์โหลด", action: { model.download() })
+            case .downloading: PillButton(title: "หยุด", action: { model.pauseDownload() })
+            case .paused: PillButton(title: "ดาวน์โหลดต่อ", action: { model.download() })
+            case .failed: PillButton(title: "ลองอีกครั้ง", action: { model.download() })
             case .ready: EmptyView()
             }
         } footer: {
