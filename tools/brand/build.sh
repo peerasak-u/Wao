@@ -4,15 +4,22 @@
 # Needs potrace (brew install potrace) and sips.
 set -eu
 cd "$(dirname "$0")"
-OUT=../../App/Assets.xcassets/Ink
+APP=../../App/Assets.xcassets/Ink
+# Shared/ is compiled into both the app and the keyboard, so a mark here ships in both bundles.
+SHARED=../../Shared/Ink.xcassets
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$OUT"
-printf '{ "info" : { "author" : "xcode", "version" : 1 }, "properties" : { "provides-namespace" : false } }\n' > "$OUT/Contents.json"
+mkdir -p "$APP" "$SHARED"
+printf '{ "info" : { "author" : "xcode", "version" : 1 }, "properties" : { "provides-namespace" : false } }\n' > "$APP/Contents.json"
+printf '{\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n' > "$SHARED/Contents.json"
 
-# name  sheet  y  x  height  width   (pixel box in the 1536x1024 sheet)
-while read -r name sheet y x h w; do
+# name  bundle  sheet  y  x  height  width   (pixel box in the 1536x1024 sheet)
+while read -r name bundle sheet y x h w; do
   [ -z "$name" ] && continue
+  case $bundle in
+    app) OUT=$APP ;;
+    shared) OUT=$SHARED ;;
+  esac
   sips -c "$h" "$w" --cropOffset "$y" "$x" "source/$sheet.png" --out "$TMP/$name.png" >/dev/null
   sips -s format bmp "$TMP/$name.png" --out "$TMP/$name.bmp" >/dev/null
   set="$OUT/$name.imageset"
@@ -22,9 +29,9 @@ while read -r name sheet y x h w; do
   printf '{\n  "images" : [ { "filename" : "%s.pdf", "idiom" : "universal" } ],\n  "info" : { "author" : "xcode", "version" : 1 },\n  "properties" : { "preserves-vector-representation" : true, "template-rendering-intent" : "template" }\n}\n' "$name" > "$set/Contents.json"
   echo "$set/$name.pdf"
 done <<'BOXES'
-MaiEk     strokes  66  176 232  92
-InkTick   marks   180  465 270 245
-InkArrow  marks   600   50 180 320
+MaiEk     shared  strokes  66  176 232  92
+InkTick   app     marks   180  465 270 245
+InkArrow  app     marks   600   50 180 320
 BOXES
 
 # The app icon is the same stroke on dotted paper, rendered once per appearance.

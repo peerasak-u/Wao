@@ -162,7 +162,7 @@ private struct TestPanel: View {
         return nil
     }
 
-    private var look: StrokeWave.Look {
+    private var look: MaiEkWave.Look {
         switch model.test {
         case .recording: .live
         case .transcribing: .shimmer
@@ -245,7 +245,7 @@ private struct TestPanel: View {
         case .recording(_, let heard), .transcribing(let heard):
             Group {
                 if let heard, !heard.text.isEmpty {
-                    HeardText(heard: heard, settled: model.test.isTranscribing, fontName: InkFont.medium)
+                    HeardText(heard: heard, settled: model.test.isTranscribing)
                 } else {
                     Text(model.test.isTranscribing ? "" : "พูดได้เลย…")
                         .font(.ink(HeardText.size, .medium))
@@ -253,7 +253,7 @@ private struct TestPanel: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .frame(height: HeardText.lineHeight(fontName: InkFont.medium) * 3)
+            .frame(height: HeardText.lineHeight * 3)
             .padding(18)
             .card()
         case .done(let result):
@@ -318,50 +318,23 @@ private struct LiveDot: View {
     }
 }
 
-/// One ไม้เอก at rest; while recording it multiplies into a waveform fed live from the bridge, newest level in the
-/// centre spreading outwards; while transcribing a low sine runs through the same rolling buffer.
+/// `MaiEkWave` fed from the bridge's live level while recording, and from a low sine while transcribing.
 struct StrokeWave: View {
-    enum Look { case breathing, live, shimmer }
-
-    private static let perSide = 3
-
-    let look: Look
-    @State private var levels = Array(repeating: Float(0), count: perSide + 1)
+    let look: MaiEkWave.Look
+    @State private var levels = Array(repeating: Float(0), count: MaiEkWave.perSide + 1)
     @State private var bridge = try? Bridge.shared()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(-Self.perSide...Self.perSide, id: \.self) { i in
-                let hidden = look == .breathing && i != 0
-                Image(decorative: "MaiEk")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(height: hidden ? 0 : height(abs(i)))
-                    .opacity(hidden ? 0 : 1)
+        MaiEkWave(levels: levels, look: look)
+            // The app stays alive in the background through every dictation, where nobody sees this.
+            .task(id: scenePhase == .active ? look : nil) {
+                guard scenePhase == .active, look != .breathing else { return }
+                while !Task.isCancelled {
+                    levels = Array(levels.dropFirst()) + [nextLevel(at: Date())]
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
             }
-        }
-        .animation(.easeOut(duration: 0.08), value: levels)
-        .animation(.snappy, value: look)
-        // The app stays alive in the background through every dictation, where nobody sees this.
-        .task(id: scenePhase == .active ? look : nil) {
-            guard scenePhase == .active, look != .breathing else { return }
-            while !Task.isCancelled {
-                levels = Array(levels.dropFirst()) + [nextLevel(at: Date())]
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-        }
-    }
-
-    private func height(_ age: Int) -> CGFloat {
-        let level = CGFloat(levels[levels.count - 1 - age])
-        switch look {
-        case .breathing: return 56
-        case .shimmer: return 12 + level * 12
-        case .live:
-            let falloff = 1 - CGFloat(age) / CGFloat(Self.perSide + 1)
-            return 12 + level * 40 * falloff * falloff
-        }
     }
 
     private func nextLevel(at now: Date) -> Float {
