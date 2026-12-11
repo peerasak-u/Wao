@@ -23,14 +23,15 @@ final class SpeechModelTests: XCTestCase {
         SpeechModelChoice(defaults: UserDefaults(suiteName: suite)!).model { onPhone.contains($0) }
     }
 
-    func testAFreshInstallStartsWithTyphoon() {
-        XCTAssertEqual(standing([]), .typhoonEdge)
-        XCTAssertEqual(standing([.typhoonEdge]), .typhoonEdge)
+    func testAFreshInstallStartsWithPoopey() {
+        XCTAssertEqual(standing([]), .poopey)
+        XCTAssertEqual(standing([.poopey]), .poopey)
     }
 
     func testAnUpdateKeepsTheModelAlreadyOnThePhone() {
+        XCTAssertEqual(standing([.typhoonEdge]), .typhoonEdge)
         XCTAssertEqual(standing([.openThaiEdge]), .openThaiEdge)
-        XCTAssertEqual(standing([.openThaiEdge, .typhoonEdge]), .typhoonEdge)
+        XCTAssertEqual(standing([.openThaiEdge, .poopey]), .poopey)
     }
 
     func testAChoicePersistsWhateverIsOnThePhone() {
@@ -45,7 +46,7 @@ final class SpeechModelTests: XCTestCase {
     /// OpenThai2.0-ASR-Streaming was a choice until it was retired.
     func testARetiredChoiceFallsBackToWhatIsOnThePhone() {
         defaults.set("openthai2.0-asr-streaming-int8", forKey: SpeechModelChoice.key)
-        XCTAssertEqual(standing([]), .typhoonEdge)
+        XCTAssertEqual(standing([]), .poopey)
         XCTAssertEqual(standing([.lomasubOpen]), .lomasubOpen)
     }
 
@@ -108,11 +109,12 @@ final class SpeechModelTests: XCTestCase {
         XCTAssertEqual(files[1].url.absoluteString, "https://weights.paxalabs.com/paxa-poopeyasr-50m/model.int8.safetensors")
     }
 
-    func testPoopeyIsUsedOnlyWhenChosenOrAlone() {
-        XCTAssertEqual(standing([.poopey, .typhoonEdge]), .typhoonEdge)
-        XCTAssertEqual(standing([.poopey]), .poopey)
-        SpeechModelChoice(defaults: defaults).chosen = .poopey
-        XCTAssertEqual(standing([.typhoonEdge]), .poopey)
+    /// Poopey became the standard after Typhoon; a phone with only Typhoon on it keeps Typhoon.
+    func testTyphoonIsUsedOnlyWhenChosenOrAlone() {
+        XCTAssertEqual(standing([.poopey, .typhoonEdge]), .poopey)
+        XCTAssertEqual(standing([.typhoonEdge]), .typhoonEdge)
+        SpeechModelChoice(defaults: defaults).chosen = .typhoonEdge
+        XCTAssertEqual(standing([.poopey]), .typhoonEdge)
     }
 
     func testLomasubIsPinned() throws {
@@ -127,7 +129,7 @@ final class SpeechModelTests: XCTestCase {
 
     func testEveryModelHasItsOwnDirectory() {
         XCTAssertEqual(Set(SpeechModel.allCases.map(\.directory)).count, SpeechModel.allCases.count)
-        XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .poopey, .openThaiEdge, .lomasubOpen])
+        XCTAssertEqual(SpeechModel.allCases, [.poopey, .typhoonEdge, .openThaiEdge, .lomasubOpen])
         XCTAssertEqual(SpeechModel.typhoonEdge.directory.path, AppSupport.directory.path + "/Models/typhoon-asr-edge")
     }
 
