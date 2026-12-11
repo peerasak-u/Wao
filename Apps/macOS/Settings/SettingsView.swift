@@ -29,16 +29,8 @@ struct SettingsView: View {
         HStack(spacing: 0) {
             sidebar
             Rectangle().fill(Palette.hairline).frame(width: 1).ignoresSafeArea()
-            Group {
-                // ไมโครโฟน is a List, so its rows drag to reorder; a List scrolls itself and
-                // collapses inside a ScrollView.
-                if settings.pane == .microphone {
-                    page.frame(maxHeight: .infinity, alignment: .top)
-                } else {
-                    ScrollView { page }
-                }
-            }
-            .screenBackground()
+            ScrollView { page }
+                .screenBackground()
         }
         .foregroundStyle(Palette.ink)
         .tint(Palette.ink)

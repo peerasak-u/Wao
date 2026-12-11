@@ -58,8 +58,8 @@ private struct ModelRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(model.title).font(.ink(15, .medium))
-                        if model == .standard { Badge(text: "แนะนำ") }
-                        if model.supportsVocabulary { Badge(text: "คำของฉัน") }
+                        if model == .standard { InkBadge(text: "แนะนำ") }
+                        if model.supportsVocabulary { InkBadge(text: "คำของฉัน") }
                     }
                     Text("\(model.maker) · \(model.size)")
                         .font(.ink(13))
@@ -103,43 +103,18 @@ private struct ModelRow: View {
             case .missing:
                 PillButton(title: "ดาวน์โหลด", action: download)
             case .downloading:
-                icon("pause.circle", "หยุดไว้ก่อน", pause)
-                icon("xmark.circle", "ยกเลิกและลบที่โหลดไว้", cancel)
+                InkIconButton(symbol: "pause.circle", size: 16, help: "หยุดไว้ก่อน", action: pause)
+                InkIconButton(symbol: "xmark.circle", size: 16, help: "ยกเลิกและลบที่โหลดไว้", action: cancel)
             case .paused:
                 PillButton(title: "ดาวน์โหลดต่อ", action: download)
-                icon("xmark.circle", "ยกเลิกและลบที่โหลดไว้", cancel)
+                InkIconButton(symbol: "xmark.circle", size: 16, help: "ยกเลิกและลบที่โหลดไว้", action: cancel)
             case .failed:
                 PillButton(title: "ลองอีกครั้ง", action: download)
-                icon("xmark.circle", "ยกเลิกและลบที่โหลดไว้", cancel)
+                InkIconButton(symbol: "xmark.circle", size: 16, help: "ยกเลิกและลบที่โหลดไว้", action: cancel)
             case .ready:
-                icon("trash", "ลบออกจากเครื่อง", delete)
+                InkIconButton(symbol: "trash", size: 16, help: "ลบออกจากเครื่อง", action: delete)
             }
         }
-    }
-
-    private func icon(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16))
-                .foregroundStyle(Palette.ink)
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressable())
-        .help(help)
-        .accessibilityLabel(help)
-    }
-}
-
-private struct Badge: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.ink(11, .medium))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 1)
-            .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1))
     }
 }
 
