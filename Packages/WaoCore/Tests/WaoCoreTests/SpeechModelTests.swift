@@ -298,4 +298,13 @@ final class SpeechModelTests: XCTestCase {
         }
         return nil
     }
+
+    func testEveryModelHasAOneLineSummaryAndOnlyTyphoonTakesTheVocabulary() {
+        for model in SpeechModel.allCases {
+            XCTAssertFalse(model.summary.isEmpty, "\(model)")
+            XCTAssertFalse(model.summary.contains("\n"), "\(model)")
+            XCTAssertTrue(model.size.hasSuffix(" MB"), "\(model)")
+        }
+        XCTAssertEqual(SpeechModel.allCases.filter(\.supportsVocabulary), [.typhoonEdge])
+    }
 }

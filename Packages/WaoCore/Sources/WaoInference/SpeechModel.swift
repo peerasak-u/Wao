@@ -36,6 +36,35 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// What a model list shows for each model, on the iPhone and the Mac alike.
+extension SpeechModel {
+    public var title: String { credit.title }
+    public var maker: String { credit.maker }
+
+    /// The download, rounded.
+    public var size: String {
+        switch self {
+        case .typhoonEdge: "150 MB"
+        case .poopey: "57 MB"
+        case .openThaiEdge: "130 MB"
+        case .lomasubOpen: "100 MB"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .typhoonEdge: "เร็ว ฟังภาษาไทยได้ดี และเขียนคำอังกฤษจากคำที่คุณเพิ่มไว้ได้"
+        case .poopey: "ใหม่ล่าสุด ดาวน์โหลดเล็กที่สุด และแม่นที่สุดในชุดทดสอบ TVSpeech ของเรา"
+        case .openThaiEdge: "เล็กและเร็วเท่า Typhoon แม่นกว่าในเสียงประชุมและภาษาอีสาน"
+        case .lomasubOpen: "Whisper small ที่ปรับมาให้ฟังภาษาไทยล้วน"
+        }
+    }
+
+    /// Whether the recognizer writes in the user's own words. Every model cleans its text up with them; only Typhoon's
+    /// engine has keyword verifiers, fitted to Typhoon's weights (TyphoonTranscriber).
+    public var supportsVocabulary: Bool { self == .typhoonEdge }
+}
+
 /// Which model the user chose, kept across launches. Only the container app runs a model, so it lives in the app's
 /// own defaults and not in the App Group.
 public struct SpeechModelChoice {
