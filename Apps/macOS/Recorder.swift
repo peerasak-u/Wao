@@ -45,12 +45,21 @@ final class Recorder: @unchecked Sendable {
         }
     }
 
+    /// The last `seconds` heard so far, and whether anything before them was cut off.
+    func recent(seconds: Double) -> (samples: [Float], clipped: Bool) {
+        lock.withLock {
+            let window = Int(seconds * Double(AudioFile.sampleRate))
+            return (Array(samples.suffix(window)), samples.count > window)
+        }
+    }
+
     /// Closes the microphone and hands over what it heard.
     func stop() -> [Float] {
         #if DEBUG
         if let fake {
             fake.timer.cancel()
             self.fake = nil
+            lock.withLock { samples = [] }
             return fake.audio
         }
         #endif
@@ -94,7 +103,7 @@ final class Recorder: @unchecked Sendable {
 
     #if DEBUG
     /// `WAO_FAKE_MIC=<16 kHz mono wav>` stands in for the microphone, so the pipeline can be checked without one:
-    /// every recording is that file. Its loudness plays out in real time for the overlay.
+    /// every recording is that file. Its loudness and its previews play out in real time for the overlay.
     private static var fakeMic: URL? {
         ProcessInfo.processInfo.environment["WAO_FAKE_MIC"].map { URL(fileURLWithPath: $0) }
     }
@@ -108,8 +117,9 @@ final class Recorder: @unchecked Sendable {
         var played = 0
         timer.setEventHandler { [weak self] in
             let end = min(played + step, audio.count)
-            guard played < end else { return }
-            audio[played..<end].withUnsafeBufferPointer { self?.report($0) }
+            guard let self, played < end else { return }
+            audio[played..<end].withUnsafeBufferPointer { self.report($0) }
+            lock.withLock { self.samples.append(contentsOf: audio[played..<end]) }
             played = end
         }
         timer.schedule(deadline: .now(), repeating: .milliseconds(100))

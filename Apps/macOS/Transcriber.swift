@@ -18,6 +18,8 @@ actor Transcriber {
     private var loading: Task<any SpeechRecognizer, Error>?
     private var lexicon: Lexicon
     private var release: Task<Void, Never>?
+    /// The last transcription handed to the recognizer, which runs one at a time: the next waits for it to finish.
+    private var running: Task<Transcription, Error>?
 
     init(lexicon: Lexicon) {
         self.lexicon = lexicon
@@ -29,11 +31,25 @@ actor Transcriber {
     }
 
     func transcribe(_ audio: [Float], with source: Source, language: Language) async throws -> Transcription {
+        try await run(audio, with: source, language: language, decoding: .beam, priority: .userInitiated)
+    }
+
+    /// A quick look at the words so far, while the user still speaks: greedy, and below the final transcription.
+    func preview(_ audio: [Float], with source: Source, language: Language) async throws -> Transcription {
+        try await run(audio, with: source, language: language, decoding: .greedy, priority: .utility)
+    }
+
+    private func run(_ audio: [Float], with source: Source, language: Language, decoding: Decoding,
+                     priority: TaskPriority) async throws -> Transcription {
         let recognizer = try await recognizer(for: source)
         defer { armRelease() }
-        return try await Task.detached(priority: .userInitiated) {
-            try recognizer.transcribe(audio, language: language, decoding: .beam)
-        }.value
+        let previous = running
+        let task = Task.detached(priority: priority) {
+            _ = await previous?.result
+            return try recognizer.transcribe(audio, language: language, decoding: decoding)
+        }
+        running = task
+        return try await task.value
     }
 
     /// Reaches the loaded model at once; a transcription already running keeps the words it started with.
