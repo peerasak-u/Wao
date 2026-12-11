@@ -124,8 +124,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.mac
         PRODUCT_NAME: Wao
         CODE_SIGN_ENTITLEMENTS: Apps/macOS/WaoMac.entitlements
-        # Distributed with Developer ID, not the Mac App Store: pasting into other apps needs Accessibility, which a
-        # sandboxed app cannot have.
+        # Distributed with Developer ID, outside the Mac App Store: pressing ⌘V in other apps needs Accessibility.
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
     info:

@@ -60,8 +60,8 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
   and you press ⌘V yourself.
 - **The models** download from its settings, under โมเดล, into `~/Library/Application Support/Wao`.
 
-The Mac app is not on the Mac App Store. Pasting into other apps needs Accessibility, which a sandboxed app cannot
-have, so it ships outside the store, signed with Developer ID.
+The Mac app has no release yet. To try it, build the `WaoMac` scheme. It will ship outside the Mac App Store,
+signed with Developer ID, because pressing ⌘V in other apps needs Accessibility.
 
 ## Repository layout
 
