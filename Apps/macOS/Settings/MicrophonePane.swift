@@ -13,7 +13,8 @@ struct MicrophonePane: View {
     var body: some View {
         let entries = microphones.order.entries
         let choice = microphones.choice
-        Form {
+        // A List rather than a Form, so rows drag to reorder.
+        List {
             if permission != .authorized {
                 Section {
                     MicrophonePermission(status: $permission)
@@ -44,7 +45,7 @@ struct MicrophonePane: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .listStyle(.inset)
         .onReceive(poll) { _ in permission = Recorder.permission }
         .onDisappear { test.cancel() }
     }
@@ -99,9 +100,7 @@ private struct Row: View {
                 EmptyView()
             }
             Spacer(minLength: 8)
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .help("ลากเพื่อจัดลำดับ")
+            Grip().help("ลากเพื่อจัดลำดับ")
             Button(action: moveUp) { Label("เลื่อนขึ้น", systemImage: "arrow.up") }
                 .disabled(isFirst)
                 .help("เลื่อนขึ้น")
@@ -115,6 +114,23 @@ private struct Row: View {
         }
         .buttonStyle(.borderless)
         .labelStyle(.iconOnly)
+    }
+}
+
+/// ⋮⋮, the handle a row drags by.
+private struct Grip: View {
+    var body: some View {
+        Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+            ForEach(0..<3, id: \.self) { _ in
+                GridRow {
+                    Circle().frame(width: 3, height: 3)
+                    Circle().frame(width: 3, height: 3)
+                }
+            }
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
+        .contentShape(Rectangle())
     }
 }
 
