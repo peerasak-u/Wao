@@ -4,10 +4,10 @@
 
 # เว่า · Wao
 
-**คีย์บอร์ดภาษาไทย ถอดเสียงเร็ว ทำงานในเครื่อง ไม่ส่งเสียงและข้อความออกนอกเครื่อง**<br>
-A fast, private Thai dictation keyboard that runs on your iPhone, and a dictation app for the Mac.
+**ถอดเสียงภาษาไทย เร็ว ทำงานในเครื่อง ไม่ส่งเสียงและข้อความออกนอกเครื่อง บน iPhone และ Mac**<br>
+Fast, private Thai dictation that runs on your device: a keyboard for iPhone and iPad, and a menu bar app for the Mac.
 
-[![Platform: iOS 17+](https://img.shields.io/badge/platform-iOS%2017%2B-000000?logo=apple&logoColor=white)](#what-it-does)
+[![Platform: iOS 17+](https://img.shields.io/badge/platform-iOS%2017%2B-000000?logo=apple&logoColor=white)](#on-the-iphone)
 [![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-000000?logo=apple&logoColor=white)](#on-the-mac)
 [![Swift 5.10](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)](Packages/WaoCore/Package.swift)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -24,29 +24,41 @@ A fast, private Thai dictation keyboard that runs on your iPhone, and a dictatio
 <img src=".github/assets/emoji-keyboard.png" width="24%" alt="Emoji panel on Smileys & People, with category icons along the bottom">
 <img src=".github/assets/trackpad.png" width="24%" alt="Dark keyboard with blank keys while space works as a trackpad">
 
-<sub>Dictation with live words · Thai Kedmanee · Emoji · Space-bar trackpad</sub>
+<sub>iPhone: dictation with live words · Thai Kedmanee · Emoji · Space-bar trackpad</sub>
 
 </div>
 
 ## What it does
 
-Wao is a keyboard for iPhone that turns Thai speech into text in any app. A small speech model runs on the
-phone, so dictation is fast and works offline. Wao never sends your voice or your text off the device.
+Wao turns Thai speech into text in any app. On the iPhone and iPad it is a keyboard; on the Mac it lives in the
+menu bar. Both run a small speech model on the device, so dictation is fast and works offline, and both share the
+same models and the same vocabulary code.
 
 | | Feature |
 | :-: | --- |
-| 🎙️ | **Fast, offline Thai dictation.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB), the default, runs on the device. It is fast, hears Thai, and writes English words from your vocabulary. |
-| 🌀 | **A choice of model.** [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. [Paxa PoopeyASR-50M](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) (57 MB) is the newest and the smallest download, and the most accurate on our TVSpeech set, without the vocabulary. |
+| 🎙️ | **Fast, offline Thai dictation.** [Paxa PoopeyASR-50M](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) (57 MB), the default, runs on the device. It is the newest and the smallest download, and the most accurate on our TVSpeech set. |
+| 🌀 | **A choice of model.** [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) (150 MB) is fast, hears Thai, and is the one that writes English words from your vocabulary. [OpenThai2.1 ASR Edge](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205) (130 MB) is as small and fast as Typhoon and more accurate on meetings and Isan, without the vocabulary. [Lomasub-open](https://huggingface.co/lomasub/lomasub-open) (100 MB), a Whisper small tuned for Thai, is for Thai on its own. |
+| 📖 | **Your own vocabulary.** Add names, products and work terms in groups you can turn on and off. Dictation favours them. |
+| 🔒 | **No accounts, no analytics.** The app downloads the model once. After that, nothing about you or your speech leaves the device. |
+
+## On the iPhone
+
+The keyboard is UI only. The Wao app records and transcribes, and hands the text back to the keyboard.
+
+| | Feature |
+| :-: | --- |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
 | 🎯 | **Tap decoding.** A near miss types the key you meant. Fast typing leans more on context. Slow, careful taps count where they land. |
 | 💬 | **Word suggestions.** The strip above the keys completes the word you are typing. |
 | ↔️ | **Space-bar trackpad.** Hold space and drag to move the cursor, one Thai character at a time. |
-| 📖 | **Your own vocabulary.** Add names, products and work terms in groups you can turn on and off. Dictation favours them. |
-| 🔒 | **No accounts, no analytics.** The app downloads the model once at setup. After that, nothing about you or your speech leaves the phone. |
+
+Wao is on the App Store, and new builds go to [TestFlight](https://testflight.apple.com/join/jU4rVm8a) first.
 
 ## On the Mac
+
+<img src=".github/assets/mac-models.png" width="60%" alt="The Mac app's settings on โมเดล: Paxa PoopeyASR-50M chosen and marked แนะนำ, with Typhoon ASR Edge, OpenThai2.1 ASR Edge and Lomasub-open to download">
 
 The Mac app lives in the menu bar. Press the talk key and speak, and the text lands in whichever app is in front.
 It runs the same models as the iPhone, on the Mac, and uses your own words the same way.
@@ -55,10 +67,16 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
 - **Three ways to press it.** กดค้างหรือแตะ, the default: hold the key while you speak, or tap it once and tap
   again when you finish. กดค้างไว้ขณะพูด records only while the key is down. แตะเพื่อเริ่มและหยุด starts on one
   press and stops on the next. Esc cancels a recording.
-- **The microphone** is the first connected one in the list under ไมโครโฟน in its settings. ค่าเริ่มต้นของระบบ
-  is one entry of that list and leads it until you move a device above it. A newly plugged-in microphone joins the
-  end. ทดสอบไมโครโฟน there records ten seconds and plays them back.
+- **The words heard so far** show above the pill while you speak, each new word rising into place. They keep
+  growing however long you talk, and the last two lines stay in view. The pasted text comes from the whole
+  recording, transcribed again when you stop.
+- **The menu bar menu** says whether the model is ready and opens each pane of settings directly: ทั่วไป,
+  ไมโครโฟน, โมเดล, คำของฉัน and เกี่ยวกับเว่า.
+- **The microphone** is the first connected one in the list under ไมโครโฟน in its settings. Drag a row, or use its
+  arrows, to reorder. ค่าเริ่มต้นของระบบ is one entry of that list and leads it until you move a device above it. A
+  newly plugged-in microphone joins the end. ทดสอบไมโครโฟน there records ten seconds and plays them back.
 - **`waomac://toggle`** starts or stops dictation like a tap of the key, for Shortcuts, Raycast and scripts.
+  `waomac://settings/` followed by `general`, `microphone`, `models`, `words` or `about` opens that pane.
 - **Accessibility** lets Wao press ⌘V for you; it then puts your clipboard back. Without it, Wao copies the text
   and you press ⌘V yourself.
 - **The models** download from its settings, under โมเดล, into `~/Library/Application Support/Wao`.
@@ -76,7 +94,8 @@ This repository holds every Wao app. The apps share one Swift package, so a mode
 | `Apps/iOS/Keyboard` | The keyboard extension. It is UI only and talks to the app through the App Group. |
 | `Apps/iOS/Shared` | Code that the app and the keyboard both compile, such as the waveform. |
 | `Apps/iOS/Session`, `Apps/iOS/Widgets` | The dictation Live Activity and its widget. |
-| `Apps/macOS` | The Mac app: the talk key, the recorder, pasting, and its settings. It shares nothing with `Apps/iOS` outside the package. |
+| `Apps/macOS` | The Mac app: the talk key, the recorder, pasting, the overlay and its settings. It shares nothing with `Apps/iOS` outside the package and `Apps/Ink`. |
+| `Apps/Ink` | The ink look both apps draw with: the palette, the Anuphan fonts, the ไม้เอก strokes and shared controls. |
 | `Packages/WaoCore` | The shared package. `WaoCore` holds downloads, vocabulary and text clean-up. `WaoInference` runs the speech models. `WaoTyping` is the keyboard's typing model. It builds for iOS 17 and macOS 14. |
 | `native/typhoon` | The C interface to the typhoon-asr engine, in Rust. |
 | `tools` | Engine build scripts, the repository checker, evals and store screenshots. |
