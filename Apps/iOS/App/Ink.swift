@@ -35,27 +35,6 @@ enum Palette {
     static let onLive = Color(red: 0xF3 / 255, green: 0xF1 / 255, blue: 0xEA / 255)
 }
 
-enum InkFont {
-    static let regular = "Anuphan-Regular"
-    static let medium = "Anuphan-Medium"
-    static let semibold = "Anuphan-SemiBold"
-    static let bold = "Anuphan-Bold"
-    static let hand = "Itim-Regular"
-
-    static func name(for weight: Font.Weight) -> String {
-        switch weight {
-        case .medium: medium
-        case .semibold: semibold
-        case .bold, .heavy, .black: bold
-        default: regular
-        }
-    }
-
-    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular, fallback: UIFont.Weight = .regular) -> UIFont {
-        UIFont(name: name(for: weight), size: size) ?? .systemFont(ofSize: size, weight: fallback)
-    }
-}
-
 extension Font {
     static func ink(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .custom(InkFont.name(for: weight), fixedSize: size)

@@ -10,7 +10,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "24"
+    CURRENT_PROJECT_VERSION: "25"
 packages:
   WaoCore:
     path: Packages/WaoCore
@@ -67,6 +67,8 @@ targets:
     sources:
       - path: Apps/iOS/Keyboard
       - path: Apps/iOS/Shared
+      # Only the weight the dictation screen uses; the keys keep the system font.
+      - path: Apps/iOS/App/Fonts/Anuphan-Medium.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.keyboard
@@ -78,6 +80,7 @@ targets:
         CFBundleDisplayName: เว่า
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Anuphan-Medium.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
