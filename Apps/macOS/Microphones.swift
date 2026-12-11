@@ -19,15 +19,19 @@ final class Microphones {
     private(set) var systemDefaultName: String?
 
     private static let orderKey = "microphoneOrder"
+    /// Where the device list is read after a change. A device being plugged in can keep CoreAudio from answering for
+    /// seconds, and the app must not freeze with it.
+    private static let reader = DispatchQueue(label: "com.peerasak.wao.mac.microphones", qos: .userInitiated)
 
     init() {
         order = UserDefaults.standard.data(forKey: Self.orderKey)
             .flatMap { try? JSONDecoder().decode(MicrophoneOrder.self, from: $0) } ?? MicrophoneOrder()
-        refresh()
+        apply(Self.read())
         for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice] {
             var address = AudioDevices.address(selector)
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.refresh() }
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, Self.reader) { [weak self] _, _ in
+                let found = Self.read()
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.apply(found) } }
             }
         }
     }
@@ -44,14 +48,25 @@ final class Microphones {
     /// A connected device cannot leave the list; forgetting one sends it to the end.
     func forget(id: String) {
         order.forget(id: id)
-        refresh()
+        Self.reader.async { [weak self] in
+            let found = Self.read()
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.apply(found) } }
+        }
     }
 
-    private func refresh() {
-        let inputs = AudioDevices.inputs()
-        connected = Dictionary(inputs.map { ($0.microphone.id, $0.id) }, uniquingKeysWith: { first, _ in first })
-        order.remember(inputs.map(\.microphone))
-        systemDefaultName = AudioDevices.defaultInput().flatMap(AudioDevices.name)
+    private struct Found: Sendable {
+        let inputs: [(id: AudioDeviceID, microphone: Microphone)]
+        let systemDefaultName: String?
+    }
+
+    private nonisolated static func read() -> Found {
+        Found(inputs: AudioDevices.inputs(), systemDefaultName: AudioDevices.defaultInput().flatMap(AudioDevices.name))
+    }
+
+    private func apply(_ found: Found) {
+        connected = Dictionary(found.inputs.map { ($0.microphone.id, $0.id) }, uniquingKeysWith: { first, _ in first })
+        order.remember(found.inputs.map(\.microphone))
+        systemDefaultName = found.systemDefaultName
     }
 }
 

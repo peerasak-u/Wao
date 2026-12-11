@@ -105,13 +105,17 @@ final class Dictation {
 
     var isRecording: Bool { status == .recording }
 
+    /// Only the recorder in use is heard: one set aside can still call back.
     private func listen(to recorder: Recorder) {
-        recorder.onLevel = { [weak self] level in
-            Task { @MainActor in self?.level = level }
+        recorder.onLevel = { [weak self, weak recorder] level in
+            Task { @MainActor in
+                guard let self, self.recorder === recorder else { return }
+                self.level = level
+            }
         }
         // The microphone went away mid-sentence: keep what it heard.
-        recorder.onInterrupted = { [weak self] in
-            guard let self, isRecording else { return }
+        recorder.onInterrupted = { [weak self, weak recorder] in
+            guard let self, self.recorder === recorder, isRecording else { return }
             handle(.toggle)
         }
     }

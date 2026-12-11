@@ -8,14 +8,15 @@ import WaoCore
 /// It records through the HAL's input unit directly, not `AVAudioEngine`. Each new engine switches itself to a private
 /// aggregate that follows the system default, on a thread of its own: when that raced the switch to the chosen
 /// microphone, a recording failed and the next one hung the app, and an engine built after the default input changed
-/// could spin the main thread for good. The unit here opens one real device, on the caller's thread, and nothing else.
+/// could spin the main thread for good. The unit here opens one real device and nothing else.
 ///
 /// The audio thread only copies what the device hands over, mixed to mono, into a ring; `queue` drains it every
 /// `drainEvery`, converts it to 16 kHz and keeps it.
 ///
 /// Every call into CoreAudio runs on `control`, and the caller waits for it only so long: a device plugged in at the
 /// wrong moment can keep the audio daemon from answering for many seconds, and the app must not freeze with it. A
-/// recorder that did not answer in time is set aside (`isWedged`) and its owner makes a new one.
+/// recorder that did not answer in time is set aside (`isWedged`): what it was doing is undone once CoreAudio answers,
+/// and its owner makes a new one.
 final class Recorder: @unchecked Sendable {
     /// The input unit and the device it is open on, kept between recordings so the device is switched only when it
     /// changes.
@@ -35,6 +36,8 @@ final class Recorder: @unchecked Sendable {
     private let control = DispatchQueue(label: "com.peerasak.wao.mac.recorder.control", qos: .userInitiated)
     /// On the caller's thread: a call into CoreAudio did not come back in time, so this recorder takes no more.
     private(set) var isWedged = false
+    /// Counts recordings started and stopped, so a notice from one that has ended reaches no one.
+    private let generation = OSAllocatedUnfairLock(initialState: 0)
 
     private let queue = DispatchQueue(label: "com.peerasak.wao.mac.recorder", qos: .userInitiated)
     /// On `queue` only: what the unit's callback writes into, the converter for its rate, and the drain timer.
@@ -48,14 +51,15 @@ final class Recorder: @unchecked Sendable {
     private var delivered = false
 
     private static let drainEvery: DispatchTimeInterval = .milliseconds(40)
-    /// Starting can take a moment, a Bluetooth headset longest; stopping is quick.
-    private static let startTimeout: DispatchTimeInterval = .seconds(3)
+    /// Starting can take a while: an iPhone used as a microphone took almost 6 s the first time. Stopping is quick.
+    private static let startTimeout: DispatchTimeInterval = .seconds(10)
     private static let stopTimeout: DispatchTimeInterval = .seconds(2)
     private static let log = Logger(subsystem: "com.peerasak.wao.mac", category: "microphone")
     private static let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(AudioFile.sampleRate),
                                               channels: 1, interleaved: false)!
 
-    /// Called on the recorder's queue with a 0...1 loudness, about 25 times a second.
+    /// Called off the main thread with a 0...1 loudness, about 25 times a second. It must not call `stop`, which waits for
+    /// the thread it is called on.
     var onLevel: (@Sendable (Float) -> Void)?
     /// Called on the main queue when the device stops delivering, such as when it is unplugged mid-recording.
     var onInterrupted: (@MainActor () -> Void)?
@@ -63,6 +67,9 @@ final class Recorder: @unchecked Sendable {
     deinit {
         // Not through `queue`, where the last reference can go, in the timer; and not here, since CoreAudio can stall.
         drainTimer?.cancel()
+        #if DEBUG
+        fake?.timer.cancel()
+        #endif
         let unit = unit
         let watch = watch
         let capture = capture
@@ -121,12 +128,31 @@ final class Recorder: @unchecked Sendable {
         guard done.wait(timeout: .now() + timeout) == .success, let result = outcome.result else {
             isWedged = true
             Self.log.error("CoreAudio did not answer in time; this recorder is set aside")
+            // Runs once the stuck call comes back: a start that finished late would otherwise record with no one to
+            // stop it.
+            control.async { self.giveUp() }
             throw Self.failure(Self.notAnswering, status: nil)
         }
         return try result.get()
     }
 
+    /// On `control`, after a call that did not come back in time: closes everything, for good.
+    private func giveUp() {
+        generation.withLock { $0 += 1 }
+        #if DEBUG
+        fake?.timer.cancel()
+        fake = nil
+        #endif
+        retire(watch)
+        watch = nil
+        closeUnit()
+        stopDraining()
+        startedAt = nil
+        Self.log.notice("The set-aside recorder has closed the microphone")
+    }
+
     private func startNow(device chosen: AudioDeviceID?) throws {
+        generation.withLock { $0 += 1 }
         lock.withLock {
             samples = []
             delivered = false
@@ -134,7 +160,8 @@ final class Recorder: @unchecked Sendable {
         #if DEBUG
         if let url = Self.fakeMic { return try startFakeMic(url) }
         #endif
-        watch?.stop()
+        retire(watch)
+        watch = nil
         // The default is looked up at each recording, so a change of default reaches the next one.
         guard let device = chosen ?? AudioDevices.defaultInput() else {
             throw Self.failure("ไม่พบไมโครโฟน", status: nil)
@@ -150,6 +177,7 @@ final class Recorder: @unchecked Sendable {
             format = try begin(on: device)
         } catch {
             watch.stop()
+            stopDraining()
             throw error
         }
         startedAt = .now
@@ -292,8 +320,13 @@ final class Recorder: @unchecked Sendable {
             Self.log.notice("The microphone went away mid-recording")
         }
         unitSuspect = true
+        let recording = generation.withLock { $0 }
         DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated { self?.onInterrupted?() }
+            MainActor.assumeIsolated {
+                // Not if that recording has stopped meanwhile, and another may have started.
+                guard let self, self.generation.withLock({ $0 }) == recording else { return }
+                self.onInterrupted?()
+            }
         }
     }
 
@@ -306,6 +339,7 @@ final class Recorder: @unchecked Sendable {
     }
 
     private func stopNow() -> [Float] {
+        generation.withLock { $0 += 1 }
         #if DEBUG
         if let fake {
             fake.timer.cancel()
@@ -320,11 +354,13 @@ final class Recorder: @unchecked Sendable {
             AudioOutputUnitStop(unit)
             AudioUnitUninitialize(unit)
         }
-        let failures = queue.sync {
+        let (failures, dropped) = queue.sync {
             drain()
-            drainTimer?.cancel()
-            drainTimer = nil
-            return capture?.takeFailures() ?? 0
+            return capture?.takeTrouble() ?? (0, 0)
+        }
+        stopDraining()
+        if dropped > 0 {
+            Self.log.error("Lost \(dropped) frames the recorder did not drain in time")
         }
         if failures > 0 {
             Self.log.notice("The microphone failed \(failures) times while recording; the next recording opens it anew")
@@ -341,6 +377,20 @@ final class Recorder: @unchecked Sendable {
             defer { samples = [] }
             return samples
         }
+    }
+
+    private func stopDraining() {
+        queue.sync {
+            drainTimer?.cancel()
+            drainTimer = nil
+        }
+    }
+
+    /// Keeps a stopped watch a moment longer: CoreAudio holds it unretained, and a notification can still be on its way.
+    private func retire(_ watch: DeviceWatch?) {
+        guard let watch else { return }
+        watch.stop()
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) { withExtendedLifetime(watch) {} }
     }
 
     /// On `queue`: takes what the audio thread has written since the last drain, at 16 kHz.
@@ -413,6 +463,7 @@ final class Recorder: @unchecked Sendable {
     private var fake: (audio: [Float], timer: DispatchSourceTimer)?
 
     private func startFakeMic(_ url: URL) throws {
+        fake?.timer.cancel()
         let audio = try AudioFile.load16kMono(url)
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.peerasak.wao.mac.fake-mic"))
         let step = AudioFile.sampleRate / 10
@@ -443,6 +494,8 @@ private final class Capture: @unchecked Sendable {
         var written = 0
         var read = 0
         var failures = 0
+        /// Frames written over before they were drained.
+        var dropped = 0
     }
 
     private let unit: AudioUnit
@@ -515,7 +568,11 @@ private final class Capture: @unchecked Sendable {
             }
             ring.written += count
             // A drain that fell more than the ring behind loses the oldest.
-            ring.read = max(ring.read, ring.written - ringSize)
+            let lost = ring.written - ringSize - ring.read
+            if lost > 0 {
+                ring.dropped += lost
+                ring.read += lost
+            }
         }
         return noErr
     }
@@ -544,10 +601,14 @@ private final class Capture: @unchecked Sendable {
         return buffer
     }
 
-    func takeFailures() -> Int {
+    /// Render failures and frames lost since the last call.
+    func takeTrouble() -> (failures: Int, dropped: Int) {
         state.withLockUnchecked { ring in
-            defer { ring.failures = 0 }
-            return ring.failures
+            defer {
+                ring.failures = 0
+                ring.dropped = 0
+            }
+            return (ring.failures, ring.dropped)
         }
     }
 }
