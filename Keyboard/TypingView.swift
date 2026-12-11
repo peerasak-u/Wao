@@ -15,12 +15,12 @@ struct TypingView: View {
             VStack(spacing: 0) {
                 let completions = model.completions
                 HStack(spacing: 0) {
-                    if model.pending != nil {
-                        TranscribingMark(captioned: completions.isEmpty)
-                    }
                     if !completions.isEmpty {
+                        if model.pending != nil { TranscribingMark(captioned: false) }
                         SuggestionBar(completions: completions, choose: { model.insert($0.remainder) },
                                       explain: model.hasFullAccess ? nil : { explaining = true })
+                    } else if model.pending != nil {
+                        TranscribingMark(captioned: true)
                     } else if model.hasFullAccess {
                         Color.clear
                     } else {
@@ -297,7 +297,8 @@ extension Typing {
     func text(of key: CharacterKey) -> String { key.text(shifted: shifted) }
 }
 
-/// Text confirmed with ✓ is still on its way. It sits beside the suggestions, and gives up its caption to them.
+/// Text confirmed with ✓ is still on its way. Alone it is centred across the strip; beside the suggestions it shrinks
+/// to a spinner at the leading edge.
 private struct TranscribingMark: View {
     let captioned: Bool
 
@@ -310,8 +311,9 @@ private struct TranscribingMark: View {
                     .foregroundStyle(Color(.secondaryLabel))
             }
         }
-        .padding(.leading, 10)
+        .padding(.leading, captioned ? 0 : 10)
         .padding(.trailing, captioned ? 0 : 4)
+        .frame(maxWidth: captioned ? .infinity : nil)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("กำลังถอดเสียง")
     }
