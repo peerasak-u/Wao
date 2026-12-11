@@ -96,7 +96,7 @@ private struct OverlayView: View {
         .padding(.horizontal, 16)
         .frame(height: 44)
         .background(Palette.canvas, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1.5))
+        .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
     }
 
@@ -133,6 +133,7 @@ private struct OverlayView: View {
 }
 
 /// The words heard so far, above the pill: two lines at most, the start cut off so the newest words stay in view.
+/// Each new word rises into place and fades in, one after another.
 private struct HeardCard: View {
     private static let width: CGFloat = 380
     private static let font = NSFont(name: InkFont.medium, size: 16) ?? .systemFont(ofSize: 16, weight: .medium)
@@ -140,35 +141,58 @@ private struct HeardCard: View {
     private static let twoLines = height("ก\nก")
 
     let heard: Heard
+    @State private var words: [RisingWord] = []
+    @State private var settled = true
 
     var body: some View {
-        let shown = Self.tail(of: heard)
-        Text(shown)
+        let shown = Self.tail(of: words, clipped: heard.clipped)
+        let plain = shown.cut + shown.words.map(\.text).joined()
+        text(shown)
             .font(.ink(16, .medium))
             .foregroundStyle(Palette.ink)
             .lineLimit(2)
             .truncationMode(.head)
             // A line or less hugs its words; more wraps at the full width.
-            .frame(width: Self.height(shown) > Self.oneLine + 0.5 ? Self.width : nil, alignment: .leading)
+            .frame(width: Self.height(plain) > Self.oneLine + 0.5 ? Self.width : nil, alignment: .leading)
             .fixedSize()
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .background(Palette.canvas, in: InkShape.card)
-            .overlay(InkShape.card.strokeBorder(Palette.ink, lineWidth: 1.5))
+            .overlay(InkShape.card.strokeBorder(Palette.ink, lineWidth: 1))
             .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+            .onChange(of: heard.text, initial: true) { _, text in
+                words = RisingWord.update(words, to: text, at: Date())
+            }
+            .task(id: words.last?.born) {
+                guard let last = words.last?.born else { return }
+                settled = false
+                try? await Task.sleep(for: .seconds(max(0, last.timeIntervalSinceNow) + RisingWord.duration))
+                if !Task.isCancelled { settled = true }
+            }
     }
 
-    /// The longest end of the words that fits in two lines, behind "…" when the start is cut. Truncating the head
+    @ViewBuilder private func text(_ shown: (cut: String, words: ArraySlice<RisingWord>)) -> some View {
+        if #available(macOS 15, *) {
+            let text = shown.words.reduce(Text(shown.cut)) { $0 + Text($1.text).customAttribute(Born(date: $1.born)) }
+            TimelineView(.animation(paused: settled)) { context in
+                text.textRenderer(RisingWords(now: settled ? .distantFuture : context.date))
+            }
+        } else {
+            Text(shown.cut + shown.words.map(\.text).joined())
+        }
+    }
+
+    /// The most words from the end that fit in two lines, behind "…" when the start is cut. Truncating the head
     /// of a two-line `Text` would put the "…" in the second line, mid-sentence.
-    static func tail(of heard: Heard) -> String {
-        if !heard.clipped, fits(heard.text) { return heard.text }
-        let characters = Array(heard.text)
-        var low = 0, high = characters.count
+    static func tail(of words: [RisingWord], clipped: Bool) -> (cut: String, words: ArraySlice<RisingWord>) {
+        let joined = { (from: Int) in words[from...].map(\.text).joined() }
+        if !clipped, fits(joined(0)) { return ("", words[...]) }
+        var low = 0, high = max(words.count - 1, 0)
         while low < high {
             let mid = (low + high) / 2
-            if fits("…" + String(characters[mid...])) { high = mid } else { low = mid + 1 }
+            if fits("…" + joined(mid)) { high = mid } else { low = mid + 1 }
         }
-        return "…" + String(characters[low...])
+        return ("…", words[low...])
     }
 
     private static func fits(_ text: String) -> Bool {
