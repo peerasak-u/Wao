@@ -18,11 +18,15 @@ final class MicrophoneTest {
     private(set) var level: Float = 0
     private(set) var error: String?
 
-    @ObservationIgnored private let recorder = Recorder()
+    @ObservationIgnored private var recorder = Recorder()
     @ObservationIgnored private var deadline: Task<Void, Never>?
     @ObservationIgnored private var player: (engine: AVAudioEngine, node: AVAudioPlayerNode)?
 
     init() {
+        listen(to: recorder)
+    }
+
+    private func listen(to recorder: Recorder) {
         recorder.onLevel = { [weak self] level in
             Task { @MainActor in self?.level = level }
         }
@@ -31,6 +35,11 @@ final class MicrophoneTest {
 
     func record(from device: AudioDeviceID?) {
         guard phase == .idle else { return }
+        // One that CoreAudio left hanging is set aside for good.
+        if recorder.isWedged {
+            recorder = Recorder()
+            listen(to: recorder)
+        }
         do {
             try recorder.start(device: device)
         } catch {
