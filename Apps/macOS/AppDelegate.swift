@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let library: ModelLibrary
     private let vocabulary: Vocabulary
     private let dictation: Dictation
+    private let microphones = Microphones()
     private let settings = SettingsModel()
     private var overlay: Overlay?
     private var statusItem: NSStatusItem?
@@ -20,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         transcriber = Transcriber(lexicon: book.lexicon)
         library = ModelLibrary(transcriber: transcriber)
         vocabulary = Vocabulary(book: book, transcriber: transcriber)
-        dictation = Dictation(transcriber: transcriber, library: library)
+        dictation = Dictation(transcriber: transcriber, library: library, microphones: microphones)
         super.init()
         dictation.openSettings = { [weak self] pane in self?.openSettings(pane) }
     }

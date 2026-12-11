@@ -72,14 +72,16 @@ final class Dictation {
     @ObservationIgnored private let recorder = Recorder()
     @ObservationIgnored private let transcriber: Transcriber
     @ObservationIgnored private let library: ModelLibrary
+    @ObservationIgnored private let microphones: Microphones
     @ObservationIgnored private var escape: Task<Void, Never>?
     @ObservationIgnored private var clearNotice: Task<Void, Never>?
     /// Asks the app to show settings, for a notice the user can only fix there.
     @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
 
-    init(transcriber: Transcriber, library: ModelLibrary) {
+    init(transcriber: Transcriber, library: ModelLibrary, microphones: Microphones) {
         self.transcriber = transcriber
         self.library = library
+        self.microphones = microphones
         let defaults = UserDefaults.standard
         let activation = defaults.string(forKey: Self.activationKey).flatMap(TalkActivation.init) ?? .standard
         self.activation = activation
@@ -87,6 +89,11 @@ final class Dictation {
         machine = TalkKeyMachine(activation: activation)
         recorder.onLevel = { [weak self] level in
             Task { @MainActor in self?.level = level }
+        }
+        // The microphone went away mid-sentence: keep what it heard.
+        recorder.onInterrupted = { [weak self] in
+            guard let self, isRecording else { return }
+            handle(.toggle)
         }
         KeyboardShortcuts.onKeyDown(for: .talk) { [weak self] in self?.handle(.keyDown(at: Date())) }
         KeyboardShortcuts.onKeyUp(for: .talk) { [weak self] in self?.handle(.keyUp(at: Date())) }
@@ -123,7 +130,7 @@ final class Dictation {
         }
         askForAccessibilityOnce()
         do {
-            try recorder.start()
+            try recorder.start(device: microphones.deviceToRecord)
         } catch {
             return refuse(.failed("เปิดไมโครโฟนไม่สำเร็จ: \(error.localizedDescription)"), open: nil)
         }
