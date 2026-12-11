@@ -15,6 +15,8 @@ final class Dictation {
         case idle
         case recording
         case transcribing
+        /// The text went into the app; shown for a moment, then back to idle.
+        case pasted
         /// Shown for a moment, then back to idle.
         case notice(Notice)
     }
@@ -48,6 +50,8 @@ final class Dictation {
     }
 
     private(set) var status = Status.idle
+    /// The app the text goes into, as it was when the recording started.
+    private(set) var frontApp: NSRunningApplication?
     /// The microphone's loudness while recording, 0...1.
     private(set) var level: Float = 0
 
@@ -73,7 +77,7 @@ final class Dictation {
     @ObservationIgnored private let transcriber: Transcriber
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private var escape: Task<Void, Never>?
-    @ObservationIgnored private var clearNotice: Task<Void, Never>?
+    @ObservationIgnored private var backToIdle: Task<Void, Never>?
     /// Asks the app to show settings, for a notice the user can only fix there.
     @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
 
@@ -127,7 +131,8 @@ final class Dictation {
         } catch {
             return refuse(.failed("เปิดไมโครโฟนไม่สำเร็จ: \(error.localizedDescription)"), open: nil)
         }
-        clearNotice?.cancel()
+        backToIdle?.cancel()
+        frontApp = Paster.lastFront
         status = .recording
         listenForEscape()
         Task { await transcriber.prepare(source) }
@@ -167,16 +172,20 @@ final class Dictation {
                 notice = .failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)")
             }
             _ = machine.handle(.transcriptionFinished)
-            if let notice { show(notice) } else { status = .idle }
+            if let notice { show(notice) } else { linger(.pasted, for: .seconds(1)) }
         }
     }
 
     private func show(_ notice: Notice) {
-        status = .notice(notice)
-        clearNotice?.cancel()
-        clearNotice = Task {
-            try? await Task.sleep(for: .seconds(notice == .copied ? 3 : 2.5))
-            guard !Task.isCancelled, status == .notice(notice) else { return }
+        linger(.notice(notice), for: .seconds(notice == .copied ? 3 : 2.5))
+    }
+
+    private func linger(_ shown: Status, for duration: Duration) {
+        status = shown
+        backToIdle?.cancel()
+        backToIdle = Task {
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled, status == shown else { return }
             status = .idle
         }
     }

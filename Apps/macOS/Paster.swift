@@ -14,7 +14,7 @@ enum Paster {
     static let restoreAfter: Duration = .seconds(1)
 
     /// The app the user last worked in other than this one.
-    private static var lastFront: NSRunningApplication?
+    private(set) static var lastFront: NSRunningApplication?
 
     static func followFrontApp() {
         lastFront = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }

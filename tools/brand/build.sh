@@ -30,7 +30,7 @@ while read -r name bundle sheet y x h w; do
   echo "$set/$name.pdf"
 done <<'BOXES'
 MaiEk     shared  strokes  66  176 232  92
-InkTick   app     marks   180  465 270 245
+InkTick   shared  marks   180  465 270 245
 InkArrow  app     marks   600   50 180 320
 BOXES
 

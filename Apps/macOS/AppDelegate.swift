@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch dictation.status {
         case .recording: return "กำลังฟัง…"
         case .transcribing: return "กำลังถอดเสียง…"
-        case .idle, .notice:
+        case .idle, .pasted, .notice:
             let model = library.chosen
             switch library.state(model) {
             case .ready: return "พร้อมใช้ · \(model.title)"
@@ -169,7 +169,7 @@ private struct StatusMark {
 
     init(_ status: Dictation.Status) {
         switch status {
-        case .idle, .notice: (tint, opacity) = (nil, 1)
+        case .idle, .pasted, .notice: (tint, opacity) = (nil, 1)
         case .recording: (tint, opacity) = (NSColor(Palette.live), 1)
         case .transcribing: (tint, opacity) = (nil, 0.4)
         }
