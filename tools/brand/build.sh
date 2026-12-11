@@ -4,9 +4,9 @@
 # Needs potrace (brew install potrace) and sips.
 set -eu
 cd "$(dirname "$0")"
-APP=../../App/Assets.xcassets/Ink
+APP=../../Apps/iOS/App/Assets.xcassets/Ink
 # Shared/ is compiled into both the app and the keyboard, so a mark here ships in both bundles.
-SHARED=../../Shared/Ink.xcassets
+SHARED=../../Apps/iOS/Shared/Ink.xcassets
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$APP" "$SHARED"
@@ -36,7 +36,7 @@ BOXES
 
 # The app icon is the same stroke on dotted paper, rendered once per appearance.
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-ICONS=../../App/Assets.xcassets/AppIcon.appiconset
+ICONS=../../Apps/iOS/App/Assets.xcassets/AppIcon.appiconset
 for look in light dark; do
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1024,1024 \
     --screenshot="$TMP/$look.png" "file://$(pwd)/icon.html?look=$look&src=file://$TMP/MaiEk.svg" >/dev/null 2>&1
