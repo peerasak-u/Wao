@@ -4,8 +4,16 @@ import WaoCore
 
 /// The microphone, open only while recording, converted to the 16 kHz mono every recognizer takes.
 final class Recorder: @unchecked Sendable {
-    /// A new engine for each recording: an engine keeps the input format of the device it first opened.
+    /// One engine between recordings. A new engine for each recording raced CoreAudio, which switches every new engine
+    /// to the system default on a thread of its own while `start` switches it to the chosen microphone: after a few
+    /// dozen recordings a switch failed, and the next one hung the app.
     private var engine: AVAudioEngine?
+    /// The microphone `engine` was opened on; nil for the system default.
+    private var engineDevice: AudioDeviceID?
+    /// An engine keeps the input format of the device it first opened, so one that saw the hardware change between
+    /// recordings is replaced at the next.
+    private var engineChanged = false
+    private var unwatchEngine: (() -> Void)?
     /// Ends the watch for the device going away.
     private var unwatch: (() -> Void)?
     private let lock = NSLock()
@@ -34,18 +42,11 @@ final class Recorder: @unchecked Sendable {
         #if DEBUG
         if let url = Self.fakeMic { return try startFakeMic(url) }
         #endif
-        let engine = AVAudioEngine()
+        let engine = try engine(for: device)
         let input = engine.inputNode
-        if var device, let unit = input.audioUnit {
-            let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
-                                              &device, UInt32(MemoryLayout<AudioDeviceID>.size))
-            guard status == noErr else {
-                throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
-                              userInfo: [NSLocalizedDescriptionKey: "เปลี่ยนไมโครโฟนไม่ได้ (\(status))"])
-            }
-        }
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+            discardEngine()
             throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "ไม่พบไมโครโฟน"])
         }
         let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(AudioFile.sampleRate), channels: 1, interleaved: false)!
@@ -58,13 +59,46 @@ final class Recorder: @unchecked Sendable {
             try engine.start()
         } catch {
             input.removeTap(onBus: 0)
+            discardEngine()
             throw error
         }
-        self.engine = engine
         unwatch = watch(engine, device: device)
         let inUse = (device == nil ? AudioDevices.defaultInput() : Self.currentDevice(of: input)).flatMap(AudioDevices.name)
         let chosen = device.flatMap(AudioDevices.name) ?? "system default"
         Self.log.notice("Recording from \(inUse ?? "unknown", privacy: .public) (chosen: \(chosen, privacy: .public), \(Int(inputFormat.sampleRate)) Hz, \(inputFormat.channelCount) ch)")
+    }
+
+    /// The engine kept from the last recording, or a new one opened on `device`.
+    private func engine(for device: AudioDeviceID?) throws -> AVAudioEngine {
+        if let engine, engineDevice == device, !engineChanged { return engine }
+        discardEngine()
+        let engine = AVAudioEngine()
+        if var device, let unit = engine.inputNode.audioUnit {
+            let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                              &device, UInt32(MemoryLayout<AudioDeviceID>.size))
+            guard status == noErr else {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
+                              userInfo: [NSLocalizedDescriptionKey: "เปลี่ยนไมโครโฟนไม่ได้ (\(status))"])
+            }
+        }
+        // A running engine posts a change once as it settles on the device; it keeps running through that one.
+        let observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            if !engine.isRunning { self?.engineChanged = true }
+        }
+        unwatchEngine = { NotificationCenter.default.removeObserver(observer) }
+        self.engine = engine
+        engineDevice = device
+        engineChanged = false
+        return engine
+    }
+
+    private func discardEngine() {
+        unwatchEngine?()
+        unwatchEngine = nil
+        engine = nil
+        engineDevice = nil
     }
 
     /// Calls `onInterrupted` when the device is unplugged or the engine stops by itself. An engine posts a
@@ -123,7 +157,6 @@ final class Recorder: @unchecked Sendable {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
         }
-        engine = nil
         return lock.withLock {
             Self.log.notice("Recorded \(Double(self.samples.count) / Double(AudioFile.sampleRate), format: .fixed(precision: 2)) s")
             defer { samples = [] }
