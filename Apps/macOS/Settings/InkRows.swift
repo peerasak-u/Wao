@@ -95,3 +95,38 @@ struct GrantedMark: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// A word in a thin ink ring beside a title, such as แนะนำ or กำลังใช้.
+struct InkBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.ink(11, .medium))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 1)
+            .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1))
+    }
+}
+
+/// A symbol in ink that acts on its row; faint while disabled.
+struct InkIconButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+    let symbol: String
+    var size: CGFloat = 14
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size))
+                .foregroundStyle(isEnabled ? Palette.ink : Palette.hairline)
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressable())
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}

@@ -3,12 +3,12 @@ import WaoCore
 
 /// The speech models the user can choose between. None ships in the app; each is downloaded once chosen.
 public enum SpeechModel: String, CaseIterable, Codable, Sendable {
-    case typhoonEdge = "typhoon-asr-edge"
     case poopey = "paxa-poopeyasr-50m"
+    case typhoonEdge = "typhoon-asr-edge"
     case openThaiEdge = "openthai2.1-asr-edge"
     case lomasubOpen = "lomasub-open"
 
-    public static let standard = SpeechModel.typhoonEdge
+    public static let standard = SpeechModel.poopey
 
     public static var models: URL {
         AppSupport.directory.appendingPathComponent("Models", isDirectory: true)

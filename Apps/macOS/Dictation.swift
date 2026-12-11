@@ -207,7 +207,13 @@ final class Dictation {
                    let text = try? await transcriber.preview(audio, with: source, language: language).text,
                    // A window of trailing silence reads as nothing; keep the words already shown.
                    !text.isEmpty, !Task.isCancelled {
-                    heard = Heard(text: text, clipped: clipped)
+                    // A preview of only the last seconds adds to the words shown, so those it no longer hears stay.
+                    // The overlay shows the last two lines of them.
+                    if clipped, let shown = heard {
+                        heard = Heard(text: Words.stitch(shown.text, text), clipped: shown.clipped)
+                    } else {
+                        heard = Heard(text: text, clipped: clipped)
+                    }
                 }
                 let took = clock.now - started
                 try? await clock.sleep(for: max(Self.previewEvery - took, took))
