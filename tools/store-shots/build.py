@@ -128,7 +128,7 @@ def page(shot: Shot) -> str:
             arrow = (f'<img src="{(ROOT / "site/public/ink/arrow.svg").as_uri()}" '
                      f'style="left:{left}px;top:{top}px;transform:rotate({turn}deg)">')
         note = f'<div class="note" style="left:{n.left}px;top:{n.top}px">{html.escape(n.text)}{arrow}</div>'
-    css = CSS % dict(fonts=(ROOT / "App/Fonts").as_uri(), stroke=(HERE / "stroke-h.svg").as_uri(), mic=(HERE / "mic.svg").as_uri(), w=W, h=H)
+    css = CSS % dict(fonts=(ROOT / "Apps/iOS/App/Fonts").as_uri(), stroke=(HERE / "stroke-h.svg").as_uri(), mic=(HERE / "mic.svg").as_uri(), w=W, h=H)
     lines = "".join(f"<span>{line(t)}</span>" for t in shot.headline)
     return (f'<!doctype html><meta charset="utf-8"><style>{css}</style><body>'
             f'<header><h1>{lines}</h1><p>{html.escape(shot.copy)}</p></header>{phone}{said}{note}</body>')

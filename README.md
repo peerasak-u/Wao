@@ -45,6 +45,35 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | 📖 | **Your own vocabulary.** Add names, products and work terms in groups you can turn on and off. Dictation favours them. |
 | 🔒 | **No accounts, no analytics.** The app downloads the model once at setup. After that, nothing about you or your speech leaves the phone. |
 
+## Repository layout
+
+This repository holds every Wao app. The apps share one Swift package, so a model added there reaches all of them.
+
+| Path | What it holds |
+| --- | --- |
+| `Apps/iOS/App` | The iPhone and iPad app. It records, runs the speech model and downloads the models. |
+| `Apps/iOS/Keyboard` | The keyboard extension. It is UI only and talks to the app through the App Group. |
+| `Apps/iOS/Shared` | Code that the app and the keyboard both compile, such as the waveform. |
+| `Apps/iOS/Session`, `Apps/iOS/Widgets` | The dictation Live Activity and its widget. |
+| `Packages/WaoCore` | The shared package. `WaoCore` holds downloads, vocabulary and text clean-up. `WaoInference` runs the speech models. `WaoTyping` is the keyboard's typing model. It builds for iOS 17 and macOS 14. |
+| `native/typhoon` | The C interface to the typhoon-asr engine, in Rust. |
+| `tools` | Engine build scripts, the repository checker, evals and store screenshots. |
+| `site` | The website. |
+| `metadata` | The App Store listing, in the format `asc` reads. |
+
+`project.yml` describes every app target. `xcodegen generate` turns it into `Wao.xcodeproj`.
+
+## Build
+
+You need Xcode and Rust 1.90 or newer.
+
+1. Build the engines once:
+   `tools/fetch_onnxruntime.sh && tools/fetch_whisper.sh && tools/build_typhoon.sh`
+2. Generate the project with `xcodegen generate`.
+3. Open `Wao.xcodeproj` and run the `Wao` scheme.
+
+Before you merge, run `python3 tools/check_repo.py` and `cd Packages/WaoCore && swift test`. Both must pass.
+
 ## Credits
 
 - **OpenThai2.1 ASR Edge.** [OpenThai2.1-ASR-Edge-20261205](https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205)

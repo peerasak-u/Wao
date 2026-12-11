@@ -25,6 +25,10 @@ def read(path: str | Path) -> str:
 
 
 def swift_files(*dirs: str) -> list[Path]:
+    # A moved folder would otherwise pass every rule that reads it, with nothing read.
+    for d in dirs:
+        if not (ROOT / d).is_dir():
+            fail("checked-paths", f"{d} does not exist; update tools/check_repo.py to the folder's new place")
     return sorted(p for d in dirs for p in (ROOT / d).rglob("*.swift"))
 
 
@@ -40,7 +44,7 @@ def target_block(project: str, target: str) -> str:
 # The keyboard extension cannot record and has a small memory limit, so it is UI only: no speech engine, no audio.
 def keyboard_is_ui_only() -> None:
     banned = re.compile(r"^\s*import\s+(WaoInference|AVFoundation|AVFAudio|Speech)\b", re.M)
-    for path in swift_files("Keyboard", "Shared"):
+    for path in swift_files("Apps/iOS/Keyboard", "Apps/iOS/Shared"):
         for m in banned.finditer(path.read_text(encoding="utf-8")):
             fail("keyboard-ui-only", f"{path.relative_to(ROOT)} imports {m.group(1)}; the keyboard is UI only, the app records and transcribes")
     project = read("project.yml")
@@ -53,12 +57,12 @@ def keyboard_is_ui_only() -> None:
 
 # Bridge.swift: each App Group file has exactly one writer. The app's DictationSession writes everything the app
 # shares; the keyboard's KeyboardModel writes only commands (`write(Command)`) and trips (`append`).
-APP_WRITER, KEYBOARD_WRITER, KEYBOARD_METHODS = "App/DictationSession.swift", "Keyboard/KeyboardModel.swift", {"write", "append"}
+APP_WRITER, KEYBOARD_WRITER, KEYBOARD_METHODS = "Apps/iOS/App/DictationSession.swift", "Apps/iOS/Keyboard/KeyboardModel.swift", {"write", "append"}
 
 
 def bridge_has_one_writer_per_file() -> None:
     call = re.compile(r"\bbridge\??\.((?:write|append|remove|clear)\w*)\(")
-    for path in swift_files("App", "Keyboard", "Session", "Widgets", "Shared"):
+    for path in swift_files("Apps/iOS/App", "Apps/iOS/Keyboard", "Apps/iOS/Session", "Apps/iOS/Widgets", "Apps/iOS/Shared"):
         rel, text = str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")
         for m in call.finditer(text):
             method = m.group(1)
@@ -69,9 +73,9 @@ def bridge_has_one_writer_per_file() -> None:
             elif rel not in (APP_WRITER, KEYBOARD_WRITER):
                 fail("bridge-one-writer", f"{rel} calls Bridge.{method}; only DictationSession (app) and KeyboardModel "
                      "(keyboard) write to the App Group")
-        if rel.startswith("Keyboard/") and re.search(r"\.write\((SessionState|\.(idle|listening|transcribing|done|failed|off)\b)", text):
+        if rel.startswith("Apps/iOS/Keyboard/") and re.search(r"\.write\((SessionState|\.(idle|listening|transcribing|done|failed|off)\b)", text):
             fail("bridge-one-writer", f"{rel} writes a SessionState; state.json belongs to the app")
-        if rel.startswith("App/") and re.search(r"\.write\((Command\(|command\))", text):
+        if rel.startswith("Apps/iOS/App/") and re.search(r"\.write\((Command\(|command\))", text):
             fail("bridge-one-writer", f"{rel} writes a Command; command.json belongs to the keyboard")
 
 
@@ -79,14 +83,14 @@ def bridge_has_one_writer_per_file() -> None:
 # transcribing it) goes in SessionState, which state.json replaces whole at every phase; a side file or defaults key
 # has its own lifetime and goes stale. Add a channel here only for data that outlives an utterance, like a setting.
 BRIDGE_FILES = {"command.json", "state.json", "level", "trips.jsonl"}
-GROUP_DEFAULTS = {"Shared/KeyHaptics.swift"}
+GROUP_DEFAULTS = {"Apps/iOS/Shared/KeyHaptics.swift"}
 
 
 def app_group_channels_are_fixed() -> None:
     bridge = "Packages/WaoCore/Sources/WaoCore/Bridge.swift"
     for name in sorted(set(re.findall(r'directory\.appendingPathComponent\("([^"]+)"\)', read(bridge))) - BRIDGE_FILES):
         fail("app-group-channels", f"{bridge} adds App Group file {name}; per-utterance data goes in SessionState")
-    for path in swift_files("App", "Keyboard", "Session", "Widgets", "Shared", "Packages/WaoCore/Sources"):
+    for path in swift_files("Apps/iOS/App", "Apps/iOS/Keyboard", "Apps/iOS/Session", "Apps/iOS/Widgets", "Apps/iOS/Shared", "Packages/WaoCore/Sources"):
         rel, text = str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")
         if rel not in GROUP_DEFAULTS and re.search(r"UserDefaults\(suiteName:", text):
             fail("app-group-channels", f"{rel} opens App Group defaults; per-utterance data goes in SessionState, "
@@ -108,7 +112,7 @@ def no_weights_in_repo() -> None:
             continue
         if weights.search(path):
             fail("no-weights", f"{path} looks like model weights; models are downloaded, never committed or bundled")
-        elif path.startswith(("App/", "Keyboard/", "Packages/WaoCore/Sources/")) and (ROOT / path).is_file() \
+        elif path.startswith(("Apps/iOS/App/", "Apps/iOS/Keyboard/", "Packages/WaoCore/Sources/")) and (ROOT / path).is_file() \
                 and (ROOT / path).stat().st_size > 10_000_000:
             fail("no-weights", f"{path} is over 10 MB; bundled resources stay small (thai-typing.bin is ~7 MB)")
 
@@ -142,8 +146,8 @@ def emoji_system_not_forced() -> None:
     block = re.search(r"static let current: OSGeneration = \{(.+?)\n    \}\(\)", text, re.S)
     if not block or "operatingSystemVersion" not in block.group(1):
         fail("emoji-system", "Typing.swift: OSGeneration.current must come from the running OS, not a forced case")
-    if not re.search(r"typealias System = OSGeneration", read("Keyboard/EmojiPanel.swift")):
-        fail("emoji-system", "Keyboard/EmojiPanel.swift: EmojiMetrics.System must be OSGeneration, so the grid follows the keys")
+    if not re.search(r"typealias System = OSGeneration", read("Apps/iOS/Keyboard/EmojiPanel.swift")):
+        fail("emoji-system", "Apps/iOS/Keyboard/EmojiPanel.swift: EmojiMetrics.System must be OSGeneration, so the grid follows the keys")
 
 
 def main() -> int:

@@ -4,7 +4,7 @@
 # Needs potrace (brew install potrace) and sips.
 set -eu
 cd "$(dirname "$0")"
-OUT=../../App/Assets.xcassets/Ink
+OUT=../../Apps/iOS/App/Assets.xcassets/Ink
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$OUT"
@@ -29,7 +29,7 @@ BOXES
 
 # The app icon is the same stroke on dotted paper, rendered once per appearance.
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-ICONS=../../App/Assets.xcassets/AppIcon.appiconset
+ICONS=../../Apps/iOS/App/Assets.xcassets/AppIcon.appiconset
 for look in light dark; do
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1024,1024 \
     --screenshot="$TMP/$look.png" "file://$(pwd)/icon.html?look=$look&src=file://$TMP/MaiEk.svg" >/dev/null 2>&1
