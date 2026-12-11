@@ -1,14 +1,21 @@
 import AVFoundation
+import os
 import WaoCore
 
 /// The microphone, open only while recording, converted to the 16 kHz mono every recognizer takes.
 final class Recorder: @unchecked Sendable {
-    private let engine = AVAudioEngine()
+    /// A new engine for each recording: an engine keeps the input format of the device it first opened.
+    private var engine: AVAudioEngine?
+    /// Ends the watch for the device going away.
+    private var unwatch: (() -> Void)?
     private let lock = NSLock()
     private var samples: [Float] = []
+    private static let log = Logger(subsystem: "com.peerasak.wao.mac", category: "microphone")
 
     /// Called on the audio thread with a 0...1 loudness.
     var onLevel: (@Sendable (Float) -> Void)?
+    /// Called on the main queue when the device stops delivering, such as when it is unplugged mid-recording.
+    var onInterrupted: (@MainActor () -> Void)?
 
     static var permission: AVAuthorizationStatus {
         #if DEBUG
@@ -21,12 +28,22 @@ final class Recorder: @unchecked Sendable {
         await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    func start() throws {
+    /// Records from `device`, or from the system's default input when nil.
+    func start(device: AudioDeviceID?) throws {
         lock.withLock { samples = [] }
         #if DEBUG
         if let url = Self.fakeMic { return try startFakeMic(url) }
         #endif
+        let engine = AVAudioEngine()
         let input = engine.inputNode
+        if var device, let unit = input.audioUnit {
+            let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                              &device, UInt32(MemoryLayout<AudioDeviceID>.size))
+            guard status == noErr else {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
+                              userInfo: [NSLocalizedDescriptionKey: "เปลี่ยนไมโครโฟนไม่ได้ (\(status))"])
+            }
+        }
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
             throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "ไม่พบไมโครโฟน"])
@@ -43,6 +60,43 @@ final class Recorder: @unchecked Sendable {
             input.removeTap(onBus: 0)
             throw error
         }
+        self.engine = engine
+        unwatch = watch(engine, device: device)
+        let inUse = (device == nil ? AudioDevices.defaultInput() : Self.currentDevice(of: input)).flatMap(AudioDevices.name)
+        let chosen = device.flatMap(AudioDevices.name) ?? "system default"
+        Self.log.notice("Recording from \(inUse ?? "unknown", privacy: .public) (chosen: \(chosen, privacy: .public), \(Int(inputFormat.sampleRate)) Hz, \(inputFormat.channelCount) ch)")
+    }
+
+    /// Calls `onInterrupted` when the device is unplugged or the engine stops by itself. An engine posts a
+    /// configuration change while it settles on a device it was switched to; it keeps running through that one.
+    private func watch(_ engine: AVAudioEngine, device: AudioDeviceID?) -> () -> Void {
+        let interrupted = { [weak self] in
+            Self.log.notice("The microphone went away mid-recording")
+            MainActor.assumeIsolated { self?.onInterrupted?() }
+        }
+        let observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { _ in
+            if !engine.isRunning { interrupted() }
+        }
+        guard let device else { return { NotificationCenter.default.removeObserver(observer) } }
+        var address = AudioDevices.address(kAudioDevicePropertyDeviceIsAlive)
+        let listener: AudioObjectPropertyListenerBlock = { _, _ in
+            if !AudioDevices.isAlive(device) { interrupted() }
+        }
+        AudioObjectAddPropertyListenerBlock(device, &address, .main, listener)
+        return {
+            NotificationCenter.default.removeObserver(observer)
+            AudioObjectRemovePropertyListenerBlock(device, &address, .main, listener)
+        }
+    }
+
+    private static func currentDevice(of input: AVAudioInputNode) -> AudioDeviceID? {
+        guard let unit = input.audioUnit else { return nil }
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, &size)
+        return status == noErr ? device : nil
     }
 
     /// Closes the microphone and hands over what it heard.
@@ -54,11 +108,15 @@ final class Recorder: @unchecked Sendable {
             return fake.audio
         }
         #endif
-        if engine.isRunning {
+        unwatch?()
+        unwatch = nil
+        if let engine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
         }
+        engine = nil
         return lock.withLock {
+            Self.log.notice("Recorded \(Double(self.samples.count) / Double(AudioFile.sampleRate), format: .fixed(precision: 2)) s")
             defer { samples = [] }
             return samples
         }
