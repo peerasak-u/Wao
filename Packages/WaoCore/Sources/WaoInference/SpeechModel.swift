@@ -11,8 +11,7 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     public static let standard = SpeechModel.typhoonEdge
 
     public static var models: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Models", isDirectory: true)
+        AppSupport.directory.appendingPathComponent("Models", isDirectory: true)
     }
 
     public var directory: URL { Self.models.appendingPathComponent(rawValue, isDirectory: true) }

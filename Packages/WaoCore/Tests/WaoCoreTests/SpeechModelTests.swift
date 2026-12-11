@@ -128,7 +128,7 @@ final class SpeechModelTests: XCTestCase {
     func testEveryModelHasItsOwnDirectory() {
         XCTAssertEqual(Set(SpeechModel.allCases.map(\.directory)).count, SpeechModel.allCases.count)
         XCTAssertEqual(SpeechModel.allCases, [.typhoonEdge, .poopey, .openThaiEdge, .lomasubOpen])
-        XCTAssertTrue(SpeechModel.typhoonEdge.directory.path.hasSuffix("/Application Support/Models/typhoon-asr-edge"))
+        XCTAssertEqual(SpeechModel.typhoonEdge.directory.path, AppSupport.directory.path + "/Models/typhoon-asr-edge")
     }
 
     /// Choosing lomasub-open is kept like any choice; it is never picked unasked except as the only model on the phone.
