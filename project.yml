@@ -131,6 +131,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.mac
         PRODUCT_NAME: Wao
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Apps/macOS/WaoMac.entitlements
         # Distributed with Developer ID, outside the Mac App Store: pressing ⌘V in other apps needs Accessibility.
         ENABLE_HARDENED_RUNTIME: YES

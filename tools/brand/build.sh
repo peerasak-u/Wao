@@ -52,3 +52,36 @@ cat > "$ICONS/Contents.json" <<'JSON'
 }
 JSON
 echo "$ICONS"
+
+# The Mac icon: the same paper and stroke on the macOS icon grid, transparent around the rounded square.
+MAC=../../Apps/macOS/Assets.xcassets
+MACICONS=$MAC/AppIcon.appiconset
+mkdir -p "$MACICONS"
+printf '{\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n' > "$MAC/Contents.json"
+"$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1024,1024 \
+  --default-background-color=00000000 \
+  --screenshot="$TMP/mac.png" "file://$(pwd)/icon.html?look=light&shape=mac&src=file://$TMP/MaiEk.svg" >/dev/null 2>&1
+for size in 16 32 128 256 512; do
+  for scale in 1 2; do
+    px=$((size * scale))
+    sips -s format png -z "$px" "$px" "$TMP/mac.png" --out "$MACICONS/AppIcon-$size@${scale}x.png" >/dev/null
+  done
+done
+cat > "$MACICONS/Contents.json" <<'JSON'
+{
+  "images" : [
+    { "filename" : "AppIcon-16@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "16x16" },
+    { "filename" : "AppIcon-16@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "16x16" },
+    { "filename" : "AppIcon-32@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "32x32" },
+    { "filename" : "AppIcon-32@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "32x32" },
+    { "filename" : "AppIcon-128@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "128x128" },
+    { "filename" : "AppIcon-128@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "128x128" },
+    { "filename" : "AppIcon-256@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "256x256" },
+    { "filename" : "AppIcon-256@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "256x256" },
+    { "filename" : "AppIcon-512@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "512x512" },
+    { "filename" : "AppIcon-512@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "512x512" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
+JSON
+echo "$MACICONS"
