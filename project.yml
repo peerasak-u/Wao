@@ -67,6 +67,8 @@ targets:
     sources:
       - path: Keyboard
       - path: Shared
+      # Only the weight the dictation screen uses; the keys keep the system font.
+      - path: App/Fonts/Anuphan-Medium.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.keyboard
@@ -78,6 +80,7 @@ targets:
         CFBundleDisplayName: เว่า
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Anuphan-Medium.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
