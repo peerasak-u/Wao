@@ -86,27 +86,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Flat like the rest of the Mac's menu bar apps: no icons, every title on one edge. The talk key starts
+    /// dictation, so the menu leads with what is set up and takes you straight to the pane you want.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let status = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
         menu.addItem(.separator())
-        let talk = NSMenuItem(title: dictation.isRecording ? "หยุดและถอดเสียง" : "เริ่มพูด",
-                              action: #selector(toggleFromMenu), keyEquivalent: "")
-        talk.target = self
-        talk.setShortcut(for: .talk)
-        talk.isEnabled = dictation.status != .transcribing
-        menu.addItem(talk)
+        for pane in SettingsPane.allCases where pane != .about {
+            menu.addItem(paneItem(pane, title: pane.title, key: pane == .general ? "," : ""))
+        }
         menu.addItem(.separator())
-        let settings = NSMenuItem(title: "ตั้งค่า…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
-        settings.target = self
-        menu.addItem(settings)
-        menu.addItem(NSMenuItem(title: "ออก", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(paneItem(.about, title: "เกี่ยวกับเว่า", key: ""))
+        // Its own action, not `terminate:`: macOS 26 gives that one an icon, which pushes every other title inward.
+        let quit = NSMenuItem(title: "ออก", action: #selector(quit), keyEquivalent: "q")
+        quit.target = self
+        menu.addItem(quit)
     }
 
-    @objc private func toggleFromMenu() { dictation.handle(.toggle) }
-    @objc private func openSettingsFromMenu() { openSettings(nil) }
+    private func paneItem(_ pane: SettingsPane, title: String, key: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(openPaneFromMenu(_:)), keyEquivalent: key)
+        item.target = self
+        item.representedObject = pane.rawValue
+        return item
+    }
+
+    @objc private func openPaneFromMenu(_ item: NSMenuItem) {
+        openSettings((item.representedObject as? String).flatMap(SettingsPane.init))
+    }
+
+    @objc private func quit() { NSApp.terminate(nil) }
 
     // MARK: Settings
 
