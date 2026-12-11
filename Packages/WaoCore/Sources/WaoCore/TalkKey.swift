@@ -15,6 +15,8 @@ public enum TalkActivation: String, CaseIterable, Codable, Sendable {
 public enum TalkInput: Equatable, Sendable {
     case keyDown(at: Date)
     case keyUp(at: Date)
+    /// The microphone opened. One can take seconds, during which the release waits; a hold is timed from here.
+    case recordingStarted(at: Date)
     /// A tap from outside the keyboard (the menu, `waomac://toggle`): starts or stops whatever the activation.
     case toggle
     case cancel
@@ -66,6 +68,9 @@ public struct TalkKeyMachine: Sendable {
 
         // A key held down repeats its key-down.
         case (.held, .keyDown):
+            return []
+        case (.held, .recordingStarted(let at)):
+            phase = .held(since: at)
             return []
         case (.held(let since), .keyUp(let at)):
             if activation == .holdOrToggle, at.timeIntervalSince(since) < holdThreshold {

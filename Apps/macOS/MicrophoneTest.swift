@@ -18,19 +18,36 @@ final class MicrophoneTest {
     private(set) var level: Float = 0
     private(set) var error: String?
 
-    @ObservationIgnored private let recorder = Recorder()
+    @ObservationIgnored private var recorder = Recorder()
     @ObservationIgnored private var deadline: Task<Void, Never>?
     @ObservationIgnored private var player: (engine: AVAudioEngine, node: AVAudioPlayerNode)?
 
     init() {
-        recorder.onLevel = { [weak self] level in
-            Task { @MainActor in self?.level = level }
+        listen(to: recorder)
+    }
+
+    /// Only the recorder in use is heard: one set aside can still call back.
+    private func listen(to recorder: Recorder) {
+        recorder.onLevel = { [weak self, weak recorder] level in
+            Task { @MainActor in
+                guard let self, self.recorder === recorder else { return }
+                self.level = level
+            }
         }
-        recorder.onInterrupted = { [weak self] in self?.stop() }
+        // Ends the recording, not a playback that has started since.
+        recorder.onInterrupted = { [weak self, weak recorder] in
+            guard let self, self.recorder === recorder, case .recording = phase else { return }
+            stop()
+        }
     }
 
     func record(from device: AudioDeviceID?) {
         guard phase == .idle else { return }
+        // One that CoreAudio left hanging is set aside for good.
+        if recorder.isWedged {
+            recorder = Recorder()
+            listen(to: recorder)
+        }
         do {
             try recorder.start(device: device)
         } catch {

@@ -33,6 +33,27 @@ final class TalkKeyTests: XCTestCase {
         XCTAssertEqual(machine.phase, .transcribing)
     }
 
+    /// A microphone that takes seconds to open holds up the key's release; the hold is timed from when it opened.
+    func testATapOnASlowMicrophoneStillLatches() {
+        let (latched, started) = run(.holdOrToggle, [
+            .keyDown(at: t0), .recordingStarted(at: t0 + 5), .keyUp(at: t0 + 5.05),
+        ])
+        XCTAssertEqual(started, [.startRecording])
+        XCTAssertEqual(latched.phase, .latched)
+
+        let (machine, effects) = run(.holdOrToggle, [
+            .keyDown(at: t0), .recordingStarted(at: t0 + 5), .keyUp(at: t0 + 7),
+        ])
+        XCTAssertEqual(effects, [.startRecording, .stopAndTranscribe], "held on after the microphone opened")
+        XCTAssertEqual(machine.phase, .transcribing)
+    }
+
+    func testRecordingStartedChangesNothingOutsideAHold() {
+        let (machine, effects) = run(.toggle, [.keyDown(at: t0), .recordingStarted(at: t0 + 5), .keyUp(at: t0 + 9)])
+        XCTAssertEqual(effects, [.startRecording])
+        XCTAssertEqual(machine.phase, .latched)
+    }
+
     func testAutoRepeatWhileHeldIsIgnored() {
         let (machine, effects) = run(.holdOrToggle, [
             .keyDown(at: t0), .keyDown(at: t0 + 0.5), .keyDown(at: t0 + 0.6), .keyUp(at: t0 + 2),

@@ -79,7 +79,7 @@ final class Dictation {
     private static let askedAccessibilityKey = "askedAccessibility"
 
     @ObservationIgnored private var machine: TalkKeyMachine
-    @ObservationIgnored private let recorder = Recorder()
+    @ObservationIgnored private var recorder = Recorder()
     @ObservationIgnored private let transcriber: Transcriber
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let microphones: Microphones
@@ -98,19 +98,27 @@ final class Dictation {
         self.activation = activation
         language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
         machine = TalkKeyMachine(activation: activation)
-        recorder.onLevel = { [weak self] level in
-            Task { @MainActor in self?.level = level }
-        }
-        // The microphone went away mid-sentence: keep what it heard.
-        recorder.onInterrupted = { [weak self] in
-            guard let self, isRecording else { return }
-            handle(.toggle)
-        }
+        listen(to: recorder)
         KeyboardShortcuts.onKeyDown(for: .talk) { [weak self] in self?.handle(.keyDown(at: Date())) }
         KeyboardShortcuts.onKeyUp(for: .talk) { [weak self] in self?.handle(.keyUp(at: Date())) }
     }
 
     var isRecording: Bool { status == .recording }
+
+    /// Only the recorder in use is heard: one set aside can still call back.
+    private func listen(to recorder: Recorder) {
+        recorder.onLevel = { [weak self, weak recorder] level in
+            Task { @MainActor in
+                guard let self, self.recorder === recorder else { return }
+                self.level = level
+            }
+        }
+        // The microphone went away mid-sentence: keep what it heard.
+        recorder.onInterrupted = { [weak self, weak recorder] in
+            guard let self, self.recorder === recorder, isRecording else { return }
+            handle(.toggle)
+        }
+    }
 
     func handle(_ input: TalkInput) {
         for effect in machine.handle(input) {
@@ -141,11 +149,18 @@ final class Dictation {
         default: return refuse(.needsMicrophone, open: .general)
         }
         askForAccessibilityOnce()
+        // One that CoreAudio left hanging is set aside for good.
+        if recorder.isWedged {
+            recorder = Recorder()
+            listen(to: recorder)
+        }
         do {
             try recorder.start(device: microphones.deviceToRecord)
         } catch {
             return refuse(.failed("เปิดไมโครโฟนไม่สำเร็จ: \(error.localizedDescription)"), open: nil)
         }
+        // The release of a tap may have waited all that while.
+        _ = machine.handle(.recordingStarted(at: Date()))
         backToIdle?.cancel()
         frontApp = Paster.lastFront
         heard = nil
