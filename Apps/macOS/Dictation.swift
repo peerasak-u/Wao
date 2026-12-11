@@ -159,6 +159,8 @@ final class Dictation {
         } catch {
             return refuse(.failed("เปิดไมโครโฟนไม่สำเร็จ: \(error.localizedDescription)"), open: nil)
         }
+        // The release of a tap may have waited all that while.
+        _ = machine.handle(.recordingStarted(at: Date()))
         backToIdle?.cancel()
         frontApp = Paster.lastFront
         heard = nil

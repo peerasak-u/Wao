@@ -51,7 +51,7 @@ final class Recorder: @unchecked Sendable {
     private var delivered = false
 
     private static let drainEvery: DispatchTimeInterval = .milliseconds(40)
-    /// Starting can take a while: an iPhone used as a microphone took almost 6 s the first time. Stopping is quick.
+    /// Starting can take a while: an iPhone used as a microphone takes about 5 s each time. Stopping is quick.
     private static let startTimeout: DispatchTimeInterval = .seconds(10)
     private static let stopTimeout: DispatchTimeInterval = .seconds(2)
     private static let log = Logger(subsystem: "com.peerasak.wao.mac", category: "microphone")
@@ -82,7 +82,7 @@ final class Recorder: @unchecked Sendable {
             }
             // The unit's callback used it until the unit stopped; a notification under way may still reach the watch.
             withExtendedLifetime(capture) {}
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(watch) {} }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withExtendedLifetime(watch) {} }
         }
     }
 
