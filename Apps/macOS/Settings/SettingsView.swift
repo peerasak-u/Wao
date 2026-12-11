@@ -2,13 +2,14 @@ import Observation
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, models, words, about
+    case general, microphone, models, words, about
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .general: "ทั่วไป"
+        case .microphone: "ไมโครโฟน"
         case .models: "โมเดล"
         case .words: "คำของฉัน"
         case .about: "เกี่ยวกับ"
@@ -28,21 +29,31 @@ struct SettingsView: View {
         HStack(spacing: 0) {
             sidebar
             Rectangle().fill(Palette.hairline).frame(width: 1).ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(settings.pane.title).font(.ink(28, .bold))
-                    pane
+            Group {
+                // ไมโครโฟน is a List, so its rows drag to reorder; a List scrolls itself and
+                // collapses inside a ScrollView.
+                if settings.pane == .microphone {
+                    page.frame(maxHeight: .infinity, alignment: .top)
+                } else {
+                    ScrollView { page }
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .screenBackground()
         }
         .foregroundStyle(Palette.ink)
         .tint(Palette.ink)
         .frame(minWidth: 680, minHeight: 460)
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(settings.pane.title).font(.ink(28, .bold))
+            pane
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var sidebar: some View {
@@ -60,6 +71,7 @@ struct SettingsView: View {
     @ViewBuilder private var pane: some View {
         switch settings.pane {
         case .general: GeneralPane()
+        case .microphone: MicrophonePane()
         case .models: ModelsPane()
         case .words: WordsPane()
         case .about: AboutPane()

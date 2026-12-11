@@ -55,6 +55,9 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
 - **Three ways to press it.** กดค้างหรือแตะ, the default: hold the key while you speak, or tap it once and tap
   again when you finish. กดค้างไว้ขณะพูด records only while the key is down. แตะเพื่อเริ่มและหยุด starts on one
   press and stops on the next. Esc cancels a recording.
+- **The microphone** is the first connected one in the list under ไมโครโฟน in its settings. ค่าเริ่มต้นของระบบ
+  is one entry of that list and leads it until you move a device above it. A newly plugged-in microphone joins the
+  end. ทดสอบไมโครโฟน there records ten seconds and plays them back.
 - **`waomac://toggle`** starts or stops dictation like a tap of the key, for Shortcuts, Raycast and scripts.
 - **Accessibility** lets Wao press ⌘V for you; it then puts your clipboard back. Without it, Wao copies the text
   and you press ⌘V yourself.

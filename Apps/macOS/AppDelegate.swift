@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let library: ModelLibrary
     private let vocabulary: Vocabulary
     private let dictation: Dictation
+    private let microphones = Microphones()
     private let settings = SettingsModel()
     private var overlay: Overlay?
     private var statusItem: NSStatusItem?
@@ -20,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         transcriber = Transcriber(lexicon: book.lexicon)
         library = ModelLibrary(transcriber: transcriber)
         vocabulary = Vocabulary(book: book, transcriber: transcriber)
-        dictation = Dictation(transcriber: transcriber, library: library)
+        dictation = Dictation(transcriber: transcriber, library: library, microphones: microphones)
         super.init()
         dictation.openSettings = { [weak self] pane in self?.openSettings(pane) }
     }
@@ -49,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return false
     }
 
-    /// `waomac://toggle`, for Shortcuts, Raycast and scripts: a tap of the talk key. `waomac://settings/models` opens
+    /// `waomac://toggle`, for Shortcuts, Raycast and scripts: a tap of the talk key. `waomac://settings/models` or `/microphone` opens
     /// a pane of settings.
     @objc private func open(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let address = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
@@ -123,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .environment(dictation)
             .environment(library)
             .environment(vocabulary)
+            .environment(microphones)
         let window = NSWindow(contentViewController: NSHostingController(rootView: root))
         window.title = "ตั้งค่าเว่า"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]

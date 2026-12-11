@@ -46,19 +46,7 @@ struct GeneralPane: View {
             }
 
             InkSection(title: "สิทธิ์") {
-                Permission(
-                    title: "ไมโครโฟน", detail: "ใช้ฟังเสียงพูดบนเครื่องนี้เท่านั้น",
-                    granted: microphone == .authorized
-                ) {
-                    if microphone == .notDetermined {
-                        Task {
-                            _ = await Recorder.requestPermission()
-                            microphone = Recorder.permission
-                        }
-                    } else {
-                        openPrivacy("Privacy_Microphone")
-                    }
-                }
+                MicrophonePermission(status: $microphone)
                 Permission(
                     title: "การช่วยเหลือการเข้าถึง", detail: "ใช้วางข้อความลงในแอปที่ใช้อยู่ ถ้าไม่อนุญาต เว่าจะคัดลอกไว้ให้กด ⌘V เอง",
                     granted: accessibility
@@ -83,9 +71,27 @@ struct GeneralPane: View {
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
+}
 
-    private func openPrivacy(_ anchor: String) {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
+private func openPrivacy(_ anchor: String) {
+    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
+}
+
+/// The microphone's permission row, in ทั่วไป and again in ไมโครโฟน until it is granted.
+struct MicrophonePermission: View {
+    @Binding var status: AVAuthorizationStatus
+
+    var body: some View {
+        Permission(title: "ไมโครโฟน", detail: "ใช้ฟังเสียงพูดบนเครื่องนี้เท่านั้น", granted: status == .authorized) {
+            if status == .notDetermined {
+                Task {
+                    _ = await Recorder.requestPermission()
+                    status = Recorder.permission
+                }
+            } else {
+                openPrivacy("Privacy_Microphone")
+            }
+        }
     }
 }
 
