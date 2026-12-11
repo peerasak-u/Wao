@@ -65,17 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func showStatus() {
         withObservationTracking {
-            statusItem?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "เว่า")
+            statusItem?.button?.image = StatusMark(dictation.status).image
         } onChange: { [weak self] in
             Task { @MainActor in self?.showStatus() }
-        }
-    }
-
-    private var symbol: String {
-        switch dictation.status {
-        case .recording: "waveform.circle.fill"
-        case .transcribing: "ellipsis.circle"
-        case .idle, .notice: "waveform"
         }
     }
 
@@ -164,5 +156,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             main.addItem(item)
         }
         return main
+    }
+}
+
+/// The ไม้เอก in the menu bar: a template the menu bar tints, filled with the live orange while recording, faded
+/// while transcribing.
+private struct StatusMark {
+    private static let height: CGFloat = 17
+
+    let tint: NSColor?
+    let opacity: CGFloat
+
+    init(_ status: Dictation.Status) {
+        switch status {
+        case .idle, .notice: (tint, opacity) = (nil, 1)
+        case .recording: (tint, opacity) = (NSColor(Palette.live), 1)
+        case .transcribing: (tint, opacity) = (nil, 0.4)
+        }
+    }
+
+    var image: NSImage? {
+        guard let stroke = NSImage(named: "MaiEk") else { return nil }
+        let width = (stroke.size.width / stroke.size.height * Self.height).rounded(.up)
+        let image = NSImage(size: NSSize(width: width, height: Self.height), flipped: false) { [tint, opacity] rect in
+            stroke.draw(in: rect, from: .zero, operation: .sourceOver, fraction: opacity)
+            if let tint {
+                tint.set()
+                rect.fill(using: .sourceAtop)
+            }
+            return true
+        }
+        image.isTemplate = tint == nil
+        image.accessibilityDescription = "เว่า"
+        return image
     }
 }
