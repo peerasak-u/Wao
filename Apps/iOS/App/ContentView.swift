@@ -373,13 +373,3 @@ extension SessionState {
     }
 }
 
-extension DownloadProgress {
-    var megabytes: String { "\(received / 1_000_000) / \(total / 1_000_000) MB" }
-}
-
-extension ModelState {
-    var isReady: Bool {
-        if case .ready = self { return true }
-        return false
-    }
-}

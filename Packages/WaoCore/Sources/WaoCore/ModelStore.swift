@@ -10,6 +10,7 @@ public struct DownloadProgress: Equatable, Sendable {
     }
 
     public var fraction: Double { total > 0 ? Double(received) / Double(total) : 0 }
+    public var megabytes: String { "\(received / 1_000_000) / \(total / 1_000_000) MB" }
 }
 
 public enum ModelState: Equatable, Sendable {
@@ -18,6 +19,11 @@ public enum ModelState: Equatable, Sendable {
     case paused(DownloadProgress)
     case ready(directory: URL)
     case failed(reason: String, progress: DownloadProgress)
+
+    public var isReady: Bool {
+        if case .ready = self { return true }
+        return false
+    }
 }
 
 public struct RemoteFile: Sendable, Equatable {

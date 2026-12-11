@@ -203,18 +203,6 @@ private struct RadioMark: View {
 }
 
 extension SpeechModel {
-    var title: String { credit.title }
-    var maker: String { credit.maker }
-
-    var size: String {
-        switch self {
-        case .typhoonEdge: "150 MB"
-        case .poopey: "57 MB"
-        case .openThaiEdge: "130 MB"
-        case .lomasubOpen: "100 MB"
-        }
-    }
-
     /// The main screen's footer line, for the model in use.
     var footerCredit: String { "ถอดเสียงด้วย \(credit.title) · \(credit.maker) · \(credit.licence)" }
 }

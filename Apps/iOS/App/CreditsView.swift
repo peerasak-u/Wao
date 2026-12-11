@@ -361,20 +361,3 @@ private func reflow(_ paragraph: String) -> String {
     }
     return result
 }
-
-private extension Notice {
-    var title: String {
-        switch self {
-        case .openThaiEdge: "OpenThai2.1 ASR Edge · OpenThai Community License 1.0"
-        case .typhoonASR: "Typhoon ASR Edge · CC-BY-SA-4.0"
-        case .poopey: "Paxa PoopeyASR-50M · CC-BY-SA-4.0 และ Apache-2.0"
-        case .typhoonEngine: "typhoon-asr · Apache-2.0"
-        case .lomasubOpen: "Lomasub-open · Apache-2.0"
-        case .whisperCpp: "whisper.cpp · MIT"
-        case .onnxRuntime: "ONNX Runtime · MIT"
-        case .onnxRuntimeThirdParty: "ONNX Runtime · Third-party"
-        case .poodPim: "PoodPim · MIT"
-        case .unicode: "Unicode · License V3"
-        }
-    }
-}

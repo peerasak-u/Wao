@@ -1,0 +1,120 @@
+import AVFoundation
+import WaoCore
+
+/// The microphone, open only while recording, converted to the 16 kHz mono every recognizer takes.
+final class Recorder: @unchecked Sendable {
+    private let engine = AVAudioEngine()
+    private let lock = NSLock()
+    private var samples: [Float] = []
+
+    /// Called on the audio thread with a 0...1 loudness.
+    var onLevel: (@Sendable (Float) -> Void)?
+
+    static var permission: AVAuthorizationStatus {
+        #if DEBUG
+        if fakeMic != nil { return .authorized }
+        #endif
+        return AVCaptureDevice.authorizationStatus(for: .audio)
+    }
+
+    static func requestPermission() async -> Bool {
+        await AVCaptureDevice.requestAccess(for: .audio)
+    }
+
+    func start() throws {
+        lock.withLock { samples = [] }
+        #if DEBUG
+        if let url = Self.fakeMic { return try startFakeMic(url) }
+        #endif
+        let input = engine.inputNode
+        let inputFormat = input.outputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+            throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "ไม่พบไมโครโฟน"])
+        }
+        let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(AudioFile.sampleRate), channels: 1, interleaved: false)!
+        let converter = AVAudioConverter(from: inputFormat, to: target)!
+        input.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { [weak self] buffer, _ in
+            self?.receive(buffer, converter: converter, target: target)
+        }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+    }
+
+    /// Closes the microphone and hands over what it heard.
+    func stop() -> [Float] {
+        #if DEBUG
+        if let fake {
+            fake.timer.cancel()
+            self.fake = nil
+            return fake.audio
+        }
+        #endif
+        if engine.isRunning {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        return lock.withLock {
+            defer { samples = [] }
+            return samples
+        }
+    }
+
+    private func receive(_ buffer: AVAudioPCMBuffer, converter: AVAudioConverter, target: AVAudioFormat) {
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * target.sampleRate / buffer.format.sampleRate) + 16
+        guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
+        var fed = false
+        var error: NSError?
+        converter.convert(to: out, error: &error) { _, status in
+            if fed {
+                status.pointee = .noDataNow
+                return nil
+            }
+            fed = true
+            status.pointee = .haveData
+            return buffer
+        }
+        guard error == nil, out.frameLength > 0 else { return }
+        let chunk = UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(out.frameLength))
+        report(chunk)
+        lock.withLock { samples.append(contentsOf: chunk) }
+    }
+
+    private func report(_ chunk: UnsafeBufferPointer<Float>) {
+        var sum: Float = 0
+        for x in chunk { sum += x * x }
+        let rms = (sum / Float(max(chunk.count, 1))).squareRoot()
+        let decibels = 20 * log10(max(rms, 1e-6))
+        onLevel?(min(max((decibels + 50) / 45, 0), 1))
+    }
+
+    #if DEBUG
+    /// `WAO_FAKE_MIC=<16 kHz mono wav>` stands in for the microphone, so the pipeline can be checked without one:
+    /// every recording is that file. Its loudness plays out in real time for the overlay.
+    private static var fakeMic: URL? {
+        ProcessInfo.processInfo.environment["WAO_FAKE_MIC"].map { URL(fileURLWithPath: $0) }
+    }
+
+    private var fake: (audio: [Float], timer: DispatchSourceTimer)?
+
+    private func startFakeMic(_ url: URL) throws {
+        let audio = try AudioFile.load16kMono(url)
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.peerasak.wao.mac.fake-mic"))
+        let step = AudioFile.sampleRate / 10
+        var played = 0
+        timer.setEventHandler { [weak self] in
+            let end = min(played + step, audio.count)
+            guard played < end else { return }
+            audio[played..<end].withUnsafeBufferPointer { self?.report($0) }
+            played = end
+        }
+        timer.schedule(deadline: .now(), repeating: .milliseconds(100))
+        timer.resume()
+        fake = (audio, timer)
+    }
+    #endif
+}
