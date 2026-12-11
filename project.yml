@@ -26,6 +26,7 @@ targets:
       - path: Apps/iOS/App
       - path: Apps/iOS/Shared
       - path: Apps/iOS/Session
+      - path: Apps/Ink
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao
@@ -71,8 +72,9 @@ targets:
     sources:
       - path: Apps/iOS/Keyboard
       - path: Apps/iOS/Shared
-      # Only the weight the dictation screen uses; the keys keep the system font.
-      - path: Apps/iOS/App/Fonts/Anuphan-Medium.ttf
+      - path: Apps/Ink
+        # Only the weight the dictation screen uses; the keys keep the system font.
+        excludes: [Fonts/Anuphan-Regular.ttf, Fonts/Anuphan-SemiBold.ttf, Fonts/Anuphan-Bold.ttf, Fonts/Itim-*, Fonts/*.txt]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.keyboard
@@ -122,6 +124,9 @@ targets:
     platform: macOS
     sources:
       - path: Apps/macOS
+      - path: Apps/Ink
+        # The Mac app writes no hand notes.
+        excludes: [Fonts/Itim-*]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.mac
@@ -139,6 +144,7 @@ targets:
         CFBundleDevelopmentRegion: th
         LSApplicationCategoryType: public.app-category.productivity
         LSUIElement: true
+        ATSApplicationFontsPath: .
         NSMicrophoneUsageDescription: เว่าใช้ไมโครโฟนเพื่อถอดเสียงพูดเป็นข้อความบนเครื่องนี้เท่านั้น เสียงไม่ถูกส่งออกนอกเครื่อง
         CFBundleURLTypes:
           - CFBundleURLName: com.peerasak.wao.mac

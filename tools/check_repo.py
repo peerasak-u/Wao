@@ -44,7 +44,7 @@ def target_block(project: str, target: str) -> str:
 # The keyboard extension cannot record and has a small memory limit, so it is UI only: no speech engine, no audio.
 def keyboard_is_ui_only() -> None:
     banned = re.compile(r"^\s*import\s+(WaoInference|AVFoundation|AVFAudio|Speech)\b", re.M)
-    for path in swift_files("Apps/iOS/Keyboard", "Apps/iOS/Shared"):
+    for path in swift_files("Apps/iOS/Keyboard", "Apps/iOS/Shared", "Apps/Ink"):
         for m in banned.finditer(path.read_text(encoding="utf-8")):
             fail("keyboard-ui-only", f"{path.relative_to(ROOT)} imports {m.group(1)}; the keyboard is UI only, the app records and transcribes")
     project = read("project.yml")
@@ -56,7 +56,7 @@ def keyboard_is_ui_only() -> None:
 
 
 # The Mac app dictates and never types, so it does not ship the keyboard's typing model; and it builds from its own
-# folder and the package only, so nothing of the iPhone app's reaches it except through WaoCore.
+# folder, the shared ink layer (Apps/Ink) and the package only, so nothing of the iPhone app's reaches it otherwise.
 def mac_app_stands_alone() -> None:
     project = read("project.yml")
     block = target_block(project, "WaoMac")
@@ -65,7 +65,7 @@ def mac_app_stands_alone() -> None:
     if "product: WaoTyping" in block:
         fail("typing-keyboard-only", "project.yml links WaoTyping into WaoMac; the Mac app has no keyboard")
     if "Apps/iOS" in block:
-        fail("mac-app", "project.yml builds WaoMac from Apps/iOS; anything both apps need goes in Packages/WaoCore")
+        fail("mac-app", "project.yml builds WaoMac from Apps/iOS; anything both apps need goes in Packages/WaoCore, or Apps/Ink for the look")
     for path in swift_files("Apps/macOS"):
         if re.search(r"^\s*import\s+WaoTyping\b", path.read_text(encoding="utf-8"), re.M):
             fail("typing-keyboard-only", f"{path.relative_to(ROOT)} imports WaoTyping; the Mac app has no keyboard")

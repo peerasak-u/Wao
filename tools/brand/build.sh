@@ -5,8 +5,8 @@
 set -eu
 cd "$(dirname "$0")"
 APP=../../Apps/iOS/App/Assets.xcassets/Ink
-# Shared/ is compiled into both the app and the keyboard, so a mark here ships in both bundles.
-SHARED=../../Apps/iOS/Shared/Ink.xcassets
+# Apps/Ink is compiled into the iOS app, the keyboard and the Mac app, so a mark here ships in all three bundles.
+SHARED=../../Apps/Ink/Ink.xcassets
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$APP" "$SHARED"
