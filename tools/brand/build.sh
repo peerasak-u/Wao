@@ -5,8 +5,8 @@
 set -eu
 cd "$(dirname "$0")"
 APP=../../Apps/iOS/App/Assets.xcassets/Ink
-# Shared/ is compiled into both the app and the keyboard, so a mark here ships in both bundles.
-SHARED=../../Apps/iOS/Shared/Ink.xcassets
+# Apps/Ink is compiled into the iOS app, the keyboard and the Mac app, so a mark here ships in all three bundles.
+SHARED=../../Apps/Ink/Ink.xcassets
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$APP" "$SHARED"
@@ -30,7 +30,7 @@ while read -r name bundle sheet y x h w; do
   echo "$set/$name.pdf"
 done <<'BOXES'
 MaiEk     shared  strokes  66  176 232  92
-InkTick   app     marks   180  465 270 245
+InkTick   shared  marks   180  465 270 245
 InkArrow  app     marks   600   50 180 320
 BOXES
 
@@ -52,3 +52,36 @@ cat > "$ICONS/Contents.json" <<'JSON'
 }
 JSON
 echo "$ICONS"
+
+# The Mac icon: the same paper and stroke on the macOS icon grid, transparent around the rounded square.
+MAC=../../Apps/macOS/Assets.xcassets
+MACICONS=$MAC/AppIcon.appiconset
+mkdir -p "$MACICONS"
+printf '{\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n' > "$MAC/Contents.json"
+"$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1024,1024 \
+  --default-background-color=00000000 \
+  --screenshot="$TMP/mac.png" "file://$(pwd)/icon.html?look=light&shape=mac&src=file://$TMP/MaiEk.svg" >/dev/null 2>&1
+for size in 16 32 128 256 512; do
+  for scale in 1 2; do
+    px=$((size * scale))
+    sips -s format png -z "$px" "$px" "$TMP/mac.png" --out "$MACICONS/AppIcon-$size@${scale}x.png" >/dev/null
+  done
+done
+cat > "$MACICONS/Contents.json" <<'JSON'
+{
+  "images" : [
+    { "filename" : "AppIcon-16@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "16x16" },
+    { "filename" : "AppIcon-16@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "16x16" },
+    { "filename" : "AppIcon-32@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "32x32" },
+    { "filename" : "AppIcon-32@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "32x32" },
+    { "filename" : "AppIcon-128@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "128x128" },
+    { "filename" : "AppIcon-128@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "128x128" },
+    { "filename" : "AppIcon-256@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "256x256" },
+    { "filename" : "AppIcon-256@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "256x256" },
+    { "filename" : "AppIcon-512@1x.png", "idiom" : "mac", "scale" : "1x", "size" : "512x512" },
+    { "filename" : "AppIcon-512@2x.png", "idiom" : "mac", "scale" : "2x", "size" : "512x512" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
+JSON
+echo "$MACICONS"

@@ -15,6 +15,8 @@ final class Dictation {
         case idle
         case recording
         case transcribing
+        /// The text went into the app; shown for a moment, then back to idle.
+        case pasted
         /// Shown for a moment, then back to idle.
         case notice(Notice)
     }
@@ -48,8 +50,12 @@ final class Dictation {
     }
 
     private(set) var status = Status.idle
+    /// The app the text goes into, as it was when the recording started.
+    private(set) var frontApp: NSRunningApplication?
     /// The microphone's loudness while recording, 0...1.
     private(set) var level: Float = 0
+    /// The words of the recording so far, from the previews.
+    private(set) var heard: Heard?
 
     var activation: TalkActivation {
         didSet {
@@ -64,6 +70,10 @@ final class Dictation {
 
     /// Shorter than this is a slip of the key, not speech.
     static let shortest = AudioFile.sampleRate / 4
+    static let previewEvery: Duration = .milliseconds(700)
+    /// Previews transcribe only the end of the recording: the overlay shows two lines, and the whole of a long
+    /// recording each time would keep the CPU busy and delay the final transcription.
+    static let previewWindowSeconds = 6.0
     private static let activationKey = "talkActivation"
     private static let languageKey = "language"
     private static let askedAccessibilityKey = "askedAccessibility"
@@ -74,7 +84,8 @@ final class Dictation {
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let microphones: Microphones
     @ObservationIgnored private var escape: Task<Void, Never>?
-    @ObservationIgnored private var clearNotice: Task<Void, Never>?
+    @ObservationIgnored private var backToIdle: Task<Void, Never>?
+    @ObservationIgnored private var preview: Task<Void, Never>?
     /// Asks the app to show settings, for a notice the user can only fix there.
     @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
 
@@ -112,6 +123,7 @@ final class Dictation {
         case .startRecording: start()
         case .stopAndTranscribe: finish()
         case .discardRecording:
+            stopPreviews()
             _ = recorder.stop()
             stopListeningForEscape()
             level = 0
@@ -134,10 +146,13 @@ final class Dictation {
         } catch {
             return refuse(.failed("เปิดไมโครโฟนไม่สำเร็จ: \(error.localizedDescription)"), open: nil)
         }
-        clearNotice?.cancel()
+        backToIdle?.cancel()
+        frontApp = Paster.lastFront
+        heard = nil
         status = .recording
         listenForEscape()
         Task { await transcriber.prepare(source) }
+        preview = previewLoop(source: source, language: language)
     }
 
     /// The machine has already started; it is told the recording never began.
@@ -148,6 +163,7 @@ final class Dictation {
     }
 
     private func finish() {
+        let previewing = stopPreviews()
         let audio = recorder.stop()
         stopListeningForEscape()
         level = 0
@@ -159,6 +175,7 @@ final class Dictation {
         status = .transcribing
         let language = language
         Task {
+            await previewing?.value
             let notice: Notice?
             do {
                 let text = try await transcriber.transcribe(audio, with: source, language: language).text
@@ -174,16 +191,49 @@ final class Dictation {
                 notice = .failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)")
             }
             _ = machine.handle(.transcriptionFinished)
-            if let notice { show(notice) } else { status = .idle }
+            if let notice { show(notice) } else { linger(.pasted, for: .seconds(1)) }
         }
     }
 
+    /// Re-transcribes the end of the recording while it goes on. One preview runs at a time, started at most every
+    /// `previewEvery`; on a Mac too slow for that, the loop rests as long as the last preview took.
+    private func previewLoop(source: Transcriber.Source, language: Language) -> Task<Void, Never> {
+        Task { [recorder, transcriber] in
+            let clock = ContinuousClock()
+            while !Task.isCancelled {
+                let started = clock.now
+                let (audio, clipped) = recorder.recent(seconds: Self.previewWindowSeconds)
+                if audio.count >= AudioFile.sampleRate,
+                   let text = try? await transcriber.preview(audio, with: source, language: language).text,
+                   // A window of trailing silence reads as nothing; keep the words already shown.
+                   !text.isEmpty, !Task.isCancelled {
+                    heard = Heard(text: text, clipped: clipped)
+                }
+                let took = clock.now - started
+                try? await clock.sleep(for: max(Self.previewEvery - took, took))
+            }
+        }
+    }
+
+    /// Hands back the loop, so the final transcription can wait for a preview still running.
+    @discardableResult private func stopPreviews() -> Task<Void, Never>? {
+        let loop = preview
+        loop?.cancel()
+        preview = nil
+        heard = nil
+        return loop
+    }
+
     private func show(_ notice: Notice) {
-        status = .notice(notice)
-        clearNotice?.cancel()
-        clearNotice = Task {
-            try? await Task.sleep(for: .seconds(notice == .copied ? 3 : 2.5))
-            guard !Task.isCancelled, status == .notice(notice) else { return }
+        linger(.notice(notice), for: .seconds(notice == .copied ? 3 : 2.5))
+    }
+
+    private func linger(_ shown: Status, for duration: Duration) {
+        status = shown
+        backToIdle?.cancel()
+        backToIdle = Task {
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled, status == shown else { return }
             status = .idle
         }
     }

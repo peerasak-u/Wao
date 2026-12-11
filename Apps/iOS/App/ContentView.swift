@@ -11,15 +11,15 @@ struct WaoApp: App {
     init() {
         let bar = UINavigationBarAppearance()
         bar.configureWithTransparentBackground()
-        bar.titleTextAttributes = [.font: InkFont.ui(17, .semibold, fallback: .semibold), .foregroundColor: Palette.UI.ink]
-        bar.largeTitleTextAttributes = [.font: InkFont.ui(32, .bold, fallback: .bold), .foregroundColor: Palette.UI.ink]
+        bar.titleTextAttributes = [.font: InkFont.ui(17, .semibold, fallback: .semibold), .foregroundColor: Palette.Native.ink]
+        bar.largeTitleTextAttributes = [.font: InkFont.ui(32, .bold, fallback: .bold), .foregroundColor: Palette.Native.ink]
         bar.backButtonAppearance.normal.titleTextAttributes = [.font: InkFont.ui(17)]
         let scrolled = bar.copy()
-        scrolled.backgroundColor = Palette.UI.canvas(0.92)
-        scrolled.shadowColor = Palette.UI.hairline
+        scrolled.backgroundColor = Palette.Native.canvas(0.92)
+        scrolled.shadowColor = Palette.Native.hairline
         UINavigationBar.appearance().scrollEdgeAppearance = bar
         UINavigationBar.appearance().standardAppearance = scrolled
-        UINavigationBar.appearance().tintColor = Palette.UI.ink
+        UINavigationBar.appearance().tintColor = Palette.Native.ink
     }
 
     var body: some Scene {

@@ -8,24 +8,16 @@ struct ModelsPane: View {
     @State private var removing: SpeechModel?
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(SpeechModel.allCases, id: \.self) { model in
-                    ModelRow(model: model, state: library.state(model), chosen: library.chosen == model,
-                             choose: { library.choose(model) },
-                             download: { library.download(model) },
-                             pause: { library.pause(model) },
-                             cancel: { library.remove(model) },
-                             delete: { removing = model })
-                }
-            } footer: {
-                Text("ถอดเสียงบนเครื่องนี้ทั้งหมด ดาวน์โหลดโมเดลครั้งเดียว เสียงและข้อความไม่ออกนอกเครื่อง")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        InkSection(note: "ถอดเสียงบนเครื่องนี้ทั้งหมด ดาวน์โหลดโมเดลครั้งเดียว เสียงและข้อความไม่ออกนอกเครื่อง") {
+            ForEach(SpeechModel.allCases, id: \.self) { model in
+                ModelRow(model: model, state: library.state(model), chosen: library.chosen == model,
+                         choose: { library.choose(model) },
+                         download: { library.download(model) },
+                         pause: { library.pause(model) },
+                         cancel: { library.remove(model) },
+                         delete: { removing = model })
             }
         }
-        .formStyle(.grouped)
         .alert(
             "ลบ \(removing?.title ?? "") ออกจากเครื่อง?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -50,53 +42,55 @@ private struct ModelRow: View {
     let delete: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button(action: choose) {
-                Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 16))
-                    .foregroundStyle(chosen ? Color.accentColor : .secondary)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 1)
-            .accessibilityLabel(chosen ? "ใช้อยู่" : "ใช้โมเดลนี้")
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(model.title).font(.headline)
-                    if model == .standard { Badge(text: "แนะนำ", tint: .accentColor) }
-                    if model.supportsVocabulary { Badge(text: "คำของฉัน", tint: .purple) }
+        InkRowBox {
+            HStack(alignment: .top, spacing: 12) {
+                Button(action: choose) {
+                    ZStack {
+                        Circle().strokeBorder(chosen ? Palette.ink : Palette.tertiary, lineWidth: 1.5)
+                        if chosen { Circle().fill(Palette.ink).padding(4.5) }
+                    }
+                    .frame(width: 18, height: 18)
                 }
-                Text("\(model.maker) · \(model.size)")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Text(model.summary)
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                progress
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: choose)
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+                .accessibilityLabel(chosen ? "ใช้อยู่" : "ใช้โมเดลนี้")
 
-            actions
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(model.title).font(.ink(15, .medium))
+                        if model == .standard { Badge(text: "แนะนำ") }
+                        if model.supportsVocabulary { Badge(text: "คำของฉัน") }
+                    }
+                    Text("\(model.maker) · \(model.size)")
+                        .font(.ink(13))
+                        .foregroundStyle(Palette.tertiary)
+                    Text(model.summary)
+                        .font(.ink(13))
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    progress
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: choose)
+
+                actions
+            }
         }
-        .padding(.vertical, 4)
     }
 
     @ViewBuilder private var progress: some View {
         switch state {
         case .downloading(let progress), .paused(let progress):
-            ProgressView(value: progress.fraction)
-                .progressViewStyle(.linear)
-                .padding(.top, 2)
+            StrokeProgress(value: progress.fraction)
+                .padding(.top, 4)
             Text("\(state.isPaused ? "หยุดไว้" : "กำลังดาวน์โหลด") · \(progress.megabytes)")
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .font(.ink(12).monospacedDigit())
+                .foregroundStyle(Palette.tertiary)
         case .failed(let reason, _):
             Text("ดาวน์โหลดไม่สำเร็จ: \(reason)")
-                .font(.caption)
-                .foregroundStyle(.red)
+                .font(.ink(12))
+                .foregroundStyle(Palette.live)
                 .lineLimit(2)
         case .missing, .ready:
             EmptyView()
@@ -104,31 +98,34 @@ private struct ModelRow: View {
     }
 
     @ViewBuilder private var actions: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             switch state {
             case .missing:
-                Button("ดาวน์โหลด", action: download)
+                PillButton(title: "ดาวน์โหลด", action: download)
             case .downloading:
                 icon("pause.circle", "หยุดไว้ก่อน", pause)
                 icon("xmark.circle", "ยกเลิกและลบที่โหลดไว้", cancel)
             case .paused:
-                Button("ดาวน์โหลดต่อ", action: download)
+                PillButton(title: "ดาวน์โหลดต่อ", action: download)
                 icon("xmark.circle", "ยกเลิกและลบที่โหลดไว้", cancel)
             case .failed:
-                Button("ลองอีกครั้ง", action: download)
+                PillButton(title: "ลองอีกครั้ง", action: download)
                 icon("xmark.circle", "ยกเลิกและลบที่โหลดไว้", cancel)
             case .ready:
                 icon("trash", "ลบออกจากเครื่อง", delete)
             }
         }
-        .controlSize(.small)
     }
 
     private func icon(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15))
+            Image(systemName: symbol)
+                .font(.system(size: 16))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(Pressable())
         .help(help)
         .accessibilityLabel(help)
     }
@@ -136,15 +133,13 @@ private struct ModelRow: View {
 
 private struct Badge: View {
     let text: String
-    let tint: Color
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 6)
+            .font(.ink(11, .medium))
+            .padding(.horizontal, 7)
             .padding(.vertical, 1)
-            .foregroundStyle(tint)
-            .background(tint.opacity(0.12), in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 1))
     }
 }
 

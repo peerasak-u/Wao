@@ -46,6 +46,7 @@ struct MicrophonePane: View {
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
         .onReceive(poll) { _ in permission = Recorder.permission }
         .onDisappear { test.cancel() }
     }
