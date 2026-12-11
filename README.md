@@ -5,9 +5,10 @@
 # เว่า · Wao
 
 **คีย์บอร์ดภาษาไทย ถอดเสียงเร็ว ทำงานในเครื่อง ไม่ส่งเสียงและข้อความออกนอกเครื่อง**<br>
-A fast, private Thai dictation keyboard that runs on your iPhone.
+A fast, private Thai dictation keyboard that runs on your iPhone, and a dictation app for the Mac.
 
 [![Platform: iOS 17+](https://img.shields.io/badge/platform-iOS%2017%2B-000000?logo=apple&logoColor=white)](#what-it-does)
+[![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-000000?logo=apple&logoColor=white)](#on-the-mac)
 [![Swift 5.10](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)](Packages/WaoCore/Package.swift)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![TestFlight beta](https://img.shields.io/badge/TestFlight-join%20the%20beta-0D96F6?logo=apple&logoColor=white)](https://testflight.apple.com/join/jU4rVm8a)
@@ -45,6 +46,23 @@ phone, so dictation is fast and works offline. Wao never sends your voice or you
 | 📖 | **Your own vocabulary.** Add names, products and work terms in groups you can turn on and off. Dictation favours them. |
 | 🔒 | **No accounts, no analytics.** The app downloads the model once at setup. After that, nothing about you or your speech leaves the phone. |
 
+## On the Mac
+
+The Mac app lives in the menu bar. Press the talk key and speak, and the text lands in whichever app is in front.
+It runs the same models as the iPhone, on the Mac, and uses your own words the same way.
+
+- **The talk key** is ⌥Space until you change it under ทั่วไป in its settings.
+- **Three ways to press it.** กดค้างหรือแตะ, the default: hold the key while you speak, or tap it once and tap
+  again when you finish. กดค้างไว้ขณะพูด records only while the key is down. แตะเพื่อเริ่มและหยุด starts on one
+  press and stops on the next. Esc cancels a recording.
+- **`waomac://toggle`** starts or stops dictation like a tap of the key, for Shortcuts, Raycast and scripts.
+- **Accessibility** lets Wao press ⌘V for you; it then puts your clipboard back. Without it, Wao copies the text
+  and you press ⌘V yourself.
+- **The models** download from its settings, under โมเดล, into `~/Library/Application Support/Wao`.
+
+The Mac app is not on the Mac App Store. Pasting into other apps needs Accessibility, which a sandboxed app cannot
+have, so it ships outside the store, signed with Developer ID.
+
 ## Repository layout
 
 This repository holds every Wao app. The apps share one Swift package, so a model added there reaches all of them.
@@ -55,6 +73,7 @@ This repository holds every Wao app. The apps share one Swift package, so a mode
 | `Apps/iOS/Keyboard` | The keyboard extension. It is UI only and talks to the app through the App Group. |
 | `Apps/iOS/Shared` | Code that the app and the keyboard both compile, such as the waveform. |
 | `Apps/iOS/Session`, `Apps/iOS/Widgets` | The dictation Live Activity and its widget. |
+| `Apps/macOS` | The Mac app: the talk key, the recorder, pasting, and its settings. It shares nothing with `Apps/iOS` outside the package. |
 | `Packages/WaoCore` | The shared package. `WaoCore` holds downloads, vocabulary and text clean-up. `WaoInference` runs the speech models. `WaoTyping` is the keyboard's typing model. It builds for iOS 17 and macOS 14. |
 | `native/typhoon` | The C interface to the typhoon-asr engine, in Rust. |
 | `tools` | Engine build scripts, the repository checker, evals and store screenshots. |
@@ -70,7 +89,7 @@ You need Xcode and Rust 1.90 or newer.
 1. Build the engines once:
    `tools/fetch_onnxruntime.sh && tools/fetch_whisper.sh && tools/build_typhoon.sh`
 2. Generate the project with `xcodegen generate`.
-3. Open `Wao.xcodeproj` and run the `Wao` scheme.
+3. Open `Wao.xcodeproj` and run the `Wao` scheme for the iPhone, or the `WaoMac` scheme for the Mac.
 
 Before you merge, run `python3 tools/check_repo.py` and `cd Packages/WaoCore && swift test`. Both must pass.
 
