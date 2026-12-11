@@ -478,5 +478,5 @@ final class KeyboardModel: ObservableObject {
 }
 
 final class Levels: ObservableObject {
-    @Published var values: [Float] = Array(repeating: 0, count: 24)
+    @Published var values: [Float] = Array(repeating: 0, count: MaiEkWave.perSide + 1)
 }

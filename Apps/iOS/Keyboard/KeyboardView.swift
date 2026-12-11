@@ -35,7 +35,7 @@ struct KeyboardView: View {
     }
 }
 
-/// ✕ / waveform / ✓ over what has been heard so far, in the style of the reference screenshot.
+/// ✕ / ไม้เอก wave / ✓ over what has been heard so far, in the style of the reference screenshot.
 private struct DictationView: View {
     @ObservedObject var model: KeyboardModel
     let dictation: KeyboardMode.Dictation
@@ -50,7 +50,7 @@ private struct DictationView: View {
                     HStack(spacing: 8) {
                         if !isListening { ProgressView() }
                         Text(caption)
-                            .font(.system(size: 17, weight: .medium))
+                            .font(.custom(InkFont.medium, fixedSize: 17))
                             .foregroundStyle(Color(.secondaryLabel))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -70,7 +70,7 @@ private struct DictationView: View {
                 }
                 .accessibilityLabel("Cancel")
                 Spacer()
-                LiveWaveform(levels: model.levels, active: isListening)
+                LiveWave(levels: model.levels, look: isListening ? .live : .breathing)
                     .frame(height: 56)
                 Spacer()
                 Button(action: model.confirm) {
@@ -99,11 +99,13 @@ private struct DictationView: View {
     }
 }
 
-private struct LiveWaveform: View {
+/// Observes the levels on its own, so a level tick redraws only the wave.
+private struct LiveWave: View {
     @ObservedObject var levels: Levels
-    let active: Bool
+    let look: MaiEkWave.Look
 
     var body: some View {
-        Waveform(levels: levels.values, active: active)
+        MaiEkWave(levels: levels.values, look: look)
+            .foregroundStyle(Color(.label))
     }
 }
