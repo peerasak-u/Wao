@@ -55,6 +55,21 @@ def keyboard_is_ui_only() -> None:
         fail("typing-keyboard-only", "project.yml links WaoTyping into the app; it would ship the typing model twice")
 
 
+# The Mac app dictates and never types, so it does not ship the keyboard's typing model; and it builds from its own
+# folder and the package only, so nothing of the iPhone app's reaches it except through WaoCore.
+def mac_app_stands_alone() -> None:
+    project = read("project.yml")
+    block = target_block(project, "WaoMac")
+    if not block:
+        fail("mac-app", "project.yml has no WaoMac target; update tools/check_repo.py if it moved")
+    if "product: WaoTyping" in block:
+        fail("typing-keyboard-only", "project.yml links WaoTyping into WaoMac; the Mac app has no keyboard")
+    if "Apps/iOS" in block:
+        fail("mac-app", "project.yml builds WaoMac from Apps/iOS; anything both apps need goes in Packages/WaoCore")
+    for path in swift_files("Apps/macOS"):
+        if re.search(r"^\s*import\s+WaoTyping\b", path.read_text(encoding="utf-8"), re.M):
+            fail("typing-keyboard-only", f"{path.relative_to(ROOT)} imports WaoTyping; the Mac app has no keyboard")
+
 # Bridge.swift: each App Group file has exactly one writer. The app's DictationSession writes everything the app
 # shares; the keyboard's KeyboardModel writes only commands (`write(Command)`) and trips (`append`).
 APP_WRITER, KEYBOARD_WRITER, KEYBOARD_METHODS = "Apps/iOS/App/DictationSession.swift", "Apps/iOS/Keyboard/KeyboardModel.swift", {"write", "append"}
@@ -151,7 +166,7 @@ def emoji_system_not_forced() -> None:
 
 
 def main() -> int:
-    for rule in (keyboard_is_ui_only, bridge_has_one_writer_per_file, app_group_channels_are_fixed,
+    for rule in (keyboard_is_ui_only, mac_app_stands_alone, bridge_has_one_writer_per_file, app_group_channels_are_fixed,
                  no_weights_in_repo, readme_matches_pins, readme_paths_exist, emoji_system_not_forced):
         rule()
     for line in failures:

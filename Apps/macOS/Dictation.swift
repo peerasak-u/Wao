@@ -1,0 +1,233 @@
+import AppKit
+import KeyboardShortcuts
+import Observation
+import WaoCore
+import WaoInference
+
+extension KeyboardShortcuts.Name {
+    static let talk = Self("talk", initial: .init(.space, modifiers: [.option]))
+}
+
+/// Turns the talk key into text in the front app: feeds `TalkKeyMachine` and carries out its effects.
+@MainActor @Observable
+final class Dictation {
+    enum Status: Equatable {
+        case idle
+        case recording
+        case transcribing
+        /// Shown for a moment, then back to idle.
+        case notice(Notice)
+    }
+
+    enum Notice: Equatable {
+        case copied
+        case nothingHeard
+        case needsModel
+        case needsMicrophone
+        case failed(String)
+
+        var text: String {
+            switch self {
+            case .copied: "คัดลอกแล้ว กด ⌘V"
+            case .nothingHeard: "ไม่ได้ยินเสียงพูด"
+            case .needsModel: "ยังไม่มีโมเดล เลือกได้ในตั้งค่า"
+            case .needsMicrophone: "ต้องอนุญาตไมโครโฟนก่อน"
+            case .failed(let reason): reason
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .copied: "doc.on.clipboard"
+            case .nothingHeard: "ear"
+            case .needsModel: "square.and.arrow.down"
+            case .needsMicrophone: "mic.slash"
+            case .failed: "exclamationmark.triangle"
+            }
+        }
+    }
+
+    private(set) var status = Status.idle
+    /// The microphone's loudness while recording, 0...1.
+    private(set) var level: Float = 0
+
+    var activation: TalkActivation {
+        didSet {
+            UserDefaults.standard.set(activation.rawValue, forKey: Self.activationKey)
+            machine.activation = activation
+        }
+    }
+
+    var language: Language {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) }
+    }
+
+    /// Shorter than this is a slip of the key, not speech.
+    static let shortest = AudioFile.sampleRate / 4
+    private static let activationKey = "talkActivation"
+    private static let languageKey = "language"
+    private static let askedAccessibilityKey = "askedAccessibility"
+
+    @ObservationIgnored private var machine: TalkKeyMachine
+    @ObservationIgnored private let recorder = Recorder()
+    @ObservationIgnored private let transcriber: Transcriber
+    @ObservationIgnored private let library: ModelLibrary
+    @ObservationIgnored private var escape: Task<Void, Never>?
+    @ObservationIgnored private var clearNotice: Task<Void, Never>?
+    /// Asks the app to show settings, for a notice the user can only fix there.
+    @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
+
+    init(transcriber: Transcriber, library: ModelLibrary) {
+        self.transcriber = transcriber
+        self.library = library
+        let defaults = UserDefaults.standard
+        let activation = defaults.string(forKey: Self.activationKey).flatMap(TalkActivation.init) ?? .standard
+        self.activation = activation
+        language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
+        machine = TalkKeyMachine(activation: activation)
+        recorder.onLevel = { [weak self] level in
+            Task { @MainActor in self?.level = level }
+        }
+        KeyboardShortcuts.onKeyDown(for: .talk) { [weak self] in self?.handle(.keyDown(at: Date())) }
+        KeyboardShortcuts.onKeyUp(for: .talk) { [weak self] in self?.handle(.keyUp(at: Date())) }
+    }
+
+    var isRecording: Bool { status == .recording }
+
+    func handle(_ input: TalkInput) {
+        for effect in machine.handle(input) {
+            apply(effect)
+        }
+    }
+
+    private func apply(_ effect: TalkEffect) {
+        switch effect {
+        case .startRecording: start()
+        case .stopAndTranscribe: finish()
+        case .discardRecording:
+            _ = recorder.stop()
+            stopListeningForEscape()
+            level = 0
+            status = .idle
+        }
+    }
+
+    private func start() {
+        guard let source = library.ready else { return refuse(.needsModel, open: .models) }
+        switch Recorder.permission {
+        case .authorized: break
+        case .notDetermined:
+            Task { _ = await Recorder.requestPermission() }
+            return refuse(.needsMicrophone, open: nil)
+        default: return refuse(.needsMicrophone, open: .general)
+        }
+        askForAccessibilityOnce()
+        do {
+            try recorder.start()
+        } catch {
+            return refuse(.failed("เปิดไมโครโฟนไม่สำเร็จ: \(error.localizedDescription)"), open: nil)
+        }
+        clearNotice?.cancel()
+        status = .recording
+        listenForEscape()
+        Task { await transcriber.prepare(source) }
+    }
+
+    /// The machine has already started; it is told the recording never began.
+    private func refuse(_ notice: Notice, open pane: SettingsPane?) {
+        _ = machine.handle(.cancel)
+        show(notice)
+        if let pane { openSettings(pane) }
+    }
+
+    private func finish() {
+        let audio = recorder.stop()
+        stopListeningForEscape()
+        level = 0
+        guard audio.count >= Self.shortest, let source = library.ready else {
+            _ = machine.handle(.transcriptionFinished)
+            status = .idle
+            return
+        }
+        status = .transcribing
+        let language = language
+        Task {
+            let notice: Notice?
+            do {
+                let text = try await transcriber.transcribe(audio, with: source, language: language).text
+                if text.isEmpty {
+                    notice = .nothingHeard
+                } else {
+                    switch await Paster.deliver(text) {
+                    case .pasted: notice = nil
+                    case .copied: notice = .copied
+                    }
+                }
+            } catch {
+                notice = .failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)")
+            }
+            _ = machine.handle(.transcriptionFinished)
+            if let notice { show(notice) } else { status = .idle }
+        }
+    }
+
+    private func show(_ notice: Notice) {
+        status = .notice(notice)
+        clearNotice?.cancel()
+        clearNotice = Task {
+            try? await Task.sleep(for: .seconds(notice == .copied ? 3 : 2.5))
+            guard !Task.isCancelled, status == .notice(notice) else { return }
+            status = .idle
+        }
+    }
+
+    /// Esc belongs to the front app except while recording.
+    private func listenForEscape() {
+        escape?.cancel()
+        escape = Task { [weak self] in
+            for await event in KeyboardShortcuts.events(for: .init(.escape)) where event == .keyDown {
+                self?.handle(.cancel)
+            }
+        }
+    }
+
+    private func stopListeningForEscape() {
+        escape?.cancel()
+        escape = nil
+    }
+
+    /// Pasting needs Accessibility; the system asks once, at the first dictation, and settings can ask again.
+    private func askForAccessibilityOnce() {
+        let defaults = UserDefaults.standard
+        guard !Paster.isTrusted, !defaults.bool(forKey: Self.askedAccessibilityKey) else { return }
+        defaults.set(true, forKey: Self.askedAccessibilityKey)
+        Paster.askForAccessibility()
+    }
+}
+
+extension Language {
+    var title: String {
+        switch self {
+        case .thai: "ไทย"
+        case .thaiEnglishMix: "ไทยปนอังกฤษ"
+        }
+    }
+}
+
+extension TalkActivation {
+    var title: String {
+        switch self {
+        case .holdOrToggle: "กดค้างหรือแตะ"
+        case .pushToTalk: "กดค้างไว้ขณะพูด"
+        case .toggle: "แตะเพื่อเริ่มและหยุด"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .holdOrToggle: "กดค้างไว้แล้วปล่อยเมื่อพูดจบ หรือแตะครั้งเดียวแล้วแตะอีกครั้งเมื่อพูดจบ"
+        case .pushToTalk: "ฟังเฉพาะตอนกดปุ่มค้างไว้ ปล่อยแล้วถอดเสียงทันที"
+        case .toggle: "แตะครั้งแรกเริ่มฟัง แตะอีกครั้งเพื่อหยุดและถอดเสียง"
+        }
+    }
+}
