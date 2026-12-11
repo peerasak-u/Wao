@@ -15,35 +15,37 @@ struct GeneralPane: View {
 
     var body: some View {
         @Bindable var dictation = dictation
-        Form {
-            Section {
-                LabeledContent("ปุ่มพูด") {
+        VStack(alignment: .leading, spacing: 0) {
+            InkSection(note: "ระหว่างฟัง กด esc เพื่อยกเลิก") {
+                InkRow(title: "ปุ่มพูด") {
                     KeyboardShortcuts.Recorder(for: .talk)
                 }
-                Picker("วิธีกด", selection: $dictation.activation) {
-                    ForEach(TalkActivation.allCases, id: \.self) { Text($0.title).tag($0) }
+                InkRow(title: "วิธีกด", detail: dictation.activation.detail) {
+                    Picker("วิธีกด", selection: $dictation.activation) {
+                        ForEach(TalkActivation.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                Text(dictation.activation.detail)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Picker("ภาษาที่พูด", selection: $dictation.language) {
-                    ForEach(Language.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-            } footer: {
-                Text("ระหว่างฟัง กด esc เพื่อยกเลิก")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Section {
-                Toggle("เปิดเว่าเมื่อเข้าสู่ระบบ", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
-                if let loginError {
-                    Text(loginError).font(.callout).foregroundStyle(.red)
+                InkRow(title: "ภาษาที่พูด") {
+                    Picker("ภาษาที่พูด", selection: $dictation.language) {
+                        ForEach(Language.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
                 }
             }
 
-            Section("สิทธิ์") {
+            InkSection {
+                InkRow(title: "เปิดเว่าเมื่อเข้าสู่ระบบ") {
+                    Toggle("เปิดเว่าเมื่อเข้าสู่ระบบ", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
+                        .toggleStyle(InkSwitch())
+                        .labelsHidden()
+                }
+                if let loginError { InkNote(loginError, warning: true) }
+            }
+
+            InkSection(title: "สิทธิ์") {
                 Permission(
                     title: "ไมโครโฟน", detail: "ใช้ฟังเสียงพูดบนเครื่องนี้เท่านั้น",
                     granted: microphone == .authorized
@@ -66,7 +68,6 @@ struct GeneralPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
         .onReceive(poll) { _ in
             accessibility = Paster.isTrusted
             microphone = Recorder.permission
@@ -95,17 +96,11 @@ private struct Permission: View {
     let ask: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
+        InkRow(title: title, detail: detail) {
             if granted {
-                Label("อนุญาตแล้ว", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                GrantedMark()
             } else {
-                Button("อนุญาต…", action: ask)
+                PillButton(title: "อนุญาต…", action: ask)
             }
         }
     }

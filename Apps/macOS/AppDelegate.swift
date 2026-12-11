@@ -126,7 +126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let window = NSWindow(contentViewController: NSHostingController(rootView: root))
         window.title = "ตั้งค่าเว่า"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        window.toolbarStyle = .unified
+        // The canvas runs under the title bar; each pane shows its own title in ink instead.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.backgroundColor = Palette.Native.canvas
         window.setContentSize(NSSize(width: 760, height: 540))
         window.isReleasedWhenClosed = false
         window.center()

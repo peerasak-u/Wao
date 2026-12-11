@@ -8,48 +8,50 @@ struct AboutPane: View {
     private let notices = Notice.allCases.filter { $0 != .unicode }
 
     var body: some View {
-        Form {
-            Section {
+        VStack(alignment: .leading, spacing: 0) {
+            InkSection {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("เว่า").font(.title2.weight(.semibold))
+                    Text("เว่า").font(.ink(20, .semibold))
                     Text("ถอดเสียงพูดภาษาไทยเป็นข้อความบนเครื่องนี้ ไม่ส่งเสียงและข้อความออกนอกเครื่อง")
-                        .foregroundStyle(.secondary)
+                        .font(.ink(14))
+                        .foregroundStyle(Palette.secondary)
                     Text("เวอร์ชัน \(version)")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                        .font(.ink(13).monospacedDigit())
+                        .foregroundStyle(Palette.tertiary)
                 }
-                .padding(.vertical, 4)
-                Link("เว็บไซต์ wao.peerasak.com", destination: URL(string: "https://wao.peerasak.com")!)
-                Link("แจ้งปัญหาหรือเสนอไอเดียบน GitHub", destination: URL(string: "https://github.com/peerasak-u/Wao/issues")!)
+                .padding(.bottom, 8)
+                LinkRow(title: "เว็บไซต์ wao.peerasak.com", url: URL(string: "https://wao.peerasak.com")!)
+                LinkRow(title: "แจ้งปัญหาหรือเสนอไอเดียบน GitHub", url: URL(string: "https://github.com/peerasak-u/Wao/issues")!)
             }
 
-            Section("โมเดลถอดเสียง") {
+            InkSection(title: "โมเดลถอดเสียง") {
                 ForEach(SpeechModel.allCases, id: \.self) { model in
                     let credit = model.credit
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(credit.title).font(.headline)
-                        Text(credit.byline).font(.callout).foregroundStyle(.secondary)
-                        Text(credit.thanks).font(.callout)
-                        HStack(spacing: 12) {
-                            ForEach(credit.links, id: \.self) { link in
-                                Link(link.title, destination: link.url).font(.callout)
+                    InkRowBox {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(credit.title).font(.ink(15, .medium))
+                            Text(credit.byline).font(.ink(13)).foregroundStyle(Palette.tertiary)
+                            Text(credit.thanks).font(.ink(13)).foregroundStyle(Palette.secondary)
+                            HStack(spacing: 12) {
+                                ForEach(credit.links, id: \.self) { link in
+                                    Link(link.title, destination: link.url)
+                                        .font(.ink(13))
+                                        .underline()
+                                }
                             }
                         }
                     }
-                    .padding(.vertical, 2)
                 }
             }
 
-            Section("สัญญาอนุญาต") {
+            InkSection(title: "สัญญาอนุญาต") {
                 ForEach(notices, id: \.self) { notice in
-                    LabeledContent(notice.title) {
-                        Button("อ่าน") { reading = notice }
+                    InkRow(title: notice.title) {
+                        PillButton(title: "อ่าน") { reading = notice }
                     }
                 }
             }
         }
-        .formStyle(.grouped)
         .sheet(item: $reading) { notice in
             NoticeSheet(notice: notice)
         }
@@ -73,7 +75,7 @@ private struct NoticeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(notice.title).font(.title3.weight(.semibold))
+            Text(notice.title).font(.ink(20, .semibold))
             ScrollView {
                 Text(notice.text())
                     .font(.system(.callout, design: .monospaced))
@@ -88,5 +90,31 @@ private struct NoticeSheet: View {
         }
         .padding(20)
         .frame(width: 600, height: 480)
+        .foregroundStyle(Palette.ink)
+        .tint(Palette.ink)
+        .background(Palette.canvas)
+    }
+}
+
+/// A link as a row: its title, and an arrow out of the app.
+private struct LinkRow: View {
+    let title: String
+    let url: URL
+
+    var body: some View {
+        Link(destination: url) {
+            InkRowBox {
+                HStack {
+                    Text(title).font(.ink(15))
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.ink)
     }
 }

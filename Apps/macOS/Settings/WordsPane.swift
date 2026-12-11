@@ -13,20 +13,19 @@ struct WordsPane: View {
 
     var body: some View {
         @Bindable var vocabulary = vocabulary
-        Form {
-            Section {
-                LabeledContent("\(vocabulary.book.effectiveWords.count) คำ · เปิด \(enabledGroups) จาก \(vocabulary.book.groups.count) กลุ่ม") {
-                    HStack {
-                        Button("นำเข้า…") { importing = true }
+        VStack(alignment: .leading, spacing: 0) {
+            InkSection {
+                InkRow(title: "\(vocabulary.book.effectiveWords.count) คำ · เปิด \(enabledGroups) จาก \(vocabulary.book.groups.count) กลุ่ม") {
+                    HStack(spacing: 8) {
+                        PillButton(title: "นำเข้า…") { importing = true }
                             .disabled(vocabulary.book.groups.isEmpty)
-                        Button("กลุ่มใหม่…") { naming = true }
+                            .opacity(vocabulary.book.groups.isEmpty ? 0.35 : 1)
+                        PillButton(title: "กลุ่มใหม่…") { naming = true }
                     }
                 }
-                Text(note)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                InkNote(note)
                 if let error = vocabulary.error {
-                    Text(error).font(.callout).foregroundStyle(.red)
+                    InkNote(error, warning: true)
                 }
             }
             ForEach($vocabulary.book.groups) { $group in
@@ -37,7 +36,6 @@ struct WordsPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
         .alert("กลุ่มใหม่", isPresented: $naming) {
             TextField("ชื่อกลุ่ม", text: $newGroup)
             Button("เพิ่ม") {
@@ -70,29 +68,16 @@ private struct GroupSection: View {
     @State private var draft = ""
 
     var body: some View {
-        Section {
-            if !group.words.isEmpty {
-                Flow(spacing: 6) {
-                    ForEach(group.words, id: \.self) { word in
-                        Chip(word: word) { group.words.removeAll { $0 == word } }
-                    }
-                }
-                .padding(.vertical, 2)
-                .opacity(group.isEnabled ? 1 : 0.5)
-            }
-            TextField("เพิ่มคำ", text: $draft, prompt: Text("เพิ่มคำ คั่นหลายคำด้วยจุลภาค"))
-                .labelsHidden()
-                .onSubmit {
-                    add(draft)
-                    draft = ""
-                }
-        } header: {
-            HStack {
-                Toggle(group.name, isOn: $group.isEnabled)
-                    .toggleStyle(.checkbox)
-                    .font(.headline)
+        InkSection {
+            HStack(spacing: 10) {
+                Text(group.name).font(.ink(15, .semibold))
                 Spacer()
-                Text("\(group.words.count) คำ").foregroundStyle(.secondary)
+                Text("\(group.words.count) คำ")
+                    .font(.ink(13))
+                    .foregroundStyle(Palette.tertiary)
+                Toggle(group.name, isOn: $group.isEnabled)
+                    .toggleStyle(InkSwitch())
+                    .labelsHidden()
                 Menu {
                     Button("ลบกลุ่ม", role: .destructive, action: delete)
                 } label: {
@@ -101,6 +86,26 @@ private struct GroupSection: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
+            }
+            .padding(.bottom, 6)
+            InkRowBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !group.words.isEmpty {
+                        Flow(spacing: 6) {
+                            ForEach(group.words, id: \.self) { word in
+                                Chip(word: word) { group.words.removeAll { $0 == word } }
+                            }
+                        }
+                        .opacity(group.isEnabled ? 1 : 0.5)
+                    }
+                    TextField("เพิ่มคำ", text: $draft, prompt: Text("เพิ่มคำ คั่นหลายคำด้วยจุลภาค"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit {
+                            add(draft)
+                            draft = ""
+                        }
+                }
             }
         }
     }
@@ -112,18 +117,19 @@ private struct Chip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(word)
+            Text(word).font(.ink(14))
             Button(action: remove) {
                 Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.tertiary)
             .accessibilityLabel("ลบ \(word)")
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 6)
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
         .padding(.vertical, 3)
-        .background(.quaternary, in: Capsule())
+        .background(Palette.canvas, in: Capsule())
+        .overlay(Capsule().strokeBorder(Palette.tertiary, lineWidth: 1))
     }
 }
 
@@ -138,22 +144,24 @@ private struct ImportSheet: View {
     var body: some View {
         let preview = book.previewImport(text)
         VStack(alignment: .leading, spacing: 12) {
-            Text("นำเข้าคำ").font(.title3.weight(.semibold))
+            Text("นำเข้าคำ").font(.ink(20, .semibold))
             Text("วางคำทีละบรรทัด หรือคั่นด้วยจุลภาค บรรทัดที่ขึ้นต้นด้วย # จะถูกข้าม")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(.ink(13))
+                .foregroundStyle(Palette.tertiary)
             TextEditor(text: $text)
-                .font(.body)
+                .font(.ink(14))
+                .scrollContentBackground(.hidden)
+                .padding(8)
                 .frame(minHeight: 180)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                .card()
             Picker("เพิ่มลงในกลุ่ม", selection: $target) {
                 ForEach(book.groups) { Text($0.name).tag(Optional($0.id)) }
             }
             HStack {
                 Button("เลือกไฟล์…") { choosingFile = true }
                 Text("เพิ่ม \(preview.added.count) คำ · ซ้ำ \(preview.duplicates.count) คำ")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                    .font(.ink(13).monospacedDigit())
+                    .foregroundStyle(Palette.tertiary)
                 Spacer()
                 Button("ยกเลิก", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -167,6 +175,10 @@ private struct ImportSheet: View {
         }
         .padding(20)
         .frame(width: 460)
+        .font(.ink(14))
+        .foregroundStyle(Palette.ink)
+        .tint(Palette.ink)
+        .background(Palette.canvas)
         .onAppear { target = book.groups.first?.id }
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.plainText]) { result in
             guard let url = try? result.get() else { return }
