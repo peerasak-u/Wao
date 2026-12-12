@@ -44,9 +44,9 @@ struct CLIRunner: CLITransport {
 actor LoginShell {
     static let shared = LoginShell()
 
-    /// Where installers put CLIs, for a login shell that does not set PATH (it is set in .zshrc, say).
+    /// Where installers put CLIs, for a shell that fails or prints no PATH.
     private static let fallbacks = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "~/.npm-global/bin", "~/.bun/bin",
-                                    "~/.claude/local"].map { NSString(string: $0).expandingTildeInPath }
+                                    "~/.claude/local", "~/.antigravity/antigravity/bin"].map { NSString(string: $0).expandingTildeInPath }
 
     private var path: [String]?
 
@@ -78,9 +78,10 @@ actor LoginShell {
         directories.lazy.map { "\($0)/\(binary)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    /// `/bin/zsh -lc` takes about 20 ms; a shell profile that hangs gets two seconds.
+    /// Interactive as well as login, so .zshrc runs: that is where Antigravity's installer, nvm and mise put their PATH.
+    /// It takes about 50 ms; a profile that hangs gets two seconds.
     private static func askLoginShell() async -> [String] {
-        guard let child = try? Child(path: "/bin/zsh", arguments: ["-lc", #"print -r -- "$PATH""#],
+        guard let child = try? Child(path: "/bin/zsh", arguments: ["-ilc", #"print -r -- "$PATH""#],
                                      environment: ["HOME": NSHomeDirectory(), "USER": NSUserName()], stdin: nil)
         else { return [] }
         let stop = Task {
