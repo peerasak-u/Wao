@@ -84,7 +84,9 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
   beside ปุ่มพูด under ปุ่มลัด and can be anything the talk key can, such as fn ⇧, but not the same key. With fn
   to talk and fn ⇧ to polish, pressing ⇧ after fn drops the fn recording and starts a polished one. The talk key
   stays as heard, unless เรียบเรียงทุกครั้ง swaps the two keys. Esc while it works pastes what you said at once. A slow or
-  failed answer pastes what you said and says why.
+  failed answer pastes what you said and says why. Each model uses the built-in prompt, มาตรฐาน, until you pick one of your
+  own: แก้ prompt… starts one from มาตรฐาน's text. Your words are still added, and an answer that moves, drops or adds
+  words still pastes what you said.
 - **The menu bar menu** says whether the model is ready and opens each pane of settings directly: ทั่วไป,
   ปุ่มลัด, ไมโครโฟน, โมเดล, คำของฉัน, เรียบเรียง and เกี่ยวกับเว่า.
 - **The microphone** is the first connected one in the list under ไมโครโฟน in its settings. Drag a row, or use its
