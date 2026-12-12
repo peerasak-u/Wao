@@ -11,20 +11,21 @@ extension Set<Modifier> {
     }
 }
 
-/// Watches every app's key events for a modifier-only talk key, such as fn, which a hot key cannot be.
+/// Watches every app's key events for the talk keys made of modifiers, such as fn, which a hot key cannot be.
 @MainActor
 final class ChordMonitor {
-    /// nil stops watching.
-    var chord: Set<Modifier>? {
-        didSet {
-            guard chord != oldValue else { return }
-            detector = chord.map(ModifierChordDetector.init)
+    /// Empty stops watching.
+    var chords: [TalkKey: Set<Modifier>] {
+        get { watched.chords }
+        set {
+            guard newValue != watched.chords else { return }
+            watched = TalkChords(newValue)
             install()
         }
     }
 
-    var onEvent: (ChordEvent) -> Void = { _ in }
-    private var detector: ModifierChordDetector?
+    var onInput: (TalkInput) -> Void = { _ in }
+    private var watched = TalkChords([:])
     private var monitors: [Any] = []
     private var trustPoll: Timer?
 
@@ -35,7 +36,7 @@ final class ChordMonitor {
         monitors = []
         trustPoll?.invalidate()
         trustPoll = nil
-        guard chord != nil else { return }
+        guard !chords.isEmpty else { return }
         let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
@@ -58,11 +59,11 @@ final class ChordMonitor {
     }
 
     private func handle(_ event: NSEvent) {
-        let result = switch event.type {
-        case .flagsChanged: detector?.flagsChanged(keyCode: event.keyCode, modifiers: Set(event.modifierFlags))
-        case .keyDown: detector?.keyDown()
-        default: ChordEvent?.none
+        let inputs = switch event.type {
+        case .flagsChanged: watched.flagsChanged(keyCode: event.keyCode, modifiers: Set(event.modifierFlags), at: Date())
+        case .keyDown: watched.keyDown(at: Date())
+        default: [TalkInput]()
         }
-        if let result { onEvent(result) }
+        inputs.forEach(onInput)
     }
 }

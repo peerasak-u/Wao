@@ -4,24 +4,25 @@ import KeyboardShortcuts
 import SwiftUI
 import WaoCore
 
-/// ปุ่มพูด: one recorder for fn, modifiers pressed together such as fn ⌃, and ordinary shortcuts.
+/// A talk key's recorder: fn, modifiers pressed together such as fn ⌃, or an ordinary shortcut.
 struct TalkKeyRow: View {
+    let key: TalkKey
+    var detail: String?
     @Environment(Dictation.self) private var dictation
     @State private var monitor: Any?
     @State private var capture = TalkKeyCapture()
     @State private var refusal: String?
 
     var body: some View {
-        InkRow(title: "ปุ่มพูด") {
-            PillButton(title: monitor == nil ? dictation.talkKeyTitle : "กดปุ่มที่ต้องการ…", prominent: monitor != nil) {
+        InkRow(title: key.title, detail: detail) {
+            PillButton(title: monitor == nil ? dictation.title(of: key) : "กดปุ่มที่ต้องการ…", prominent: monitor != nil) {
                 if monitor == nil { start() } else { stop() }
             }
+            // The other key's recorder has the keys.
+            .disabled(dictation.keysPaused && monitor == nil)
         }
         .onDisappear(perform: stop)
         if let refusal { InkNote(refusal, warning: true) }
-        if case .modifiers(let chord) = dictation.binding, chord.contains(.fn) {
-            InkNote("ถ้ากด 🌐 แล้วเปลี่ยนภาษา ให้ตั้ง “กดปุ่ม 🌐 เพื่อ” เป็น “ไม่ต้องทำอะไร” ในการตั้งค่าระบบ › แป้นพิมพ์ แล้วเปลี่ยนภาษาด้วย ⌃Space")
-        }
     }
 
     /// Keys go to the recorder, not to dictation or the window, until a key is set or Esc.
@@ -57,32 +58,41 @@ struct TalkKeyRow: View {
                 refusal = "ปุ่มเดียวใช้ได้เฉพาะ fn ลองกดคู่กับปุ่มอื่น"
                 return
             }
-            dictation.binding = .modifiers(chord)
+            guard dictation.bindings[key.other] != .modifiers(chord) else {
+                refusal = takenByOther
+                return
+            }
+            dictation.bindings[key] = .modifiers(chord)
             refusal = nil
             stop()
         case .key:
             guard !event.isARepeat, let shortcut = KeyboardShortcuts.Shortcut(event: event) else { return }
-            if let reason = Self.refusal(of: shortcut, event: event) {
+            if let reason = refusal(of: shortcut, event: event) {
                 refusal = reason
                 return
             }
-            KeyboardShortcuts.setShortcut(shortcut, for: .talk)
-            dictation.binding = .shortcut
+            KeyboardShortcuts.setShortcut(shortcut, for: key.shortcutName)
+            dictation.bindings[key] = .shortcut
             refusal = nil
             stop()
         }
     }
 
+    private var takenByOther: String { "ปุ่มนี้เป็น\(key.other.title)อยู่แล้ว" }
+
     private static let functionKeys: Set<NSEvent.SpecialKey> = [
         .f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8, .f9, .f10, .f11, .f12, .f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20,
     ]
 
-    private static func refusal(of shortcut: KeyboardShortcuts.Shortcut, event: NSEvent) -> String? {
+    private func refusal(of shortcut: KeyboardShortcuts.Shortcut, event: NSEvent) -> String? {
         // A letter with only ⇧ is a capital, and would open the microphone mid-word.
-        if shortcut.modifiers.subtracting(.shift).isEmpty, !(event.specialKey.map(functionKeys.contains) ?? false) {
+        if shortcut.modifiers.subtracting(.shift).isEmpty, !(event.specialKey.map(Self.functionKeys.contains) ?? false) {
             return "กดคู่กับ ⌃ ⌥ หรือ ⌘ หรือใช้ fn"
         }
-        if shortcut == KeyboardShortcuts.getShortcut(for: .polish) { return "ปุ่มนี้เป็นปุ่มเรียบเรียงอยู่แล้ว" }
+        let other = key.other
+        if dictation.bindings[other] == .shortcut, shortcut == KeyboardShortcuts.getShortcut(for: other.shortcutName) {
+            return takenByOther
+        }
         if shortcut.isTakenBySystem { return "macOS ใช้ปุ่มนี้อยู่แล้ว" }
         return nil
     }

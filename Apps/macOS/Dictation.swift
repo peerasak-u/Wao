@@ -5,9 +5,33 @@ import WaoCore
 import WaoInference
 
 extension KeyboardShortcuts.Name {
-    /// The talk key when `Dictation.binding` is `.shortcut`. No initial key: a new install starts on fn, and one from
-    /// before has ⌥Space stored already.
+    /// The talk key when its binding is `.shortcut`. No initial key: a new install starts on fn, and one from before
+    /// has ⌥Space stored already.
     static let talk = Self("talk")
+}
+
+extension TalkKey {
+    /// The key's ordinary shortcut, used when its binding is `.shortcut`.
+    var shortcutName: KeyboardShortcuts.Name {
+        switch self {
+        case .main: .talk
+        case .second: .polish
+        }
+    }
+
+    fileprivate var bindingDefaultsKey: String {
+        switch self {
+        case .main: "talkBinding"
+        case .second: "polishBinding"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .main: "ปุ่มพูด"
+        case .second: "ปุ่มเรียบเรียง"
+        }
+    }
 }
 
 /// Turns the talk key into text in the front app: feeds `TalkKeyMachine` and carries out its effects.
@@ -72,16 +96,18 @@ final class Dictation {
         }
     }
 
-    var binding: TalkBinding {
+    var bindings: TalkBindings {
         didSet {
-            UserDefaults.standard.set(try? JSONEncoder().encode(binding), forKey: Self.bindingKey)
-            listenForTalkKey()
+            for key in TalkKey.allCases {
+                UserDefaults.standard.set(try? JSONEncoder().encode(bindings[key]), forKey: key.bindingDefaultsKey)
+            }
+            listenForTalkKeys()
         }
     }
 
     /// While settings records a new talk key, neither key starts dictation.
     var keysPaused = false {
-        didSet { listenForTalkKey() }
+        didSet { listenForTalkKeys() }
     }
 
     var language: Language {
@@ -95,7 +121,6 @@ final class Dictation {
     /// recording each time would keep the CPU busy and delay the final transcription.
     static let previewWindowSeconds = 6.0
     private static let activationKey = "talkActivation"
-    private static let bindingKey = "talkBinding"
     private static let languageKey = "language"
     private static let askedAccessibilityKey = "askedAccessibility"
 
@@ -121,53 +146,42 @@ final class Dictation {
         self.microphones = microphones
         self.polisher = polisher
         let defaults = UserDefaults.standard
-        binding = TalkBinding.stored(defaults.data(forKey: Self.bindingKey),
-                                     hasStoredShortcut: KeyboardShortcuts.storedNames.contains(.talk))
+        bindings = TalkBindings.stored({ defaults.data(forKey: $0.bindingDefaultsKey) },
+                                       hasStoredTalkShortcut: KeyboardShortcuts.storedNames.contains(.talk))
         let activation = defaults.string(forKey: Self.activationKey).flatMap(TalkActivation.init) ?? .standard
         self.activation = activation
         language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
         machine = TalkKeyMachine(activation: activation, polishOnMainKey: polisher.settings.alwaysPolish)
         listen(to: recorder)
-        for (name, key) in [(KeyboardShortcuts.Name.talk, TalkKey.main), (.polish, .second)] {
-            KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.handle(.keyDown(key, at: Date())) }
-            KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.handle(.keyUp(key, at: Date())) }
+        for key in TalkKey.allCases {
+            KeyboardShortcuts.onKeyDown(for: key.shortcutName) { [weak self] in self?.handle(.keyDown(key, at: Date())) }
+            KeyboardShortcuts.onKeyUp(for: key.shortcutName) { [weak self] in self?.handle(.keyUp(key, at: Date())) }
         }
         polisher.onAlwaysPolishChange = { [weak self] in self?.machine.polishOnMainKey = $0 }
-        chordMonitor.onEvent = { [weak self] event in
-            switch event {
-            case .down: self?.handle(.keyDown(.main, at: Date()))
-            case .up: self?.handle(.keyUp(.main, at: Date()))
-            case .cancel: self?.handle(.pressedWithOtherKey(.main))
+        chordMonitor.onInput = { [weak self] in self?.handle($0) }
+        listenForTalkKeys()
+    }
+
+    /// The key as settings shows it.
+    func title(of key: TalkKey) -> String {
+        switch bindings[key] {
+        case .modifiers(let chord): Modifier.title(chord)
+        case .shortcut: KeyboardShortcuts.getShortcut(for: key.shortcutName)?.description ?? "ไม่ได้ตั้ง"
+        }
+    }
+
+    private func listenForTalkKeys() {
+        let chords = keysPaused ? [:] : bindings.chords
+        chordMonitor.chords = chords
+        for key in TalkKey.allCases {
+            if !keysPaused, bindings[key] == .shortcut {
+                KeyboardShortcuts.enable(key.shortcutName)
+            } else {
+                KeyboardShortcuts.disable(key.shortcutName)
             }
         }
-        listenForTalkKey()
-    }
-
-    /// The talk key, as settings shows it.
-    var talkKeyTitle: String {
-        switch binding {
-        case .modifiers(let chord): Modifier.title(chord)
-        case .shortcut: KeyboardShortcuts.getShortcut(for: .talk)?.description ?? "ไม่ได้ตั้ง"
-        }
-    }
-
-    private func listenForTalkKey() {
-        if keysPaused {
-            chordMonitor.chord = nil
-            KeyboardShortcuts.disable(.talk, .polish)
-            return
-        }
-        KeyboardShortcuts.enable(.polish)
-        switch binding {
-        case .modifiers(let chord):
-            chordMonitor.chord = chord
-            KeyboardShortcuts.disable(.talk)
-            // Without Accessibility a modifier key is never heard, so the dictation that would ask can never come.
-            askForAccessibilityOnce()
-        case .shortcut:
-            chordMonitor.chord = nil
-            KeyboardShortcuts.enable(.talk)
-        }
+        // Without Accessibility a modifier key is never heard, so the dictation that would ask can never come.
+        if !chords.isEmpty { askForAccessibilityOnce() }
     }
 
     var isRecording: Bool { status == .recording }

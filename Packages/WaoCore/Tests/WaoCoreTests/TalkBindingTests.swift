@@ -22,15 +22,75 @@ final class TalkBindingTests: XCTestCase {
         XCTAssertEqual(Modifier.title([.command, .option, .control]), "⌃⌥⌘")
     }
 
-    func testAFreshInstallGetsFnAndAnOlderOneKeepsItsShortcut() {
-        XCTAssertEqual(TalkBinding.stored(nil, hasStoredShortcut: false), .standard)
-        XCTAssertEqual(TalkBinding.stored(nil, hasStoredShortcut: true), .shortcut)
+    func testAFreshInstallTalksOnFnAndAnOlderOneKeepsItsShortcut() {
+        XCTAssertEqual(TalkBindings.stored({ _ in nil }, hasStoredTalkShortcut: false), TalkBindings(main: .standard, second: .shortcut))
+        XCTAssertEqual(TalkBindings.stored({ _ in nil }, hasStoredTalkShortcut: true), TalkBindings(main: .shortcut, second: .shortcut))
         for binding in [TalkBinding.shortcut, .modifiers([.fn, .shift])] {
             let data = try? JSONEncoder().encode(binding)
-            XCTAssertEqual(TalkBinding.stored(data, hasStoredShortcut: true), binding)
-            XCTAssertEqual(TalkBinding.stored(data, hasStoredShortcut: false), binding)
+            for hasShortcut in [true, false] {
+                XCTAssertEqual(TalkBindings.stored({ _ in data }, hasStoredTalkShortcut: hasShortcut), TalkBindings(main: binding, second: binding))
+            }
         }
-        XCTAssertEqual(TalkBinding.stored(Data("{".utf8), hasStoredShortcut: false), .standard, "unreadable")
+        XCTAssertEqual(TalkBindings.stored({ _ in Data("{".utf8) }, hasStoredTalkShortcut: false), TalkBindings(main: .standard, second: .shortcut),
+                       "unreadable")
+    }
+
+    func testEachKeyIsSetOnItsOwn() {
+        var bindings = TalkBindings(main: .standard, second: .shortcut)
+        bindings[.second] = .modifiers([.fn, .shift])
+        XCTAssertEqual(bindings, TalkBindings(main: .modifiers([.fn]), second: .modifiers([.fn, .shift])))
+        XCTAssertEqual(bindings.chords, [.main: [.fn], .second: [.fn, .shift]])
+        bindings[.main] = .shortcut
+        XCTAssertEqual(bindings.chords, [.second: [.fn, .shift]])
+    }
+}
+
+final class TalkChordsTests: XCTestCase {
+    private static let shift: UInt16 = 56, fn = Modifier.fnKeyCode
+    private let now = Date(timeIntervalSinceReferenceDate: 0)
+
+    /// One flags-changed event per entry, as in `ModifierChordDetectorTests`; nil is a key going down.
+    private func inputs(_ chords: [TalkKey: Set<Modifier>], _ steps: [(UInt16, Set<Modifier>)?]) -> [[TalkInput]] {
+        var watched = TalkChords(chords)
+        return steps.map { step in
+            guard let (keyCode, modifiers) = step else { return watched.keyDown(at: now) }
+            return watched.flagsChanged(keyCode: keyCode, modifiers: modifiers, at: now)
+        }
+    }
+
+    func testShiftJoiningFnDropsTheTalkRecordingBeforeThePolishOneStarts() {
+        let steps = inputs([.main: [.fn], .second: [.fn, .shift]],
+                           [(Self.fn, [.fn]), (Self.shift, [.fn, .shift]), (Self.shift, [.fn]), (Self.fn, [])])
+        XCTAssertEqual(steps, [[.keyDown(.main, at: now)],
+                               [.pressedWithOtherKey(.main), .keyDown(.second, at: now)],
+                               [.keyUp(.second, at: now)],
+                               []])
+
+        var machine = TalkKeyMachine(activation: .pushToTalk)
+        let effects = steps.prefix(2).map { $0.flatMap { machine.handle($0) } }
+        XCTAssertEqual(effects, [[.startRecording], [.discardRecording, .startRecording]])
+        XCTAssertTrue(machine.willPolish, "the recording that goes on is the polish key's")
+        XCTAssertEqual(steps[2].flatMap { machine.handle($0) }, [.stopAndTranscribe])
+    }
+
+    func testTheEndComesFirstWhicheverKeyIsTheBiggerChord() {
+        let steps = inputs([.main: [.fn, .shift], .second: [.fn]], [(Self.fn, [.fn]), (Self.shift, [.fn, .shift])])
+        XCTAssertEqual(steps, [[.keyDown(.second, at: now)], [.pressedWithOtherKey(.second), .keyDown(.main, at: now)]])
+    }
+
+    func testShiftThenFnStartsOnlyThePolishKey() {
+        let steps = inputs([.main: [.fn], .second: [.fn, .shift]],
+                           [(Self.shift, [.shift]), (Self.fn, [.fn, .shift]), (Self.fn, [.shift]), (Self.shift, [])])
+        XCTAssertEqual(steps, [[], [.keyDown(.second, at: now)], [.keyUp(.second, at: now)], []])
+    }
+
+    func testAKeyDuringAChordCancelsOnlyTheKeyThatIsDown() {
+        let steps = inputs([.main: [.fn], .second: [.fn, .shift]], [(Self.fn, [.fn]), nil, (Self.fn, [])])
+        XCTAssertEqual(steps, [[.keyDown(.main, at: now)], [.pressedWithOtherKey(.main)], []])
+    }
+
+    func testNoChordsHearNothing() {
+        XCTAssertEqual(inputs([:], [(Self.fn, [.fn]), nil, (Self.fn, [])]), [[], [], []])
     }
 }
 

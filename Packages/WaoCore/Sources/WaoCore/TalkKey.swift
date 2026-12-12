@@ -13,9 +13,16 @@ public enum TalkActivation: String, CaseIterable, Codable, Sendable {
 }
 
 /// The two global keys. Which of them polishes depends on `TalkKeyMachine.polishOnMainKey`.
-public enum TalkKey: Sendable, Equatable {
+public enum TalkKey: CaseIterable, Hashable, Sendable {
     case main
     case second
+
+    public var other: TalkKey {
+        switch self {
+        case .main: .second
+        case .second: .main
+        }
+    }
 }
 
 public enum TalkInput: Equatable, Sendable {

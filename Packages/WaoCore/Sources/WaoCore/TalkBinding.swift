@@ -29,7 +29,7 @@ public enum Modifier: String, CaseIterable, Codable, Sendable {
     public static let fnKeyCode: UInt16 = 63
 }
 
-/// What the Mac's talk key is.
+/// What one of the Mac's talk keys is.
 public enum TalkBinding: Codable, Equatable, Sendable {
     /// Modifiers pressed and released on their own, watched by the app.
     case modifiers(Set<Modifier>)
@@ -42,11 +42,49 @@ public enum TalkBinding: Codable, Equatable, Sendable {
     public static func accepts(_ chord: Set<Modifier>) -> Bool {
         chord.contains(.fn) || chord.count >= 2
     }
+}
 
-    /// `hasStoredShortcut`: an install from before modifier keys has ⌥Space or the user's own key stored, and keeps it.
-    public static func stored(_ data: Data?, hasStoredShortcut: Bool) -> TalkBinding {
-        if let data, let binding = try? JSONDecoder().decode(TalkBinding.self, from: data) { return binding }
-        return hasStoredShortcut ? .shortcut : .standard
+/// What each talk key is.
+public struct TalkBindings: Equatable, Sendable {
+    public var main: TalkBinding
+    public var second: TalkBinding
+
+    public init(main: TalkBinding, second: TalkBinding) {
+        self.main = main
+        self.second = second
+    }
+
+    public subscript(key: TalkKey) -> TalkBinding {
+        get {
+            switch key {
+            case .main: main
+            case .second: second
+            }
+        }
+        set {
+            switch key {
+            case .main: main = newValue
+            case .second: second = newValue
+            }
+        }
+    }
+
+    /// The keys made of modifiers alone, which the app watches itself.
+    public var chords: [TalkKey: Set<Modifier>] {
+        TalkKey.allCases.reduce(into: [:]) { chords, key in
+            if case .modifiers(let chord) = self[key] { chords[key] = chord }
+        }
+    }
+
+    /// `stored`: each key's saved binding. With none saved, the main key is fn, unless `hasStoredTalkShortcut`: an
+    /// install from before modifier keys has ⌥Space or the user's own key stored, and keeps it. The second key had
+    /// ⌥⇧Space from the start and keeps that.
+    public static func stored(_ stored: (TalkKey) -> Data?, hasStoredTalkShortcut: Bool) -> TalkBindings {
+        func decoded(_ key: TalkKey) -> TalkBinding? {
+            stored(key).flatMap { try? JSONDecoder().decode(TalkBinding.self, from: $0) }
+        }
+        return TalkBindings(main: decoded(.main) ?? (hasStoredTalkShortcut ? .shortcut : .standard),
+                            second: decoded(.second) ?? .shortcut)
     }
 }
 
@@ -113,6 +151,47 @@ public struct ModifierChordDetector: Sendable {
         guard case .down = state else { return nil }
         state = .spoiled
         return .cancel
+    }
+}
+
+/// Every talk key made of modifiers, watched together. Within one event, a press that ends comes before one that
+/// starts: with fn to talk and fn ⇧ to polish, ⇧ joining must drop the fn recording before the fn ⇧ one begins, or
+/// the machine would read fn ⇧ as polishing the fn recording it is about to discard.
+public struct TalkChords: Sendable {
+    private var detectors: [TalkKey: ModifierChordDetector]
+
+    public init(_ chords: [TalkKey: Set<Modifier>]) {
+        detectors = chords.mapValues(ModifierChordDetector.init)
+    }
+
+    public var chords: [TalkKey: Set<Modifier>] { detectors.mapValues(\.chord) }
+
+    public mutating func flagsChanged(keyCode: UInt16, modifiers: Set<Modifier>, at date: Date) -> [TalkInput] {
+        feed(at: date) { $0.flagsChanged(keyCode: keyCode, modifiers: modifiers) }
+    }
+
+    public mutating func keyDown(at date: Date) -> [TalkInput] {
+        feed(at: date) { $0.keyDown() }
+    }
+
+    private mutating func feed(at date: Date, _ event: (inout ModifierChordDetector) -> ChordEvent?) -> [TalkInput] {
+        let inputs = TalkKey.allCases.compactMap { key -> TalkInput? in
+            guard var detector = detectors[key] else { return nil }
+            defer { detectors[key] = detector }
+            return switch event(&detector) {
+            case .down: .keyDown(key, at: date)
+            case .up: .keyUp(key, at: date)
+            case .cancel: .pressedWithOtherKey(key)
+            case nil: nil
+            }
+        }
+        return inputs.filter { !$0.isKeyDown } + inputs.filter(\.isKeyDown)
+    }
+}
+
+private extension TalkInput {
+    var isKeyDown: Bool {
+        if case .keyDown = self { true } else { false }
     }
 }
 
