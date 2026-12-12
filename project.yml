@@ -140,8 +140,8 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
         # The Mac app versions apart from the iPhone app. Sparkle compares CFBundleVersion, so every release bumps it.
-        MARKETING_VERSION: 0.2.0
-        CURRENT_PROJECT_VERSION: 4
+        MARKETING_VERSION: 0.3.0
+        CURRENT_PROJECT_VERSION: 5
         # The vendored ONNX Runtime and Typhoon engines have no x86_64 slice for macOS.
         ARCHS: arm64
         WAO_DISPLAY_NAME: เว่า
