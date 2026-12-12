@@ -6,14 +6,21 @@ import WaoCore
 /// keeps focus throughout.
 @MainActor
 final class Overlay {
-    private let panel: NSPanel
+    /// Made anew each time the pill appears. A panel kept for the app's life can end up on one Space only, despite
+    /// `.canJoinAllSpaces` (seen after the displays slept and woke), and then never shows on any other.
+    private var panel: NSPanel?
     private let dictation: Dictation
     private static let size = NSSize(width: 440, height: 160)
 
     init(dictation: Dictation) {
         self.dictation = dictation
-        panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size),
-                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        follow()
+    }
+
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
         panel.level = .statusBar
         panel.backgroundColor = .clear
@@ -24,7 +31,7 @@ final class Overlay {
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = NSHostingView(rootView: OverlayView(dictation: dictation))
-        follow()
+        return panel
     }
 
     /// Shows the panel whenever there is something to show, on the screen the pointer is on.
@@ -40,15 +47,20 @@ final class Overlay {
     }
 
     private func update() {
-        guard dictation.status != .idle else { return panel.orderOut(nil) }
-        if !panel.isVisible {
-            let mouse = NSEvent.mouseLocation
-            let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-            if let frame = screen?.visibleFrame {
-                panel.setFrameOrigin(NSPoint(x: frame.midX - Self.size.width / 2, y: frame.minY + 40))
-            }
+        guard dictation.status != .idle else {
+            panel?.orderOut(nil)
+            panel = nil
+            return
+        }
+        if let panel { return panel.orderFrontRegardless() }
+        let panel = makePanel()
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        if let frame = screen?.visibleFrame {
+            panel.setFrameOrigin(NSPoint(x: frame.midX - Self.size.width / 2, y: frame.minY + 40))
         }
         panel.orderFrontRegardless()
+        self.panel = panel
     }
 }
 
