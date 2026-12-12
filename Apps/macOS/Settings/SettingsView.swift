@@ -35,7 +35,7 @@ struct SettingsView: View {
         }
         .foregroundStyle(Palette.ink)
         .tint(Palette.ink)
-        .frame(minWidth: 680, minHeight: 460)
+        .frame(minWidth: 900, minHeight: 460)
     }
 
     private var page: some View {
