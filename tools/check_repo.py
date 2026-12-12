@@ -80,6 +80,20 @@ def mac_app_stands_alone() -> None:
     if newest and (not download or download.group(1) != newest.group(1)):
         fail("mac-download", "site/public/_redirects must send /mac/download to the appcast's newest DMG; tools/release_mac.sh writes both")
 
+
+# MIT and its kin require the notice to ship with every copy: each package WaoMac links shows its licence in About.
+def mac_packages_are_credited() -> None:
+    linked = set(re.findall(r"^      - package: (\w+)$", target_block(read("project.yml"), "WaoMac"), re.M)) - {"WaoCore"}
+    listed = set(re.findall(r'\.package\(name: "(\w+)"', read("Apps/macOS/Settings/Licence.swift")))
+    for name in sorted(linked - listed):
+        fail("mac-licences", f"WaoMac links {name} but Apps/macOS/Settings/Licence.swift does not list its licence")
+    for name in sorted(listed - linked):
+        fail("mac-licences", f"Apps/macOS/Settings/Licence.swift lists {name}, which WaoMac no longer links")
+    for name in sorted(linked | listed):
+        if not (ROOT / f"Apps/macOS/Licences/{name}-LICENSE.txt").is_file():
+            fail("mac-licences", f"Apps/macOS/Licences/{name}-LICENSE.txt is missing; copy it from the pinned version")
+
+
 # Bridge.swift: each App Group file has exactly one writer. The app's DictationSession writes everything the app
 # shares; the keyboard's KeyboardModel writes only commands (`write(Command)`) and trips (`append`).
 APP_WRITER, KEYBOARD_WRITER, KEYBOARD_METHODS = "Apps/iOS/App/DictationSession.swift", "Apps/iOS/Keyboard/KeyboardModel.swift", {"write", "append"}
@@ -176,8 +190,8 @@ def emoji_system_not_forced() -> None:
 
 
 def main() -> int:
-    for rule in (keyboard_is_ui_only, mac_app_stands_alone, bridge_has_one_writer_per_file, app_group_channels_are_fixed,
-                 no_weights_in_repo, readme_matches_pins, readme_paths_exist, emoji_system_not_forced):
+    for rule in (keyboard_is_ui_only, mac_app_stands_alone, mac_packages_are_credited, bridge_has_one_writer_per_file,
+                 app_group_channels_are_fixed, no_weights_in_repo, readme_matches_pins, readme_paths_exist, emoji_system_not_forced):
         rule()
     for line in failures:
         print(line)
