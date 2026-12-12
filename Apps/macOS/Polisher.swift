@@ -21,36 +21,22 @@ final class Polisher {
             guard settings != oldValue else { return }
             if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
             onAlwaysPolishChange(settings.alwaysPolish)
-            if settings.provider != oldValue.provider { trial = nil }
+            if settings.provider != oldValue.provider || settings.programs != oldValue.programs { trial = nil }
         }
     }
 
-    /// The chosen API service's key, kept in the Keychain; "" when there is none.
-    var apiKey: String {
-        get { settings.provider.map { keys[$0] ?? "" } ?? "" }
-        set {
-            guard let provider = settings.provider else { return }
-            let key = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            keys[provider] = key
-            PolishKeychain.setKey(key, for: provider)
-            trial = nil
-            Task { await refreshReadiness() }
-        }
-    }
-
-    var model: String {
-        get { settings.provider.map { settings.model(for: $0) } ?? "" }
-        set { if let provider = settings.provider { settings.setModel(newValue, for: provider) } }
-    }
-
-    private(set) var readiness = PolishReadiness.needsProvider
+    /// What the last check found, per service; missing until the first check answers.
+    private(set) var statuses: [PolishProvider: ServiceStatus] = [:]
+    private(set) var checkedAt: Date?
+    private(set) var isChecking = false
     private(set) var trial: Trial?
+    @ObservationIgnored private var round = 0
 
     /// A service is chosen and, if it takes a key, the key is in. A missing or logged-out CLI is found at call time
     /// and says so in its notice.
     var isReady: Bool {
         guard let provider = settings.provider else { return false }
-        if case .api = provider.spec.transport { return !apiKey.isEmpty }
+        if case .api = provider.spec.transport { return !key(for: provider).isEmpty }
         return true
     }
 
@@ -58,7 +44,6 @@ final class Polisher {
     @ObservationIgnored var onAlwaysPolishChange: (Bool) -> Void = { _ in }
     private var keys: [PolishProvider: String] = [:]
     @ObservationIgnored private let words: () -> [String]
-    @ObservationIgnored private let cli = CLIRunner()
     private static let settingsKey = "polishSettings"
     static let sample = "ข้อหนึ่งกินข้าวข้อสองกินยาข้อสามกินน้ำ"
 
@@ -69,6 +54,27 @@ final class Polisher {
         for provider in PolishProvider.allCases {
             if case .api = provider.spec.transport { keys[provider] = PolishKeychain.key(for: provider) }
         }
+    }
+
+    private var cli: CLIRunner { CLIRunner(programs: settings.programs) }
+
+    /// An API service's key, kept in the Keychain; "" when there is none.
+    func key(for provider: PolishProvider) -> String { keys[provider] ?? "" }
+
+    func setKey(_ key: String, for provider: PolishProvider) {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard key != self.key(for: provider) else { return }
+        keys[provider] = key
+        PolishKeychain.setKey(key, for: provider)
+        trial = nil
+        Task { await check(provider, round: round) }
+    }
+
+    func setProgram(_ path: String, for tool: CLITool) {
+        let before = settings.programs
+        settings.setProgram(path, for: tool)
+        guard settings.programs != before else { return }
+        Task { await checkAll() }
     }
 
     /// Never throws; takes at most the service's time limit; cancelling it stops the request or the CLI.
@@ -90,12 +96,25 @@ final class Polisher {
         }
     }
 
-    func refreshReadiness() async {
-        guard let provider = settings.provider else { return readiness = .needsProvider }
-        switch provider.spec.transport {
-        case .api: readiness = apiKey.isEmpty ? .needsKey : .ready(binary: nil)
-        case .cli(let tool): readiness = await PolishReadiness.probe(tool, with: cli)
+    /// Every service at once; the slowest CLI sets how long it takes.
+    func checkAll() async {
+        round += 1
+        let round = round
+        isChecking = true
+        await withTaskGroup(of: Void.self) { group in
+            for provider in PolishProvider.allCases {
+                group.addTask { await self.check(provider, round: round) }
+            }
         }
+        guard round == self.round else { return }
+        checkedAt = .now
+        isChecking = false
+    }
+
+    /// A check that a newer round overtook, say one begun before the user typed a path, is dropped.
+    private func check(_ provider: PolishProvider, round: Int) async {
+        let status = await ServiceStatus.probe(provider, settings: settings, hasKey: !key(for: provider).isEmpty, with: cli)
+        if round == self.round { statuses[provider] = status }
     }
 }
 

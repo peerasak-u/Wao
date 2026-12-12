@@ -5,15 +5,26 @@ import WaoCore
 /// Runs the user's own CLIs (claude, codex, agy) as their login shell would: a GUI app's PATH is only
 /// /usr/bin:/bin, and codex and agy are `#!/usr/bin/env node` scripts.
 struct CLIRunner: CLITransport {
+    /// The paths the user typed; a CLI not in it is looked up in the login shell's PATH.
+    var programs: [CLITool: String] = [:]
     var shell = LoginShell.shared
 
-    func locate(_ binary: String) async throws(PolishFailure) -> String {
-        guard let path = await shell.find(binary) else { throw .notInstalled(binary: binary) }
+    /// A typed path that is not an executable file is not replaced by the one in the PATH: the user would not know
+    /// which ran.
+    func locate(_ tool: CLITool) async throws(PolishFailure) -> String {
+        if let typed = programs[tool] {
+            let path = NSString(string: typed).expandingTildeInPath
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue,
+                  FileManager.default.isExecutableFile(atPath: path) else { throw .notInstalled(binary: typed) }
+            return path
+        }
+        guard let path = await shell.find(tool.binary) else { throw .notInstalled(binary: tool.binary) }
         return path
     }
 
-    func run(_ call: CLIInvocation, binary: String) async throws(PolishFailure) -> CLIResult {
-        let path = try await locate(binary)
+    func run(_ call: CLIInvocation, tool: CLITool) async throws(PolishFailure) -> CLIResult {
+        let path = try await locate(tool)
         let environment = await shell.environment()
         let outputFile = call.arguments.contains(.outputFile)
             ? FileManager.default.temporaryDirectory.appending(path: "wao-polish-\(UUID().uuidString).txt") : nil
