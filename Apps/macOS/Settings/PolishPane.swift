@@ -244,6 +244,10 @@ private struct ServiceDetail: View {
                 ModelChoice(provider: provider)
             }
 
+            DetailField(title: "prompt", detail: "แต่ละโมเดลเลือก prompt ของตัวเองได้ คำของฉันยังต่อท้ายทุก prompt และถ้าคำตอบย้าย ตัด หรือเพิ่มคำ เว่าจะวางข้อความเดิมแทน") {
+                PromptChoice(provider: provider)
+            }
+
             TrialField(trial: polisher.trial) { polisher.tryIt() }
 
             Text("ส่งเฉพาะข้อความ ไม่ส่งเสียง ไปที่ \(provider.spec.title)")
@@ -424,6 +428,131 @@ private struct ModelRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The prompt the chosen model uses: มาตรฐาน or one the user wrote. มาตรฐาน cannot be changed, so editing it starts a
+/// new prompt from its text.
+private struct PromptChoice: View {
+    @Environment(Polisher.self) private var polisher
+    let provider: PolishProvider
+    @State private var editing: PromptPreset?
+
+    var body: some View {
+        let chosen = polisher.settings.preset(for: provider)
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach([PromptPreset.standard] + polisher.settings.presets) { preset in
+                ModelRow(title: preset.name, id: nil, note: preset.isStandard ? "ค่าเริ่มต้น" : nil,
+                         selected: chosen.id == preset.id) {
+                    polisher.settings.setPreset(preset.id, for: provider)
+                }
+            }
+            HStack(spacing: 14) {
+                textButton("แก้ prompt…") {
+                    editing = chosen.isStandard ? PromptPreset(name: newName, text: chosen.text) : chosen
+                }
+                if !chosen.isStandard {
+                    textButton("คืนค่าเดิม") { polisher.settings.setPreset(PromptPreset.standard.id, for: provider) }
+                }
+            }
+        }
+        .sheet(item: $editing) { draft in
+            PromptEditor(draft: draft, isNew: !polisher.settings.presets.contains { $0.id == draft.id }) { saved in
+                if polisher.settings.savePreset(saved) { polisher.settings.setPreset(saved.id, for: provider) }
+            } delete: {
+                polisher.settings.deletePreset(draft.id)
+            }
+        }
+    }
+
+    private var newName: String {
+        let names = Set(polisher.settings.presets.map(\.name))
+        return (1...).lazy.map { $0 == 1 ? "prompt ของฉัน" : "prompt ของฉัน \($0)" }.first { !names.contains($0) }!
+    }
+
+    private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.ink(13))
+                .foregroundStyle(Palette.secondary)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A prompt's name and text. Saving a blank one is not allowed: there would be nothing to tell the model.
+private struct PromptEditor: View {
+    let isNew: Bool
+    let save: (PromptPreset) -> Void
+    let delete: () -> Void
+    @State private var draft: PromptPreset
+    @State private var confirmingDelete = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(draft: PromptPreset, isNew: Bool, save: @escaping (PromptPreset) -> Void, delete: @escaping () -> Void) {
+        _draft = State(initialValue: draft)
+        self.isNew = isNew
+        self.save = save
+        self.delete = delete
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(isNew ? "prompt ใหม่" : "แก้ prompt").font(.ink(20, .semibold))
+            Text(isNew
+                 ? "เริ่มจากมาตรฐาน ซึ่งแก้ไม่ได้ บันทึกแล้วจะเป็น prompt ของคุณ ใช้กับโมเดลอื่นได้ด้วย"
+                 : "ทุกโมเดลที่เลือก prompt นี้จะใช้ข้อความที่แก้")
+                .font(.ink(13))
+                .foregroundStyle(Palette.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("ชื่อ", text: $draft.name, prompt: Text("ชื่อ"))
+                .textFieldStyle(.plain)
+                .font(.ink(14))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+            TextEditor(text: $draft.text)
+                .font(.ink(13))
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(minHeight: 320)
+                .card()
+            Text("เว่าส่งข้อความที่ถอดได้ใน <transcript> ต่อจาก prompt นี้ และต่อคำของฉันท้าย prompt ให้เอง")
+                .font(.ink(12.5))
+                .foregroundStyle(Palette.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if !isNew {
+                    Button("ลบ", role: .destructive) { confirmingDelete = true }
+                }
+                Spacer()
+                Button("ยกเลิก", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("บันทึก") {
+                    save(draft)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!draft.isUsable || draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .font(.ink(14))
+        .foregroundStyle(Palette.ink)
+        .tint(Palette.ink)
+        .background(Palette.canvas)
+        .alert("ลบ \(draft.name)?", isPresented: $confirmingDelete) {
+            Button("ลบ", role: .destructive) {
+                delete()
+                dismiss()
+            }
+            Button("ยกเลิก", role: .cancel) {}
+        } message: {
+            Text("โมเดลที่ใช้ prompt นี้จะกลับไปใช้มาตรฐาน")
+        }
     }
 }
 

@@ -10,13 +10,20 @@ public struct PolishSettings: Codable, Equatable, Sendable {
     public var alwaysPolish: Bool
     /// Paths the user typed for a CLI installed where the login shell's PATH does not reach.
     public var programs: [CLITool: String]
+    /// The prompts the user wrote; มาตรฐาน is not among them.
+    public var presets: [PromptPreset]
+    /// Only the models given a prompt other than มาตรฐาน, by service and then model id.
+    public var prompts: [PolishProvider: [String: PromptPreset.ID]]
 
     public init(provider: PolishProvider? = nil, models: [PolishProvider: String] = [:], alwaysPolish: Bool = false,
-                programs: [CLITool: String] = [:]) {
+                programs: [CLITool: String] = [:], presets: [PromptPreset] = [],
+                prompts: [PolishProvider: [String: PromptPreset.ID]] = [:]) {
         self.provider = provider
         self.models = models
         self.alwaysPolish = alwaysPolish
         self.programs = programs
+        self.presets = presets
+        self.prompts = prompts
     }
 
     /// A field missing from what an older version saved takes its default, so an update keeps the user's choices.
@@ -26,6 +33,8 @@ public struct PolishSettings: Codable, Equatable, Sendable {
         models = try container.decodeIfPresent([PolishProvider: String].self, forKey: .models) ?? [:]
         alwaysPolish = try container.decodeIfPresent(Bool.self, forKey: .alwaysPolish) ?? false
         programs = try container.decodeIfPresent([CLITool: String].self, forKey: .programs) ?? [:]
+        presets = try container.decodeIfPresent([PromptPreset].self, forKey: .presets) ?? []
+        prompts = try container.decodeIfPresent([PolishProvider: [String: PromptPreset.ID]].self, forKey: .prompts) ?? [:]
     }
 
     public func model(for provider: PolishProvider) -> String {
@@ -43,23 +52,87 @@ public struct PolishSettings: Codable, Equatable, Sendable {
         let path = path.trimmingCharacters(in: .whitespaces)
         programs[tool] = path.isEmpty ? nil : path
     }
+
+    /// The prompt the service's chosen model uses. A deleted or blank one means มาตรฐาน.
+    public func preset(for provider: PolishProvider) -> PromptPreset {
+        guard let id = prompts[provider]?[model(for: provider)],
+              let preset = presets.first(where: { $0.id == id }), preset.isUsable else { return .standard }
+        return preset
+    }
+
+    /// For the service's chosen model; มาตรฐาน, or a prompt that is not saved, means the default.
+    public mutating func setPreset(_ id: PromptPreset.ID, for provider: PolishProvider) {
+        var chosen = prompts[provider] ?? [:]
+        chosen[model(for: provider)] = presets.contains { $0.id == id && $0.isUsable } ? id : nil
+        prompts[provider] = chosen.isEmpty ? nil : chosen
+    }
+
+    /// Adds the prompt or replaces the one with its id. A blank name or text, or มาตรฐาน, is not saved.
+    @discardableResult
+    public mutating func savePreset(_ preset: PromptPreset) -> Bool {
+        var preset = preset
+        preset.name = preset.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !preset.isStandard, preset.isUsable, !preset.name.isEmpty else { return false }
+        if let index = presets.firstIndex(where: { $0.id == preset.id }) {
+            presets[index] = preset
+        } else {
+            presets.append(preset)
+        }
+        return true
+    }
+
+    /// The models that used it go back to มาตรฐาน.
+    public mutating func deletePreset(_ id: PromptPreset.ID) {
+        presets.removeAll { $0.id == id }
+        prompts = prompts.compactMapValues { chosen in
+            let left = chosen.filter { $0.value != id }
+            return left.isEmpty ? nil : left
+        }
+    }
+}
+
+/// A system prompt for เรียบเรียง. Whichever is used, the user's words are appended, the text goes in <transcript>
+/// tags and PolishReply judges the answer.
+public struct PromptPreset: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public var name: String
+    public var text: String
+
+    public init(id: UUID = UUID(), name: String, text: String) {
+        self.id = id
+        self.name = name
+        self.text = text
+    }
+
+    /// PolishPrompt.rules, never saved, so a better prompt reaches everyone who kept it.
+    public static var standard: PromptPreset {
+        PromptPreset(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), name: "มาตรฐาน",
+                     text: PolishPrompt.rules)
+    }
+
+    public var isStandard: Bool { id == Self.standard.id }
+
+    public var isUsable: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 /// The text to polish and the user's own words, rendered for any backend.
 public struct PolishPrompt: Equatable, Sendable {
     public let text: String
     public let words: [String]
+    /// The chosen preset's text; the rest of the prompt is the same for every preset.
+    public let instructions: String
     /// Beyond this the user's words are left out, for the tokens and the wait, not for correctness.
     public static let maxWords = 80
 
-    public init(text: String, words: [String]) {
+    public init(text: String, words: [String], instructions: String = PromptPreset.standard.text) {
         self.text = text
         self.words = Array(words.prefix(Self.maxWords))
+        self.instructions = instructions
     }
 
     public var system: String {
-        guard !words.isEmpty else { return Self.rules }
-        return Self.rules + "\n\nThe speaker's own words. Spell them exactly like this when you hear them: "
+        guard !words.isEmpty else { return instructions }
+        return instructions + "\n\nThe speaker's own words. Spell them exactly like this when you hear them: "
             + words.joined(separator: ", ")
     }
 

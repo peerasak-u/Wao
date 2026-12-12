@@ -21,7 +21,8 @@ final class Polisher {
             guard settings != oldValue else { return }
             if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
             onAlwaysPolishChange(settings.alwaysPolish)
-            if settings.provider != oldValue.provider || settings.programs != oldValue.programs { trial = nil }
+            if settings.provider != oldValue.provider || settings.programs != oldValue.programs
+                || settings.presets != oldValue.presets || settings.prompts != oldValue.prompts { trial = nil }
         }
     }
 
@@ -82,7 +83,8 @@ final class Polisher {
         guard isReady, let provider = settings.provider else { return .fellBack(.notConfigured) }
         let engine = PolishEngine(provider: provider, model: settings.model(for: provider), apiKey: keys[provider],
                                   chat: URLSessionChatTransport(), cli: cli)
-        return await engine.polish(PolishPrompt(text: raw, words: words()))
+        return await engine.polish(PolishPrompt(text: raw, words: words(),
+                                                 instructions: settings.preset(for: provider).text))
     }
 
     func tryIt() {

@@ -163,6 +163,13 @@ final class PolishPromptTests: XCTestCase {
         XCTAssertTrue(prompt.combined.hasPrefix(prompt.system))
         XCTAssertTrue(prompt.combined.hasSuffix("\n\nText:\n<transcript>ก</transcript>"))
     }
+
+    func testAPresetReplacesOnlyTheRules() {
+        let prompt = PolishPrompt(text: "ก", words: ["Wao"], instructions: "Fix only spelling.")
+        XCTAssertEqual(prompt.system, "Fix only spelling.\n\nThe speaker's own words. Spell them exactly like this when you hear them: Wao")
+        XCTAssertEqual(prompt.user, "<transcript>ก</transcript>")
+        XCTAssertTrue(PolishPrompt(text: "ก", words: []).system == PolishPrompt.rules, "มาตรฐาน by default")
+    }
 }
 
 final class PolishProviderTests: XCTestCase {
@@ -323,6 +330,56 @@ final class PolishProviderTests: XCTestCase {
         XCTAssertTrue(String(decoding: saved, as: UTF8.self).contains(#""codex":"\/opt\/bin\/codex""#), "readable keys")
         settings.setProgram("", for: .codex)
         XCTAssertEqual(settings.programs, [:])
+    }
+
+    func testSettingsSavedBeforePresetsLoadWithTheStandardPrompt() throws {
+        let old = #"{"provider":"claudeCode","models":{"claudeCode":"sonnet"},"alwaysPolish":true,"programs":{"codex":"/opt/codex"}}"#
+        let settings = try JSONDecoder().decode(PolishSettings.self, from: Data(old.utf8))
+        XCTAssertEqual(settings, PolishSettings(provider: .claudeCode, models: [.claudeCode: "sonnet"], alwaysPolish: true,
+                                                programs: [.codex: "/opt/codex"]))
+        XCTAssertEqual(settings.preset(for: .claudeCode), .standard)
+    }
+
+    func testEachModelPicksItsOwnPreset() throws {
+        var settings = PolishSettings()
+        let mine = PromptPreset(name: "ของฉัน", text: "Fix only spelling.")
+        XCTAssertTrue(settings.savePreset(mine))
+        settings.setPreset(mine.id, for: .claudeCode)
+        XCTAssertEqual(settings.preset(for: .claudeCode), mine, "haiku, the default model")
+        XCTAssertEqual(settings.preset(for: .codex), .standard)
+
+        settings.setModel("sonnet", for: .claudeCode)
+        XCTAssertEqual(settings.preset(for: .claudeCode), .standard, "a model not given one uses มาตรฐาน")
+        settings.setModel("haiku", for: .claudeCode)
+        XCTAssertEqual(settings.preset(for: .claudeCode), mine)
+
+        let saved = try JSONDecoder().decode(PolishSettings.self, from: JSONEncoder().encode(settings))
+        XCTAssertEqual(saved.preset(for: .claudeCode), mine)
+
+        settings.setPreset(PromptPreset.standard.id, for: .claudeCode)
+        XCTAssertEqual(settings.prompts, [:], "มาตรฐาน is not stored")
+    }
+
+    func testADeletedPresetGoesBackToStandard() {
+        var settings = PolishSettings()
+        let mine = PromptPreset(name: "ของฉัน", text: "Fix only spelling.")
+        settings.savePreset(mine)
+        settings.setPreset(mine.id, for: .openRouter)
+        settings.deletePreset(mine.id)
+        XCTAssertEqual(settings.preset(for: .openRouter), .standard)
+        XCTAssertEqual(settings.prompts, [:])
+    }
+
+    func testABlankPresetIsNeverUsed() {
+        var settings = PolishSettings()
+        XCTAssertFalse(settings.savePreset(PromptPreset(name: "ว่าง", text: " \n ")))
+        XCTAssertFalse(settings.savePreset(PromptPreset(name: " ", text: "Fix only spelling.")))
+        XCTAssertFalse(settings.savePreset(.standard), "มาตรฐาน is read-only")
+        XCTAssertEqual(settings.presets, [])
+
+        let blank = PromptPreset(name: "ว่าง", text: "")
+        settings = PolishSettings(presets: [blank], prompts: [.codex: ["gpt-6-luna": blank.id]])
+        XCTAssertEqual(settings.preset(for: .codex), .standard, "even one saved blank by hand")
     }
 }
 
