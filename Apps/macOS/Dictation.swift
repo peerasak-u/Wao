@@ -5,7 +5,33 @@ import WaoCore
 import WaoInference
 
 extension KeyboardShortcuts.Name {
-    static let talk = Self("talk", initial: .init(.space, modifiers: [.option]))
+    /// The talk key when its binding is `.shortcut`. No initial key: a new install starts on fn, and one from before
+    /// has ⌥Space stored already.
+    static let talk = Self("talk")
+}
+
+extension TalkKey {
+    /// The key's ordinary shortcut, used when its binding is `.shortcut`.
+    var shortcutName: KeyboardShortcuts.Name {
+        switch self {
+        case .main: .talk
+        case .second: .polish
+        }
+    }
+
+    fileprivate var bindingDefaultsKey: String {
+        switch self {
+        case .main: "talkBinding"
+        case .second: "polishBinding"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .main: "ปุ่มพูด"
+        case .second: "ปุ่มเรียบเรียง"
+        }
+    }
 }
 
 /// Turns the talk key into text in the front app: feeds `TalkKeyMachine` and carries out its effects.
@@ -70,6 +96,20 @@ final class Dictation {
         }
     }
 
+    var bindings: TalkBindings {
+        didSet {
+            for key in TalkKey.allCases {
+                UserDefaults.standard.set(try? JSONEncoder().encode(bindings[key]), forKey: key.bindingDefaultsKey)
+            }
+            listenForTalkKeys()
+        }
+    }
+
+    /// While settings records a new talk key, neither key starts dictation.
+    var keysPaused = false {
+        didSet { listenForTalkKeys() }
+    }
+
     var language: Language {
         didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) }
     }
@@ -96,6 +136,7 @@ final class Dictation {
     @ObservationIgnored private var preview: Task<Void, Never>?
     @ObservationIgnored private var polishing: Task<Void, Never>?
     @ObservationIgnored private let polisher: Polisher
+    @ObservationIgnored private let chordMonitor = ChordMonitor()
     /// Asks the app to show settings, for a notice the user can only fix there.
     @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
 
@@ -105,16 +146,42 @@ final class Dictation {
         self.microphones = microphones
         self.polisher = polisher
         let defaults = UserDefaults.standard
+        bindings = TalkBindings.stored({ defaults.data(forKey: $0.bindingDefaultsKey) },
+                                       hasStoredTalkShortcut: KeyboardShortcuts.storedNames.contains(.talk))
         let activation = defaults.string(forKey: Self.activationKey).flatMap(TalkActivation.init) ?? .standard
         self.activation = activation
         language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
         machine = TalkKeyMachine(activation: activation, polishOnMainKey: polisher.settings.alwaysPolish)
         listen(to: recorder)
-        for (name, key) in [(KeyboardShortcuts.Name.talk, TalkKey.main), (.polish, .second)] {
-            KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.handle(.keyDown(key, at: Date())) }
-            KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.handle(.keyUp(key, at: Date())) }
+        for key in TalkKey.allCases {
+            KeyboardShortcuts.onKeyDown(for: key.shortcutName) { [weak self] in self?.handle(.keyDown(key, at: Date())) }
+            KeyboardShortcuts.onKeyUp(for: key.shortcutName) { [weak self] in self?.handle(.keyUp(key, at: Date())) }
         }
         polisher.onAlwaysPolishChange = { [weak self] in self?.machine.polishOnMainKey = $0 }
+        chordMonitor.onInput = { [weak self] in self?.handle($0) }
+        listenForTalkKeys()
+    }
+
+    /// The key as settings shows it.
+    func title(of key: TalkKey) -> String {
+        switch bindings[key] {
+        case .modifiers(let chord): Modifier.title(chord)
+        case .shortcut: KeyboardShortcuts.getShortcut(for: key.shortcutName)?.description ?? "ไม่ได้ตั้ง"
+        }
+    }
+
+    private func listenForTalkKeys() {
+        let chords = keysPaused ? [:] : bindings.chords
+        chordMonitor.chords = chords
+        for key in TalkKey.allCases {
+            if !keysPaused, bindings[key] == .shortcut {
+                KeyboardShortcuts.enable(key.shortcutName)
+            } else {
+                KeyboardShortcuts.disable(key.shortcutName)
+            }
+        }
+        // Without Accessibility a modifier key is never heard, so the dictation that would ask can never come.
+        if !chords.isEmpty { askForAccessibilityOnce() }
     }
 
     var isRecording: Bool { status == .recording }
@@ -317,7 +384,8 @@ final class Dictation {
         } : nil
     }
 
-    /// Pasting needs Accessibility; the system asks once, at the first dictation, and settings can ask again.
+    /// Pasting and a modifier talk key need Accessibility; the system asks once, at the first dictation or for a
+    /// modifier key, and settings can ask again.
     private func askForAccessibilityOnce() {
         let defaults = UserDefaults.standard
         guard !Paster.isTrusted, !defaults.bool(forKey: Self.askedAccessibilityKey) else { return }

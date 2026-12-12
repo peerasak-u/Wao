@@ -140,14 +140,24 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
         # The Mac app versions apart from the iPhone app. Sparkle compares CFBundleVersion, so every release bumps it.
-        MARKETING_VERSION: 0.2.0
-        CURRENT_PROJECT_VERSION: 4
+        MARKETING_VERSION: 0.3.0
+        CURRENT_PROJECT_VERSION: 5
         # The vendored ONNX Runtime and Typhoon engines have no x86_64 slice for macOS.
         ARCHS: arm64
+        WAO_DISPLAY_NAME: เว่า
+        WAO_URL_SCHEME: waomac
+      configs:
+        # A Debug build runs beside the installed app: its own settings, permissions and link scheme. Models and
+        # vocabulary in Application Support/Wao are shared.
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.peerasak.wao.mac.dev
+          PRODUCT_NAME: Wao Dev
+          WAO_DISPLAY_NAME: เว่า Dev
+          WAO_URL_SCHEME: waomacdev
     info:
       path: Apps/macOS/Info.plist
       properties:
-        CFBundleDisplayName: เว่า
+        CFBundleDisplayName: $(WAO_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: th
@@ -157,7 +167,7 @@ targets:
         NSMicrophoneUsageDescription: เว่าใช้ไมโครโฟนเพื่อถอดเสียงพูดเป็นข้อความบนเครื่องนี้เท่านั้น เสียงไม่ถูกส่งออกนอกเครื่อง
         CFBundleURLTypes:
           - CFBundleURLName: com.peerasak.wao.mac
-            CFBundleURLSchemes: [waomac]
+            CFBundleURLSchemes: [$(WAO_URL_SCHEME)]
         SUFeedURL: https://wao.peerasak.com/mac/appcast.xml
         SUPublicEDKey: NMy0gl6cpNQBcUSZ33YSV16LBpiDKfVM0rNNNkunQ5M=
     dependencies:

@@ -10,7 +10,7 @@ The maintainer is usually typing with Wao while you debug it. Everything here wa
 ## Never drive their copy
 
 - Don't send `waomac://toggle` (or any `waomac://` URL that records) or press the talk key on the running app. A recording pastes with ⌘V into whatever app is in front, such as their chat, and it can collide with their own dictation.
-- Don't launch a second Wao while theirs runs. Both listen for the same talk key and URLs.
+- Don't launch a second Release Wao while theirs runs. Both listen for the same talk key and URLs. A Debug build is "Wao Dev" (`com.peerasak.wao.mac.dev`, `waomacdev://`) with its own settings and permissions, so it can run beside theirs as long as its ปุ่มพูด and ปุ่มเรียบเรียง (settings › ปุ่มลัด, `waomacdev://settings/keys`) differ from theirs.
 - To exercise a code path yourself, copy the code into a scratch process: for example a scratch app that builds a panel with the same settings. The `WAO_FAKE_MIC` + `waomac://toggle` recipe is only for a Debug build when the maintainer isn't working on the Mac.
 
 ## Find the facts first

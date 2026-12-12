@@ -13,14 +13,23 @@ public enum TalkActivation: String, CaseIterable, Codable, Sendable {
 }
 
 /// The two global keys. Which of them polishes depends on `TalkKeyMachine.polishOnMainKey`.
-public enum TalkKey: Sendable, Equatable {
+public enum TalkKey: CaseIterable, Hashable, Sendable {
     case main
     case second
+
+    public var other: TalkKey {
+        switch self {
+        case .main: .second
+        case .second: .main
+        }
+    }
 }
 
 public enum TalkInput: Equatable, Sendable {
     case keyDown(TalkKey, at: Date)
     case keyUp(TalkKey, at: Date)
+    /// Another key went down while this one was: it was part of a shortcut, such as fn ←, not a press to speak.
+    case pressedWithOtherKey(TalkKey)
     /// The microphone opened. One can take seconds, during which the release waits; a hold is timed from here.
     case recordingStarted(at: Date)
     /// A tap from outside the keyboard (the menu, `waomac://toggle`): starts or stops whatever the activation.
@@ -126,6 +135,13 @@ public struct TalkKeyMachine: Sendable {
             return [.stopAndTranscribe]
 
         case (.held, .cancel), (.latched, .cancel):
+            phase = .idle
+            return [.discardRecording]
+        case (.held(_, let held, _), .pressedWithOtherKey(let key)) where key == held:
+            phase = .idle
+            return [.discardRecording]
+        // A toggle latches on the press, which may still be down.
+        case (.latched, .pressedWithOtherKey) where activation == .toggle:
             phase = .idle
             return [.discardRecording]
 

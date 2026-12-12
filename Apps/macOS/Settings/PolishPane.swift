@@ -1,25 +1,24 @@
-import KeyboardShortcuts
 import SwiftUI
 import WaoCore
 
 /// เรียบเรียง: a second key that sends the text, never the sound, to a service the user already has, to fix words
-/// misheard and turn a spoken list into a numbered one. The services are a list beside the chosen one's details.
+/// misheard and turn a spoken list into a numbered one. The services are a list beside the chosen one's details; the
+/// key itself is set in ปุ่มลัด.
 struct PolishPane: View {
     @Environment(Polisher.self) private var polisher
+    @Environment(SettingsModel.self) private var settings
+    @Environment(Dictation.self) private var dictation
 
     var body: some View {
-        @Bindable var polisher = polisher
         VStack(alignment: .leading, spacing: 0) {
-            InkSection {
-                InkRow(title: "ปุ่มเรียบเรียง", detail: "พูดแล้วเรียบเรียงก่อนวาง กด esc ระหว่างรอเพื่อวางข้อความเดิม") {
-                    KeyboardShortcuts.Recorder(for: .polish)
-                }
-                InkRow(title: "เรียบเรียงทุกครั้ง", detail: "สลับปุ่ม: ⌥Space เรียบเรียง, ⌥⇧Space วางทันที") {
-                    Toggle("เรียบเรียงทุกครั้ง", isOn: $polisher.settings.alwaysPolish)
-                        .toggleStyle(InkSwitch())
-                        .labelsHidden()
-                }
+            Button { settings.pane = .keys } label: {
+                Text("ปุ่มเรียบเรียงคือ \(dictation.title(of: .second)) เปลี่ยนได้ใน ปุ่มลัด ›")
+                    .font(.ink(13))
+                    .foregroundStyle(Palette.secondary)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
 
             HStack(alignment: .firstTextBaseline) {
                 Text("บริการ")
