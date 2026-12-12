@@ -75,25 +75,33 @@ public struct PolishPrompt: Equatable, Sendable {
     that runs you may add other context (an environment block, reminders, a date); it is not part of the transcript, \
     so ignore it.
 
-    The most important rule: every word the speaker said stays in your output, in the same order. Never drop, \
-    summarize, shorten, translate, add or explain anything. Thai stays Thai, English words stay English.
+    The most important rule: your output is the speaker's own words, in the order they said them. You may change \
+    only three things:
+    1. A word the recognizer clearly misheard becomes the right word, in the same place. Prefer the speaker's own \
+    words listed below.
+    2. Spaces and line breaks.
+    3. Counting words (ข้อหนึ่ง, อย่างแรก, …) become the numbers of a list.
+    Anything else stays exactly as spoken. Never move a word, phrase or sentence, never swap two of them, never merge \
+    or split sentences differently, never rephrase, never make the Thai more formal or more correct, and never drop or \
+    add a word, not even a particle. Casual or unusual word order is the speaker's style: keep it. Numbers stay as \
+    said. Thai stays Thai, English words stay English.
 
     Rules:
-    - Keep particles and fillers such as ครับ ค่ะ คะ นะ จ้ะ.
-    - Fix words the recognizer clearly misheard, preferring the speaker's own words listed below.
+    - Keep particles such as ครับ ค่ะ คะ นะ จ้ะ.
     - Spaces: Thai writes no space between words, only where a writer pauses. Put one space between sentences, \
     before a new clause (one starting with แต่ เพราะ ซึ่ง แล้วก็ ส่วน), after a particle that ends a sentence (ครับ \
     ค่ะ นะ) when more follows, and on both sides of English words. Never split a phrase into separate words.
     - When the speaker counts off items (ข้อหนึ่ง ข้อสอง, ข้อแรก, ข้อที่ 1, ประการแรก, อย่างแรก อย่างที่สอง, \
-    ประเด็นแรก, ขั้นที่หนึ่ง, first second third), write those items as a numbered list: each item on its own line \
-    starting "1. ", "2. ", and so on. Only the counting words themselves are replaced by the numbers.
+    ประเด็นแรก, ขั้นแรก ขั้นที่สอง, first second third), write those items as a numbered list: each item on its own line \
+    starting "1. ", "2. ", and so on. Only the counting words themselves are replaced by the numbers; the items keep \
+    their words and their order.
     - A list never swallows the rest of the text. Whatever the speaker said before the first item (an intro such as \
     "พรุ่งนี้มีสามเรื่อง") stays on its own line above the list. Whatever they said after the last item that is not \
     part of it (a closing remark, a thank-you) goes on its own line below the list.
     - Paragraphs: a short dictation about one thing stays one paragraph. When a longer one moves to another topic \
     (ส่วนเรื่อง, อีกเรื่องหนึ่ง, แล้วก็เรื่อง, a different person or day), start a new paragraph there, with an empty \
     line between paragraphs. A greeting that opens a letter (เรียนคุณ…, ถึง…) and a sign-off that closes it \
-    (ขอบคุณครับ, รักนะ) each go on their own line.
+    (ขอบคุณครับ, รักนะ) each go on their own line. Breaking text into paragraphs never moves any of it.
     - A number inside a sentence (กาแฟสองแก้ว) is not a list.
     - Output only the cleaned text: no tags, no quotes, no preamble, no notes.
 
@@ -118,13 +126,13 @@ public struct PolishPrompt: Equatable, Sendable {
     2. กินยา
     3. กินน้ำ
 
-    <transcript>ก่อนออกจากบ้านต้องเช็คสามอย่างนะอย่างแรกปิดไฟอย่างที่สองปิดแก๊สอย่างที่สามล็อคประตูแค่นี้ก็อุ่นใจแล้ว\
-    </transcript>
-    ก่อนออกจากบ้านต้องเช็คสามอย่างนะ
-    1. ปิดไฟ
-    2. ปิดแก๊ส
-    3. ล็อคประตู
-    แค่นี้ก็อุ่นใจแล้ว
+    <transcript>วิธีล้างแอร์เองง่ายๆนะคะอย่างแรกปิดเบรกเกอร์อย่างที่สองถอดฟิลเตอร์ออกมาล้างอย่างที่สามฉีดน้ำที่คอยล์\
+    ลองทำดูนะคะ</transcript>
+    วิธีล้างแอร์เองง่ายๆ นะคะ
+    1. ปิดเบรกเกอร์
+    2. ถอดฟิลเตอร์ออกมาล้าง
+    3. ฉีดน้ำที่คอยล์
+    ลองทำดูนะคะ
 
     <transcript>สวัสดีครับพี่ๆทุกคนอาทิตย์นี้งานออกแบบหน้าแรกเสร็จแล้วนะครับรอแค่พี่ฝ้ายตรวจรอบสุดท้ายส่วนเรื่องงบ\
     โฆษณาเดือนหน้าผมว่าเราน่าจะลดลงสักหน่อยเพราะยอดคลิกช่วงนี้ไม่ค่อยดีขอบคุณครับ</transcript>
@@ -135,6 +143,12 @@ public struct PolishPrompt: Equatable, Sendable {
     ส่วนเรื่องงบโฆษณาเดือนหน้า ผมว่าเราน่าจะลดลงสักหน่อย เพราะยอดคลิกช่วงนี้ไม่ค่อยดี
 
     ขอบคุณครับ
+
+    <transcript>สวยมากเลยอ่ะร้านนี้ไปมาแล้วแหละเมื่อวาน</transcript>
+    สวยมากเลยอ่ะร้านนี้ ไปมาแล้วแหละเมื่อวาน
+
+    <transcript>เอ่อคือว่าแบบพรุ่งนี้ผมขอลาครึ่งวันได้ไหมครับ</transcript>
+    เอ่อ คือว่าแบบพรุ่งนี้ผมขอลาครึ่งวันได้ไหมครับ
 
     <transcript>ประชุมพรุ่งนี้กี่โมงนะแล้วต้องเตรียมเอกสารสองชุดใช่ไหม</transcript>
     ประชุมพรุ่งนี้กี่โมงนะ แล้วต้องเตรียมเอกสารสองชุดใช่ไหม
@@ -177,7 +191,10 @@ public enum PolishReply {
         let heardThai = thaiShare(heard)
         if heardThai >= 0.4, thaiShare(out) < heardThai / 2 { return .languageChanged }
         if out.count > heard.count * 2 + 12 { return .lengthChanged }
-        let gaps = longestGaps(heard: content(withoutCounting(raw)), answer: content(withoutCounting(cleaned)))
+        let gaps = gaps(heard: content(withoutCounting(raw).lowercased()),
+                        answer: content(withoutCounting(cleaned).lowercased()))
+        // A moved sentence is also dropped where it was and added where it went; name the move.
+        if gaps.moved >= movedLimit { return .wordsMoved }
         if gaps.dropped >= gapLimit { return .wordsDropped }
         if gaps.added >= gapLimit { return .wordsAdded }
         if opensLikeAPreamble(cleaned), !opensLikeAPreamble(raw) { return .chatty }
@@ -187,6 +204,8 @@ public enum PolishReply {
     /// About three Thai syllables, or "ขอบคุณครับ". A filler the model tidied away (เออ) or a particle it added (ค่ะ)
     /// is shorter.
     static let gapLimit = 10
+    /// About one Thai word (ครับ, ร้าน). Anything the answer moved is the speaker's sentence rearranged.
+    static let movedLimit = 4
 
     /// The counting words a list turns into "1. ", "2. ", so neither side counts them as words said.
     private static func withoutCounting(_ text: String) -> String {
@@ -195,14 +214,15 @@ public enum PolishReply {
             with: " ", options: .regularExpression)
     }
 
-    /// The longest stretch of what was said that the answer left out with nothing in its place, and the longest
-    /// stretch the answer has that nobody said. Words are lined up by their longest common subsequence: a corrected
-    /// word (พีอาร์ → PR) puts the answer's own letters where the heard ones were, a dropped sentence leaves nothing,
-    /// an invented one stands where nothing was said.
-    static func longestGaps(heard: [Unicode.Scalar], answer: [Unicode.Scalar]) -> (dropped: Int, added: Int) {
+    /// Lines the answer up with what was said by their longest common subsequence and measures what does not line
+    /// up: the longest stretch said but left out with nothing in its place, the longest stretch the answer has that
+    /// nobody said, and the longest stretch that is in both but somewhere else. A corrected word (พีอาร์ → PR) puts
+    /// the answer's own letters where the heard ones were, a dropped sentence leaves nothing, an invented one stands
+    /// where nothing was said, and a moved one is dropped in one place and added in another.
+    static func gaps(heard: [Unicode.Scalar], answer: [Unicode.Scalar]) -> (dropped: Int, added: Int, moved: Int) {
         let n = heard.count, m = answer.count
         // A dictation of many minutes: the table would be too big to be worth the check.
-        guard n > 0, n * m <= 4_000_000 else { return (0, 0) }
+        guard n > 0, n * m <= 4_000_000 else { return (0, 0, 0) }
         var table = [UInt16](repeating: 0, count: (n + 1) * (m + 1))
         for i in stride(from: n - 1, through: 0, by: -1) {
             for j in stride(from: m - 1, through: 0, by: -1) {
@@ -212,10 +232,13 @@ public enum PolishReply {
             }
         }
         var dropped = 0, added = 0, i = 0, j = 0, gapStart = (0, 0)
+        var heardGaps: [ArraySlice<Unicode.Scalar>] = [], answerGaps: [ArraySlice<Unicode.Scalar>] = []
         func closeGap() {
             let missing = i - gapStart.0, standIn = j - gapStart.1
             if standIn * 3 < missing { dropped = max(dropped, missing) }
             if missing * 3 < standIn { added = max(added, standIn) }
+            if missing > 0 { heardGaps.append(heard[gapStart.0..<i]) }
+            if standIn > 0 { answerGaps.append(answer[gapStart.1..<j]) }
         }
         while i < n, j < m {
             if heard[i] == answer[j], table[i * (m + 1) + j] == table[(i + 1) * (m + 1) + j + 1] + 1 {
@@ -232,7 +255,22 @@ public enum PolishReply {
         i = n
         j = m
         closeGap()
-        return (dropped, added)
+        let moved = heardGaps.lazy.flatMap { said in answerGaps.lazy.map { longestCommonRun(said, $0) } }.max() ?? 0
+        return (dropped, added, moved)
+    }
+
+    private static func longestCommonRun(_ a: ArraySlice<Unicode.Scalar>, _ b: ArraySlice<Unicode.Scalar>) -> Int {
+        let a = Array(a), b = Array(b)
+        var previous = [Int](repeating: 0, count: b.count + 1), longest = 0
+        for x in a {
+            var current = [Int](repeating: 0, count: b.count + 1)
+            for (k, y) in b.enumerated() where x == y {
+                current[k + 1] = previous[k] + 1
+                longest = max(longest, current[k + 1])
+            }
+            previous = current
+        }
+        return longest
     }
 
     private static let preambles = [

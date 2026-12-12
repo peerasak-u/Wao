@@ -33,6 +33,8 @@ public enum PolishRejection: Equatable, Sendable {
     case wordsDropped
     /// Words nobody said, as when the model leaks its instructions into the answer.
     case wordsAdded
+    /// The speaker's words in another order: a word, phrase or sentence the model moved.
+    case wordsMoved
     case languageChanged
     case chatty
 }

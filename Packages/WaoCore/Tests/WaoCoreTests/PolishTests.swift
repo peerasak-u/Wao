@@ -77,6 +77,18 @@ final class PolishReplyTests: XCTestCase {
                        .polished("พรุ่งนี้ประชุมสิบโมงนะครับ เดี๋ยวผมส่งลิงก์ Zoom ให้ใน LINE อีกทีครับ"))
     }
 
+    func testMovedWordsFallBack() {
+        let raw = "สวยมากเลยอ่ะชุดนี้ซื้อที่ไหนมาเนี่ย"
+        XCTAssertEqual(PolishReply.judge(reply: "ชุดนี้สวยมากเลยอ่ะ ซื้อที่ไหนมาเนี่ย", raw: raw), .fellBack(.rejected(.wordsMoved)))
+        XCTAssertEqual(PolishReply.judge(reply: "ประชุมพรุ่งนี้สิบโมงนะครับ", raw: "พรุ่งนี้ประชุมสิบโมงนะครับ"),
+                       .fellBack(.rejected(.wordsMoved)))
+        let story = "เมื่อวานฝนตกหนักเลยอยู่บ้านดูหนังทั้งวันไม่ได้ไปหรอก"
+        XCTAssertEqual(PolishReply.judge(reply: "ไม่ได้ไปหรอก เมื่อวานฝนตกหนักเลยอยู่บ้านดูหนังทั้งวัน", raw: story),
+                       .fellBack(.rejected(.wordsMoved)), "a sentence moved to the front")
+        XCTAssertEqual(PolishReply.judge(reply: "สวยมากเลยอ่ะ ชุดนี้ซื้อที่ไหนมาเนี่ย", raw: raw), .polished("สวยมากเลยอ่ะ ชุดนี้ซื้อที่ไหนมาเนี่ย"),
+                       "spaces are not moves")
+    }
+
     func testParagraphsPass() {
         let raw = "เรียนคุณสมชายครับผมขอส่งใบเสนอราคามาให้ตามไฟล์แนบนะครับขอบคุณครับ"
         let reply = "เรียนคุณสมชายครับ\n\nผมขอส่งใบเสนอราคามาให้ตามไฟล์แนบนะครับ\n\nขอบคุณครับ"
