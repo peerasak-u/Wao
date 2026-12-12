@@ -29,17 +29,17 @@ Run `sh tools/release_mac.sh > build/release.log 2>&1`. It takes several minutes
    - Mount the DMG and copy `Wao.app` out.
    - Mark the copy as downloaded with `xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" Wao.app`.
    - Run `spctl -a -vv -t execute Wao.app`. It must print `accepted`.
-3. Ask the maintainer to install the DMG over `/Applications/Wao.app` and dictate once, so the text is pasted with ⌘V. Don't launch a second copy while theirs is running, because both copies listen for the same talk key and `waomac://` URLs.
+3. Ask the maintainer to install the DMG over `/Applications/Wao.app` and dictate once, so the text is pasted with ⌘V. Don't launch a second copy while theirs is running, because both copies listen for the same talk key and `waomac://` URLs. This is a smoke test of packaging and signing only. It doesn't confirm a fix for a bug that builds up over time, which a fresh install clears, so the release PR must say which fix-specific repro wasn't run.
 
 ## Publish
 
 Publishing is public, so get the maintainer's go-ahead first. Then follow these steps in order. The appcast and `/mac/download` must never point at an asset that doesn't exist yet.
 
-1. Write the release notes in Thai. Lead with private, fast and on-device. Say เว่า, not พูด.
+1. Write the release notes in Thai, starting from the previous release's body (`gh release view mac-v<previous> --repo peerasak-u/Wao --json body -q .body`) so the layout stays the same. Lead with private, fast and on-device. Say เว่า, not พูด.
 2. Run `gh release create mac-v<version> build/mac-release/Wao-<version>.dmg --repo peerasak-u/Wao --target <release branch> --latest --title "Wao for Mac <version>" --notes-file <notes>`.
 3. Download the asset back from GitHub. Its `shasum -a 256` must match the local DMG.
 4. Commit the appcast and `_redirects`, open the PR, and merge it with a merge commit. A squash merge would leave the release tag on a commit that isn't on `main`.
-5. On the merged `main`, run `(cd site && npx wrangler deploy)`.
+5. On the merged `main`, check the tag is on it with `git merge-base --is-ancestor mac-v<version> origin/main`, and stop if that fails. Then run `(cd site && npx wrangler deploy)`.
 6. Check the live site:
    - `curl -s https://wao.peerasak.com/mac/appcast.xml` lists the new build.
    - `curl -sI https://wao.peerasak.com/mac/download` returns a 302 to the new DMG.
