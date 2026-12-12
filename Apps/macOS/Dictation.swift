@@ -99,8 +99,8 @@ final class Dictation {
         language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
         machine = TalkKeyMachine(activation: activation)
         listen(to: recorder)
-        KeyboardShortcuts.onKeyDown(for: .talk) { [weak self] in self?.handle(.keyDown(at: Date())) }
-        KeyboardShortcuts.onKeyUp(for: .talk) { [weak self] in self?.handle(.keyUp(at: Date())) }
+        KeyboardShortcuts.onKeyDown(for: .talk) { [weak self] in self?.handle(.keyDown(.main, at: Date())) }
+        KeyboardShortcuts.onKeyUp(for: .talk) { [weak self] in self?.handle(.keyUp(.main, at: Date())) }
     }
 
     var isRecording: Bool { status == .recording }
@@ -136,6 +136,19 @@ final class Dictation {
             stopListeningForEscape()
             level = 0
             status = .idle
+        case .startPolishing, .cancelPolishing:
+            break
+        case .deliver(let text, _):
+            deliver(text)
+        }
+    }
+
+    private func deliver(_ text: String) {
+        Task {
+            switch await Paster.deliver(text) {
+            case .pasted: linger(.pasted, for: .seconds(1))
+            case .copied: show(.copied)
+            }
         }
     }
 
@@ -183,7 +196,7 @@ final class Dictation {
         stopListeningForEscape()
         level = 0
         guard audio.count >= Self.shortest, let source = library.ready else {
-            _ = machine.handle(.transcriptionFinished)
+            _ = machine.handle(.transcriptionFinished(text: ""))
             status = .idle
             return
         }
@@ -191,22 +204,14 @@ final class Dictation {
         let language = language
         Task {
             await previewing?.value
-            let notice: Notice?
+            var text = ""
             do {
-                let text = try await transcriber.transcribe(audio, with: source, language: language).text
-                if text.isEmpty {
-                    notice = .nothingHeard
-                } else {
-                    switch await Paster.deliver(text) {
-                    case .pasted: notice = nil
-                    case .copied: notice = .copied
-                    }
-                }
+                text = try await transcriber.transcribe(audio, with: source, language: language).text
+                if text.isEmpty { show(.nothingHeard) }
             } catch {
-                notice = .failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)")
+                show(.failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)"))
             }
-            _ = machine.handle(.transcriptionFinished)
-            if let notice { show(notice) } else { linger(.pasted, for: .seconds(1)) }
+            handle(.transcriptionFinished(text: text))
         }
     }
 
