@@ -73,8 +73,14 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
 - **The words heard so far** show above the pill while you speak, each new word rising into place. They keep
   growing however long you talk, and the last two lines stay in view. The pasted text comes from the whole
   recording, transcribed again when you stop.
+- **เรียบเรียง** is optional and off until you choose a service under เรียบเรียง in its settings. ⌥⇧Space, or
+  stopping a recording with it, sends only the text, never the sound, to that service. It fixes misheard words
+  and turns a spoken list (ข้อหนึ่ง… ข้อสอง…) into a numbered one. The services are OpenRouter or OpenAI with your
+  API key, or the Claude Code, Codex or Antigravity CLI you have installed and logged in to. ⌥Space stays as
+  heard, unless เรียบเรียงทุกครั้ง swaps the two keys. Esc while it works pastes what you said at once. A slow or
+  failed answer pastes what you said and says why.
 - **The menu bar menu** says whether the model is ready and opens each pane of settings directly: ทั่วไป,
-  ไมโครโฟน, โมเดล, คำของฉัน and เกี่ยวกับเว่า.
+  ไมโครโฟน, โมเดล, คำของฉัน, เรียบเรียง and เกี่ยวกับเว่า.
 - **The microphone** is the first connected one in the list under ไมโครโฟน in its settings. Drag a row, or use its
   arrows, to reorder. ค่าเริ่มต้นของระบบ is one entry of that list and leads it until you move a device above it. A
   newly plugged-in microphone joins the end. ทดสอบไมโครโฟน there records ten seconds and plays them back.
@@ -100,7 +106,7 @@ This repository holds every Wao app. The apps share one Swift package, so a mode
 | `Apps/iOS/Keyboard` | The keyboard extension. It is UI only and talks to the app through the App Group. |
 | `Apps/iOS/Shared` | Code that the app and the keyboard both compile, such as the waveform. |
 | `Apps/iOS/Session`, `Apps/iOS/Widgets` | The dictation Live Activity and its widget. |
-| `Apps/macOS` | The Mac app: the talk key, the recorder, pasting, the overlay and its settings. It shares nothing with `Apps/iOS` outside the package and `Apps/Ink`. |
+| `Apps/macOS` | The Mac app: the talk key, the recorder, pasting, the overlay, the เรียบเรียง shell (CLI runner, Keychain) and its settings. It shares nothing with `Apps/iOS` outside the package and `Apps/Ink`. |
 | `Apps/Ink` | The ink look both apps draw with: the palette, the Anuphan fonts, the ไม้เอก strokes and shared controls. |
 | `Packages/WaoCore` | The shared package. `WaoCore` holds downloads, vocabulary and text clean-up. `WaoInference` runs the speech models. `WaoTyping` is the keyboard's typing model. It builds for iOS 17 and macOS 14. |
 | `native/typhoon` | The C interface to the typhoon-asr engine, in Rust. |

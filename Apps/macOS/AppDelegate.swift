@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let library: ModelLibrary
     private let vocabulary: Vocabulary
     private let dictation: Dictation
+    private let polisher: Polisher
     private let microphones = Microphones()
     private let settings = SettingsModel()
     private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
@@ -22,8 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let book = VocabularyStore.load()
         transcriber = Transcriber(lexicon: book.lexicon)
         library = ModelLibrary(transcriber: transcriber)
-        vocabulary = Vocabulary(book: book, transcriber: transcriber)
-        dictation = Dictation(transcriber: transcriber, library: library, microphones: microphones)
+        let vocabulary = Vocabulary(book: book, transcriber: transcriber)
+        self.vocabulary = vocabulary
+        polisher = Polisher(words: { vocabulary.book.ownWordsFirst })
+        dictation = Dictation(transcriber: transcriber, library: library, microphones: microphones, polisher: polisher)
         super.init()
         dictation.openSettings = { [weak self] pane in self?.openSettings(pane) }
     }
@@ -78,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch dictation.status {
         case .recording: return "กำลังฟัง…"
         case .transcribing: return "กำลังถอดเสียง…"
+        case .polishing: return "กำลังเรียบเรียง…"
         case .idle, .pasted, .notice:
             let model = library.chosen
             switch library.state(model) {
@@ -140,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .environment(library)
             .environment(vocabulary)
             .environment(microphones)
+            .environment(polisher)
         let window = NSWindow(contentViewController: NSHostingController(rootView: root))
         window.title = "ตั้งค่าเว่า"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -191,7 +196,7 @@ private struct StatusMark {
         switch status {
         case .idle, .pasted, .notice: (tint, opacity) = (nil, 1)
         case .recording: (tint, opacity) = (NSColor(Palette.live), 1)
-        case .transcribing: (tint, opacity) = (nil, 0.4)
+        case .transcribing, .polishing: (tint, opacity) = (nil, 0.4)
         }
     }
 

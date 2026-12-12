@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, microphone, models, words, about
+    case general, microphone, models, words, polish, about
 
     var id: Self { self }
 
@@ -12,6 +12,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .microphone: "ไมโครโฟน"
         case .models: "โมเดล"
         case .words: "คำของฉัน"
+        case .polish: "เรียบเรียง"
         case .about: "เกี่ยวกับ"
         }
     }
@@ -66,6 +67,7 @@ struct SettingsView: View {
         case .microphone: MicrophonePane()
         case .models: ModelsPane()
         case .words: WordsPane()
+        case .polish: PolishPane()
         case .about: AboutPane()
         }
     }
