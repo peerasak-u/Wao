@@ -1,5 +1,6 @@
 import AppKit
 import KeyboardShortcuts
+import Sparkle
 import SwiftUI
 import WaoCore
 import WaoInference
@@ -12,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let dictation: Dictation
     private let microphones = Microphones()
     private let settings = SettingsModel()
+    private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     private var overlay: Overlay?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
@@ -99,6 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(paneItem(.about, title: "เกี่ยวกับเว่า", key: ""))
+        let update = NSMenuItem(title: "ตรวจหาอัปเดต…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        update.target = updater
+        menu.addItem(update)
         // Its own action, not `terminate:`: macOS 26 gives that one an icon, which pushes every other title inward.
         let quit = NSMenuItem(title: "ออก", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
