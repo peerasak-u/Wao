@@ -22,9 +22,9 @@ Fast, private Thai dictation that runs on your device: a keyboard for iPhone and
 
 <br>
 
-<img src=".github/assets/dictation.png" width="24%" alt="Dictation: live words above the waveform, with cancel and confirm buttons">
-<img src=".github/assets/thai-keyboard.png" width="24%" alt="Thai Kedmanee keyboard while the confirmed words are still transcribing">
-<img src=".github/assets/emoji-keyboard.png" width="24%" alt="Emoji panel on Smileys & People, with category icons along the bottom">
+<img src=".github/assets/dictation.png" width="24%" alt="Dictation: live words above the ไม้เอก ink wave, with cancel and confirm buttons">
+<img src=".github/assets/thai-keyboard.png" width="24%" alt="Thai Kedmanee keyboard, letters page">
+<img src=".github/assets/emoji-keyboard.png" width="24%" alt="Emoji panel on Smileys & People, with Thai emoji search on top and category icons along the bottom">
 <img src=".github/assets/trackpad.png" width="24%" alt="Dark keyboard with blank keys while space works as a trackpad">
 
 <sub>iPhone: dictation with live words · Thai Kedmanee · Emoji · Space-bar trackpad</sub>
