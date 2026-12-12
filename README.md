@@ -158,13 +158,20 @@ Before you merge, run `python3 tools/check_repo.py` and `cd Packages/WaoCore && 
   License V3). The emoji keyboard's emoji, their names and skin tones are built from its `emoji-test.txt`.
 - **[Unicode CLDR 47](https://github.com/unicode-org/cldr)** (Unicode, Inc., Unicode License V3). Emoji search
   matches the Thai names and keywords in its `annotations/th.xml` and `annotationsDerived/th.xml`.
+- **[Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1** (Andy Matuschak and the Sparkle contributors, MIT,
+  with the notices of the code it bundles) updates the Mac app. Mac app only.
+- **[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) 3.1.0** (Sindre Sorhus, MIT) records the
+  Mac app's talk key. Mac app only.
 
-The app shows all of this, with each licence in full, under เครดิตและสัญญาอนุญาต at the foot of its main screen,
+The iPhone app shows all of this but the Mac-only packages, with each licence in full, under เครดิตและสัญญาอนุญาต at
+the foot of its main screen,
 and so does the website's [credits page](site/public/credits.html).
 The texts live in `Packages/WaoCore/Sources/WaoInference/Resources` (each model's notice of origin with its licence,
 ONNX Runtime's LICENSE and ThirdPartyNotices, which `tools/fetch_onnxruntime.sh` copies from the NuGet package, and
 whisper.cpp's LICENSE, which `tools/fetch_whisper.sh` fetches)
 and `Packages/WaoCore/Sources/WaoCore/Resources/THIRD_PARTY_NOTICES` (PoodPim, the typing data and Unicode).
+The Mac app shows them under เกี่ยวกับ › สัญญาอนุญาต, with the licences of the Swift packages it alone links, which live
+in `Apps/macOS/Licences`.
 
 ## License
 
