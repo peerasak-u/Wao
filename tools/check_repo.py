@@ -69,6 +69,10 @@ def mac_app_stands_alone() -> None:
     for path in swift_files("Apps/macOS"):
         if re.search(r"^\s*import\s+WaoTyping\b", path.read_text(encoding="utf-8"), re.M):
             fail("typing-keyboard-only", f"{path.relative_to(ROOT)} imports WaoTyping; the Mac app has no keyboard")
+    # Installed copies poll this URL forever; moving the appcast strands them on their version.
+    feed = re.search(r"SUFeedURL: https://wao\.peerasak\.com/(\S+)", block)
+    if not feed or not (ROOT / "site/public" / feed.group(1)).is_file():
+        fail("mac-appcast", "WaoMac's SUFeedURL must be https://wao.peerasak.com/<path> with the appcast at site/public/<path>")
 
 # Bridge.swift: each App Group file has exactly one writer. The app's DictationSession writes everything the app
 # shares; the keyboard's KeyboardModel writes only commands (`write(Command)`) and trips (`append`).

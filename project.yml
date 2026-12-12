@@ -18,6 +18,9 @@ packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     exactVersion: 3.1.0
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 targets:
   Wao:
     type: application
@@ -136,6 +139,11 @@ targets:
         # Distributed with Developer ID, outside the Mac App Store: pressing ⌘V in other apps needs Accessibility.
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
+        # The Mac app versions apart from the iPhone app. Sparkle compares CFBundleVersion, so every release bumps it.
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        # The vendored ONNX Runtime and Typhoon engines have no x86_64 slice for macOS.
+        ARCHS: arm64
     info:
       path: Apps/macOS/Info.plist
       properties:
@@ -150,9 +158,12 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.peerasak.wao.mac
             CFBundleURLSchemes: [waomac]
+        SUFeedURL: https://wao.peerasak.com/mac/appcast.xml
+        SUPublicEDKey: NMy0gl6cpNQBcUSZ33YSV16LBpiDKfVM0rNNNkunQ5M=
     dependencies:
       - package: WaoCore
         product: WaoCore
       - package: WaoCore
         product: WaoInference
       - package: KeyboardShortcuts
+      - package: Sparkle

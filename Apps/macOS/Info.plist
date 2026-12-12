@@ -39,5 +39,9 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>เว่าใช้ไมโครโฟนเพื่อถอดเสียงพูดเป็นข้อความบนเครื่องนี้เท่านั้น เสียงไม่ถูกส่งออกนอกเครื่อง</string>
+	<key>SUFeedURL</key>
+	<string>https://wao.peerasak.com/mac/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>NMy0gl6cpNQBcUSZ33YSV16LBpiDKfVM0rNNNkunQ5M=</string>
 </dict>
 </plist>
