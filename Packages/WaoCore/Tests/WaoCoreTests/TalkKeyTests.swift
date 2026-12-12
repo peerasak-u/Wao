@@ -89,6 +89,39 @@ final class TalkKeyTests: XCTestCase {
         }
     }
 
+    func testTheTalkKeyPressedWithAnotherKeyRecordsNothingInEveryMode() {
+        for activation in TalkActivation.allCases {
+            let (machine, effects) = run(activation, [
+                .keyDown(.main, at: t0), .pressedWithOtherKey(.main), .keyUp(.main, at: t0 + 0.1),
+            ])
+            XCTAssertEqual(effects, [.startRecording, .discardRecording], "\(activation)")
+            XCTAssertEqual(machine.phase, .idle)
+            XCTAssertEqual(run(activation, [
+                .keyDown(.main, at: t0), .pressedWithOtherKey(.main), .keyDown(.main, at: t0 + 1),
+            ]).1, [.startRecording, .discardRecording, .startRecording], "the next press records")
+        }
+    }
+
+    func testAnotherKeyAfterTheTalkKeyIsLetGoChangesNothing() {
+        let (latched, latchedEffects) = run(.holdOrToggle, [
+            .keyDown(.main, at: t0), .keyUp(.main, at: t0 + 0.1), .pressedWithOtherKey(.main),
+        ])
+        XCTAssertEqual(latchedEffects, [.startRecording], "typing while a tap records")
+        XCTAssertEqual(latched.phase, .latched(polish: false))
+
+        let (transcribing, effects) = run(.holdOrToggle, [
+            .keyDown(.main, at: t0), .keyUp(.main, at: t0 + 2), .pressedWithOtherKey(.main),
+        ])
+        XCTAssertEqual(effects, [.startRecording, .stopAndTranscribe])
+        XCTAssertEqual(transcribing.phase, .transcribing(polish: false))
+    }
+
+    func testOnlyTheHeldKeyCanBeTurnedIntoAShortcut() {
+        let (machine, effects) = run(.pushToTalk, [.keyDown(.second, at: t0), .pressedWithOtherKey(.main)])
+        XCTAssertEqual(effects, [.startRecording])
+        XCTAssertTrue(machine.isRecording)
+    }
+
     func testNothingStartsUntilTheTranscriptionFinishes() {
         for activation in TalkActivation.allCases {
             var machine = TalkKeyMachine(activation: activation)

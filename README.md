@@ -66,7 +66,11 @@ Wao is on the App Store, and new builds go to [TestFlight](https://testflight.ap
 The Mac app lives in the menu bar. Press the talk key and speak, and the text lands in whichever app is in front.
 It runs the same models as the iPhone, on the Mac, and uses your own words the same way.
 
-- **The talk key** is ⌥Space until you change it under ทั่วไป in its settings.
+- **The talk key** is fn until you change it under ทั่วไป in its settings. It can be fn alone, fn or two modifiers
+  pressed together (fn ⌃, ⌃⌥), or an ordinary shortcut. A lone ⌃, ⌥, ⇧ or ⌘ is refused, since every ⌘C would
+  open the microphone. A Mac set up before fn was the default keeps ⌥Space. If 🌐 switches the language, set กดปุ่ม
+  🌐 เพื่อ to ไม่ต้องทำอะไร in System Settings › Keyboard and switch with ⌃Space. Pressed with another key, as in
+  fn ←, it stays that shortcut and the recording it began is dropped.
 - **Three ways to press it.** กดค้างหรือแตะ, the default: hold the key while you speak, or tap it once and tap
   again when you finish. กดค้างไว้ขณะพูด records only while the key is down. แตะเพื่อเริ่มและหยุด starts on one
   press and stops on the next. Esc cancels a recording.
@@ -76,8 +80,8 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
 - **เรียบเรียง** is optional and off until you choose a service under เรียบเรียง in its settings. ⌥⇧Space, or
   stopping a recording with it, sends only the text, never the sound, to that service. It fixes misheard words
   and turns a spoken list (ข้อหนึ่ง… ข้อสอง…) into a numbered one. The services are OpenRouter or OpenAI with your
-  API key, or the Claude Code, Codex or Antigravity CLI you have installed and logged in to. ⌥Space stays as
-  heard, unless เรียบเรียงทุกครั้ง swaps the two keys. Esc while it works pastes what you said at once. A slow or
+  API key, or the Claude Code, Codex or Antigravity CLI you have installed and logged in to. The talk key stays
+  as heard, unless เรียบเรียงทุกครั้ง swaps the two keys. Esc while it works pastes what you said at once. A slow or
   failed answer pastes what you said and says why.
 - **The menu bar menu** says whether the model is ready and opens each pane of settings directly: ทั่วไป,
   ไมโครโฟน, โมเดล, คำของฉัน, เรียบเรียง and เกี่ยวกับเว่า.
@@ -87,7 +91,7 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
 - **`waomac://toggle`** starts or stops dictation like a tap of the key, for Shortcuts, Raycast and scripts.
   `waomac://settings/` followed by `general`, `microphone`, `models`, `words` or `about` opens that pane.
 - **Accessibility** lets Wao press ⌘V for you; it then puts your clipboard back. Without it, Wao copies the text
-  and you press ⌘V yourself.
+  and you press ⌘V yourself. A talk key of modifiers, such as fn, is heard only with it, so Wao asks at launch.
 - **The models** download from its settings, under โมเดล, into `~/Library/Application Support/Wao`.
 
 Download the Mac app from [GitHub Releases](https://github.com/peerasak-u/Wao/releases/latest), or straight from

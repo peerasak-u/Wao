@@ -5,7 +5,9 @@ import WaoCore
 import WaoInference
 
 extension KeyboardShortcuts.Name {
-    static let talk = Self("talk", initial: .init(.space, modifiers: [.option]))
+    /// The talk key when `Dictation.binding` is `.shortcut`. No initial key: a new install starts on fn, and one from
+    /// before has ⌥Space stored already.
+    static let talk = Self("talk")
 }
 
 /// Turns the talk key into text in the front app: feeds `TalkKeyMachine` and carries out its effects.
@@ -70,6 +72,18 @@ final class Dictation {
         }
     }
 
+    var binding: TalkBinding {
+        didSet {
+            UserDefaults.standard.set(try? JSONEncoder().encode(binding), forKey: Self.bindingKey)
+            listenForTalkKey()
+        }
+    }
+
+    /// While settings records a new talk key, neither key starts dictation.
+    var keysPaused = false {
+        didSet { listenForTalkKey() }
+    }
+
     var language: Language {
         didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) }
     }
@@ -81,6 +95,7 @@ final class Dictation {
     /// recording each time would keep the CPU busy and delay the final transcription.
     static let previewWindowSeconds = 6.0
     private static let activationKey = "talkActivation"
+    private static let bindingKey = "talkBinding"
     private static let languageKey = "language"
     private static let askedAccessibilityKey = "askedAccessibility"
 
@@ -96,6 +111,7 @@ final class Dictation {
     @ObservationIgnored private var preview: Task<Void, Never>?
     @ObservationIgnored private var polishing: Task<Void, Never>?
     @ObservationIgnored private let polisher: Polisher
+    @ObservationIgnored private let chordMonitor = ChordMonitor()
     /// Asks the app to show settings, for a notice the user can only fix there.
     @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
 
@@ -105,6 +121,8 @@ final class Dictation {
         self.microphones = microphones
         self.polisher = polisher
         let defaults = UserDefaults.standard
+        binding = TalkBinding.stored(defaults.data(forKey: Self.bindingKey),
+                                     hasStoredShortcut: KeyboardShortcuts.storedNames.contains(.talk))
         let activation = defaults.string(forKey: Self.activationKey).flatMap(TalkActivation.init) ?? .standard
         self.activation = activation
         language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
@@ -115,6 +133,41 @@ final class Dictation {
             KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.handle(.keyUp(key, at: Date())) }
         }
         polisher.onAlwaysPolishChange = { [weak self] in self?.machine.polishOnMainKey = $0 }
+        chordMonitor.onEvent = { [weak self] event in
+            switch event {
+            case .down: self?.handle(.keyDown(.main, at: Date()))
+            case .up: self?.handle(.keyUp(.main, at: Date()))
+            case .cancel: self?.handle(.pressedWithOtherKey(.main))
+            }
+        }
+        listenForTalkKey()
+    }
+
+    /// The talk key, as settings shows it.
+    var talkKeyTitle: String {
+        switch binding {
+        case .modifiers(let chord): Modifier.title(chord)
+        case .shortcut: KeyboardShortcuts.getShortcut(for: .talk)?.description ?? "ไม่ได้ตั้ง"
+        }
+    }
+
+    private func listenForTalkKey() {
+        if keysPaused {
+            chordMonitor.chord = nil
+            KeyboardShortcuts.disable(.talk, .polish)
+            return
+        }
+        KeyboardShortcuts.enable(.polish)
+        switch binding {
+        case .modifiers(let chord):
+            chordMonitor.chord = chord
+            KeyboardShortcuts.disable(.talk)
+            // Without Accessibility a modifier key is never heard, so the dictation that would ask can never come.
+            askForAccessibilityOnce()
+        case .shortcut:
+            chordMonitor.chord = nil
+            KeyboardShortcuts.enable(.talk)
+        }
     }
 
     var isRecording: Bool { status == .recording }
@@ -317,7 +370,8 @@ final class Dictation {
         } : nil
     }
 
-    /// Pasting needs Accessibility; the system asks once, at the first dictation, and settings can ask again.
+    /// Pasting and a modifier talk key need Accessibility; the system asks once, at the first dictation or for a
+    /// modifier key, and settings can ask again.
     private func askForAccessibilityOnce() {
         let defaults = UserDefaults.standard
         guard !Paster.isTrusted, !defaults.bool(forKey: Self.askedAccessibilityKey) else { return }

@@ -1,6 +1,5 @@
 import AVFoundation
 import Combine
-import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 import WaoCore
@@ -17,9 +16,7 @@ struct GeneralPane: View {
         @Bindable var dictation = dictation
         VStack(alignment: .leading, spacing: 0) {
             InkSection(note: "ระหว่างฟัง กด esc เพื่อยกเลิก") {
-                InkRow(title: "ปุ่มพูด") {
-                    KeyboardShortcuts.Recorder(for: .talk)
-                }
+                TalkKeyRow()
                 InkRow(title: "วิธีกด", detail: dictation.activation.detail) {
                     Picker("วิธีกด", selection: $dictation.activation) {
                         ForEach(TalkActivation.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -47,10 +44,7 @@ struct GeneralPane: View {
 
             InkSection(title: "สิทธิ์") {
                 MicrophonePermission(status: $microphone)
-                Permission(
-                    title: "การช่วยเหลือการเข้าถึง", detail: "ใช้วางข้อความลงในแอปที่ใช้อยู่ ถ้าไม่อนุญาต เว่าจะคัดลอกไว้ให้กด ⌘V เอง",
-                    granted: accessibility
-                ) {
+                Permission(title: "การช่วยเหลือการเข้าถึง", detail: accessibilityDetail, granted: accessibility) {
                     Paster.askForAccessibility()
                     openPrivacy("Privacy_Accessibility")
                 }
@@ -60,6 +54,13 @@ struct GeneralPane: View {
             accessibility = Paster.isTrusted
             microphone = Recorder.permission
         }
+    }
+
+    private var accessibilityDetail: String {
+        guard case .modifiers = dictation.binding else {
+            return "ใช้วางข้อความลงในแอปที่ใช้อยู่ ถ้าไม่อนุญาต เว่าจะคัดลอกไว้ให้กด ⌘V เอง"
+        }
+        return "ใช้ฟังปุ่ม \(dictation.talkKeyTitle) และวางข้อความลงในแอปที่ใช้อยู่ ถ้าไม่อนุญาต ปุ่มนี้จะใช้ไม่ได้"
     }
 
     private func setLaunchAtLogin(_ on: Bool) {

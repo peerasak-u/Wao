@@ -14,7 +14,7 @@ struct PolishPane: View {
                 InkRow(title: "ปุ่มเรียบเรียง", detail: "พูดแล้วเรียบเรียงก่อนวาง กด esc ระหว่างรอเพื่อวางข้อความเดิม") {
                     KeyboardShortcuts.Recorder(for: .polish)
                 }
-                InkRow(title: "เรียบเรียงทุกครั้ง", detail: "สลับปุ่ม: ⌥Space เรียบเรียง, ⌥⇧Space วางทันที") {
+                InkRow(title: "เรียบเรียงทุกครั้ง", detail: "ปุ่มพูดจะเรียบเรียง ส่วนปุ่มเรียบเรียงจะวางทันที") {
                     Toggle("เรียบเรียงทุกครั้ง", isOn: $polisher.settings.alwaysPolish)
                         .toggleStyle(InkSwitch())
                         .labelsHidden()
