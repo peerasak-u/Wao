@@ -1,6 +1,6 @@
 ---
 name: release-mac
-description: Build, check and publish a release of Wao for Mac. This covers the Developer ID DMG, notarization, the Sparkle appcast, the GitHub pre-release and the site deploy. Use it when asked to release, ship or publish the Mac app, to bump its version, or to fix Mac updates, signing or the Accessibility grant.
+description: Build, check and publish a release of Wao for Mac. This covers the Developer ID DMG, notarization, the Sparkle appcast, the GitHub release and the site deploy. Use it when asked to release, ship or publish the Mac app, to bump its version, or to fix Mac updates, signing or the Accessibility grant.
 ---
 
 # Release Wao for Mac
@@ -36,7 +36,7 @@ Run `sh tools/release_mac.sh > build/release.log 2>&1`. It takes several minutes
 Publishing is public, so get the maintainer's go-ahead first. Then follow these steps in order. The appcast and `/mac/download` must never point at an asset that doesn't exist yet.
 
 1. Write the release notes in Thai. Lead with private, fast and on-device. Say เว่า, not พูด.
-2. Run `gh release create mac-v<version> build/mac-release/Wao-<version>.dmg --repo peerasak-u/Wao --target <release branch> --prerelease --title "Wao for Mac <version>" --notes-file <notes>`.
+2. Run `gh release create mac-v<version> build/mac-release/Wao-<version>.dmg --repo peerasak-u/Wao --target <release branch> --latest --title "Wao for Mac <version>" --notes-file <notes>`.
 3. Download the asset back from GitHub. Its `shasum -a 256` must match the local DMG.
 4. Commit the appcast and `_redirects`, open the PR, and merge it with a merge commit. A squash merge would leave the release tag on a commit that isn't on `main`.
 5. On the merged `main`, run `(cd site && npx wrangler deploy)`.

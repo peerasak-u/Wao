@@ -89,7 +89,7 @@ Built $dmg added build $build to site/public/mac/appcast.xml
 and pointed wao.peerasak.com/mac/download at it.
 Publish in this order: the release asset must exist before the appcast points at it.
 
-  gh release create $tag "$dmg" --repo peerasak-u/Wao --prerelease --title "Wao for Mac $version" --notes "..."
+  gh release create $tag "$dmg" --repo peerasak-u/Wao --latest --title "Wao for Mac $version" --notes "..."
   (cd site && npx wrangler deploy)
 
 Then commit site/public/mac/appcast.xml and site/public/_redirects.
