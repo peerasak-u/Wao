@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src=".github/assets/icon.png" width="128" height="128" alt="Wao app icon">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-light.png">
+  <img src=".github/assets/icon-dark.png" width="128" height="128" alt="Wao app icon: the ไม้เอก stroke">
+</picture>
 
 # เว่า · Wao
 
@@ -15,13 +18,13 @@ Fast, private Thai dictation that runs on your device: a keyboard for iPhone and
 [![On-device, offline](https://img.shields.io/badge/speech-on--device%20%C2%B7%20offline-2ea44f)](#what-it-does)
 [![GitHub issues](https://img.shields.io/github/issues/peerasak-u/Wao)](https://github.com/peerasak-u/Wao/issues)
 
-[Website](https://wao.peerasak.com) · [TestFlight](https://testflight.apple.com/join/jU4rVm8a) · [Report a bug](https://github.com/peerasak-u/Wao/issues/new?template=bug.yml) · [Ideas](https://github.com/peerasak-u/Wao/issues/new?template=feedback.yml)
+[App Store](https://apps.apple.com/th/app/id6837662616) · [Mac download](https://wao.peerasak.com/mac/download) · [Website](https://wao.peerasak.com) · [TestFlight](https://testflight.apple.com/join/jU4rVm8a) · [Report a bug](https://github.com/peerasak-u/Wao/issues/new?template=bug.yml) · [Ideas](https://github.com/peerasak-u/Wao/issues/new?template=feedback.yml)
 
 <br>
 
-<img src=".github/assets/dictation.png" width="24%" alt="Dictation: live words above the waveform, with cancel and confirm buttons">
-<img src=".github/assets/thai-keyboard.png" width="24%" alt="Thai Kedmanee keyboard while the confirmed words are still transcribing">
-<img src=".github/assets/emoji-keyboard.png" width="24%" alt="Emoji panel on Smileys & People, with category icons along the bottom">
+<img src=".github/assets/dictation.png" width="24%" alt="Dictation: live words above the ไม้เอก ink wave, with cancel and confirm buttons">
+<img src=".github/assets/thai-keyboard.png" width="24%" alt="Thai Kedmanee keyboard, letters page">
+<img src=".github/assets/emoji-keyboard.png" width="24%" alt="Emoji panel on Smileys & People, with Thai emoji search on top and category icons along the bottom">
 <img src=".github/assets/trackpad.png" width="24%" alt="Dark keyboard with blank keys while space works as a trackpad">
 
 <sub>iPhone: dictation with live words · Thai Kedmanee · Emoji · Space-bar trackpad</sub>
