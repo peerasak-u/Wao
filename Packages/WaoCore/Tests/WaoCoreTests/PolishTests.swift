@@ -52,7 +52,40 @@ final class PolishReplyTests: XCTestCase {
 
     func testAnAnswerFarShorterThanTheTextFallsBack() {
         let raw = "วันนี้ฝนตกหนักมากรถติดยาวตั้งแต่บ้านไปจนถึงที่ทำงานเลยมาสายนิดหน่อยนะครับ"
-        XCTAssertEqual(PolishReply.judge(reply: "มาสายครับ", raw: raw), .fellBack(.rejected(.lengthChanged)))
+        XCTAssertEqual(PolishReply.judge(reply: "มาสายครับ", raw: raw), .fellBack(.rejected(.wordsDropped)))
+    }
+
+    // What Haiku answered under the first prompt: the list kept, the sentence before it gone.
+    func testAListThatSwallowsItsIntroFallsBack() {
+        let raw = "พรุ่งนี้ต้องทำสามอย่างนะข้อหนึ่งไปธนาคารข้อสองซื้อของเข้าบ้านข้อสามไปรับลูกที่โรงเรียนแล้วก็อย่าลืมโทรหาพี่ด้วยนะเพราะเขารออยู่"
+        let reply = "1. ไปธนาคาร\n2. ซื้อของเข้าบ้าน\n3. ไปรับลูกที่โรงเรียน\n\nแล้วก็อย่าลืมโทรหาพี่ด้วยนะ เพราะเขารออยู่"
+        XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .fellBack(.rejected(.wordsDropped)))
+    }
+
+    func testAListThatDropsItsClosingFallsBack() {
+        let raw = "วิธีทำไข่เจียวง่ายๆนะครับอย่างแรกตอกไข่ใส่ชามอย่างที่สองใส่น้ำปลาอย่างที่สามทอดจนเหลืองกรอบรับรองว่าอร่อยแน่นอนครับ"
+        let reply = "วิธีทำไข่เจียวง่ายๆ นะครับ\n1. ตอกไข่ใส่ชาม\n2. ใส่น้ำปลา\n3. ทอดจนเหลืองกรอบ"
+        XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .fellBack(.rejected(.wordsDropped)))
+    }
+
+    func testAListBetweenItsIntroAndClosingPasses() {
+        let raw = "พรุ่งนี้ต้องทำสามอย่างนะข้อหนึ่งไปธนาคารข้อสองซื้อของเข้าบ้านข้อสามไปรับลูกที่โรงเรียนแล้วก็อย่าลืมโทรหาพี่ด้วยนะเพราะเขารออยู่"
+        let reply = "พรุ่งนี้ต้องทำสามอย่างนะ\n1. ไปธนาคาร\n2. ซื้อของเข้าบ้าน\n3. ไปรับลูกที่โรงเรียน\nแล้วก็อย่าลืมโทรหาพี่ด้วยนะ เพราะเขารออยู่"
+        XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .polished(reply))
+    }
+
+    func testAFixedWordOrATidiedFillerPasses() {
+        XCTAssertEqual(PolishReply.judge(reply: "เดี๋ยวส่ง PR ให้ review ก่อนนะครับ", raw: "เดี๋ยวส่งพีอาร์ให้รีวิวก่อนนะครับ"),
+                       .polished("เดี๋ยวส่ง PR ให้ review ก่อนนะครับ"))
+        let raw = "คือแบบว่าเออผมว่าเราน่าจะต้องคุยกันเรื่องนี้ให้จบก่อนนะครับ"
+        XCTAssertEqual(PolishReply.judge(reply: "คือแบบว่า ผมว่าเราน่าจะต้องคุยกันเรื่องนี้ให้จบก่อนนะครับ", raw: raw),
+                       .polished("คือแบบว่า ผมว่าเราน่าจะต้องคุยกันเรื่องนี้ให้จบก่อนนะครับ"))
+    }
+
+    func testCountingWordsLeftInsideItemsPass() {
+        let raw = "ข้อเสนอมีสองข้อข้อแรกเลื่อนการเปิดตัวข้อสองเพิ่มคนในทีม"
+        let reply = "ข้อเสนอมีสองข้อ\n1. ข้อแรก เลื่อนการเปิดตัว\n2. ข้อสอง เพิ่มคนในทีม"
+        XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .polished(reply))
     }
 
     func testAChattyOpeningFallsBack() {

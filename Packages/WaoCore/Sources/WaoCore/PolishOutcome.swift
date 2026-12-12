@@ -29,6 +29,8 @@ public enum PolishFailure: Error, Equatable, Sendable {
 public enum PolishRejection: Equatable, Sendable {
     case empty
     case lengthChanged
+    /// Part of what was said is missing with nothing in its place, as when a list swallows the sentence before it.
+    case wordsDropped
     case languageChanged
     case chatty
 }
