@@ -96,7 +96,7 @@ private struct ServiceList: View {
                 let status = polisher.statuses[provider]
                 Divider().overlay(Palette.hairline)
                 ServiceRow(title: provider.spec.title, version: status?.version,
-                           line: status?.line(for: provider) ?? "กำลังเช็ก…", mark: StatusMark(status?.readiness),
+                           line: status?.line(for: provider) ?? "กำลังเช็ก…", mark: StatusMark(status?.readiness, chosen: polisher.settings.provider == provider),
                            selected: polisher.settings.provider == provider) { polisher.settings.provider = provider }
             }
         }
@@ -104,12 +104,13 @@ private struct ServiceList: View {
 }
 
 /// The dot before a status: green when the service can run, the live colour when the user has something to fix.
+/// A service not in use has nothing to fix, so its missing key or login stays quiet.
 private enum StatusMark {
     case none, ready, problem
 
-    init(_ readiness: ServiceStatus.Readiness?) {
+    init(_ readiness: ServiceStatus.Readiness?, chosen: Bool = true) {
         guard let readiness else { self = .none; return }
-        self = readiness.isProblem ? .problem : .ready
+        if readiness.isProblem { self = chosen ? .problem : .none } else { self = .ready }
     }
 }
 
@@ -308,7 +309,8 @@ private struct CommitField: View {
         }
         .labelsHidden()
         .textFieldStyle(.plain)
-        .font(.system(size: 12.5, design: .monospaced))
+        // Monospaced Thai spreads its letters apart, so the Thai placeholder keeps the app's font.
+        .font(draft.isEmpty ? .ink(13) : .system(size: 12.5, design: .monospaced))
         .focused($focused)
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
