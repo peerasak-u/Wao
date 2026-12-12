@@ -84,8 +84,9 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
   and you press ⌘V yourself.
 - **The models** download from its settings, under โมเดล, into `~/Library/Application Support/Wao`.
 
-Download the Mac app from [GitHub Releases](https://github.com/peerasak-u/Wao/releases): the `mac-v` pre-releases,
-for Apple silicon Macs on macOS 14 or later. It ships outside the Mac App Store, signed with Developer ID and
+Download the Mac app from [GitHub Releases](https://github.com/peerasak-u/Wao/releases/latest), or straight from
+[wao.peerasak.com/mac/download](https://wao.peerasak.com/mac/download). It is in beta (0.x) and runs on Apple silicon
+Macs with macOS 14 or later. It ships outside the Mac App Store, signed with Developer ID and
 notarized, because pressing ⌘V in other apps needs Accessibility. It updates itself through Sparkle once you allow
 it to check, or from ตรวจหาอัปเดต… in its menu. Maintainers cut a release with `tools/release_mac.sh`.
 
