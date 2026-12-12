@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src=".github/assets/icon.png" width="128" height="128" alt="Wao app icon">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-light.png">
+  <img src=".github/assets/icon-dark.png" width="128" height="128" alt="Wao app icon: the ไม้เอก stroke">
+</picture>
 
 # เว่า · Wao
 
@@ -15,7 +18,7 @@ Fast, private Thai dictation that runs on your device: a keyboard for iPhone and
 [![On-device, offline](https://img.shields.io/badge/speech-on--device%20%C2%B7%20offline-2ea44f)](#what-it-does)
 [![GitHub issues](https://img.shields.io/github/issues/peerasak-u/Wao)](https://github.com/peerasak-u/Wao/issues)
 
-[Website](https://wao.peerasak.com) · [TestFlight](https://testflight.apple.com/join/jU4rVm8a) · [Report a bug](https://github.com/peerasak-u/Wao/issues/new?template=bug.yml) · [Ideas](https://github.com/peerasak-u/Wao/issues/new?template=feedback.yml)
+[App Store](https://apps.apple.com/th/app/id6837662616) · [Mac download](https://wao.peerasak.com/mac/download) · [Website](https://wao.peerasak.com) · [TestFlight](https://testflight.apple.com/join/jU4rVm8a) · [Report a bug](https://github.com/peerasak-u/Wao/issues/new?template=bug.yml) · [Ideas](https://github.com/peerasak-u/Wao/issues/new?template=feedback.yml)
 
 <br>
 
@@ -150,6 +153,9 @@ Before you merge, run `python3 tools/check_repo.py` and `cd Packages/WaoCore && 
   ships inside the app, from its own release build.
 - **[ONNX Runtime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) 1.32.0** (Microsoft, MIT) runs
   Paxa PoopeyASR-50M and ships inside the app.
+- **[Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1** (MIT) updates the Mac app and ships inside it.
+- **[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) 3.1.0** (MIT, Sindre Sorhus) records the
+  Mac app's talk key and ships inside it.
 - **[PoodPim](https://github.com/thirawat/PoodPim)** (MIT, Thirawat Sutalungka). The text clean-up and the
   default vocabulary and corrections lists are adapted from it.
 - **Typing data** (CC0). Common Voice Thai sentences, wisesight-sentiment and PyThaiNLP's word list and Thai
