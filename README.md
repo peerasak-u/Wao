@@ -81,8 +81,10 @@ It runs the same models as the iPhone, on the Mac, and uses your own words the s
   and you press ⌘V yourself.
 - **The models** download from its settings, under โมเดล, into `~/Library/Application Support/Wao`.
 
-The Mac app has no release yet. To try it, build the `WaoMac` scheme. It will ship outside the Mac App Store,
-signed with Developer ID, because pressing ⌘V in other apps needs Accessibility.
+Download the Mac app from [GitHub Releases](https://github.com/peerasak-u/Wao/releases): the `mac-v` pre-releases,
+for Apple silicon Macs on macOS 14 or later. It ships outside the Mac App Store, signed with Developer ID and
+notarized, because pressing ⌘V in other apps needs Accessibility. It updates itself through Sparkle once you allow
+it to check, or from ตรวจหาอัปเดต… in its menu. Maintainers cut a release with `tools/release_mac.sh`.
 
 ## Repository layout
 
@@ -98,8 +100,8 @@ This repository holds every Wao app. The apps share one Swift package, so a mode
 | `Apps/Ink` | The ink look both apps draw with: the palette, the Anuphan fonts, the ไม้เอก strokes and shared controls. |
 | `Packages/WaoCore` | The shared package. `WaoCore` holds downloads, vocabulary and text clean-up. `WaoInference` runs the speech models. `WaoTyping` is the keyboard's typing model. It builds for iOS 17 and macOS 14. |
 | `native/typhoon` | The C interface to the typhoon-asr engine, in Rust. |
-| `tools` | Engine build scripts, the repository checker, evals and store screenshots. |
-| `site` | The website. |
+| `tools` | Engine build scripts, the Mac release script, the repository checker, evals and store screenshots. |
+| `site` | The website, and the Mac app's update feed at `site/public/mac/appcast.xml`. |
 | `metadata` | The App Store listing, in the format `asc` reads. |
 
 `project.yml` describes every app target. `xcodegen generate` turns it into `Wao.xcodeproj`.
