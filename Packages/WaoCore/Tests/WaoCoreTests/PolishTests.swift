@@ -68,6 +68,21 @@ final class PolishReplyTests: XCTestCase {
         XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .fellBack(.rejected(.wordsDropped)))
     }
 
+    // What Haiku answered once: words from nowhere in front of what was said.
+    func testInventedWordsFallBack() {
+        let raw = "พรุ่งนี้ประชุมสิบโมงนะครับเดี๋ยวผมส่งลิงก์ zoom ให้ใน line อีกทีครับ"
+        let reply = "ทำความสะอาดและทำเครื่องหมายพรุ่งนี้ประชุมสิบโมงนะครับ เดี๋ยวผมส่งลิงก์ Zoom ให้ใน LINE อีกทีครับ"
+        XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .fellBack(.rejected(.wordsAdded)))
+        XCTAssertEqual(PolishReply.judge(reply: "พรุ่งนี้ประชุมสิบโมงนะครับ เดี๋ยวผมส่งลิงก์ Zoom ให้ใน LINE อีกทีครับ", raw: raw),
+                       .polished("พรุ่งนี้ประชุมสิบโมงนะครับ เดี๋ยวผมส่งลิงก์ Zoom ให้ใน LINE อีกทีครับ"))
+    }
+
+    func testParagraphsPass() {
+        let raw = "เรียนคุณสมชายครับผมขอส่งใบเสนอราคามาให้ตามไฟล์แนบนะครับขอบคุณครับ"
+        let reply = "เรียนคุณสมชายครับ\n\nผมขอส่งใบเสนอราคามาให้ตามไฟล์แนบนะครับ\n\nขอบคุณครับ"
+        XCTAssertEqual(PolishReply.judge(reply: reply, raw: raw), .polished(reply))
+    }
+
     func testAListBetweenItsIntroAndClosingPasses() {
         let raw = "พรุ่งนี้ต้องทำสามอย่างนะข้อหนึ่งไปธนาคารข้อสองซื้อของเข้าบ้านข้อสามไปรับลูกที่โรงเรียนแล้วก็อย่าลืมโทรหาพี่ด้วยนะเพราะเขารออยู่"
         let reply = "พรุ่งนี้ต้องทำสามอย่างนะ\n1. ไปธนาคาร\n2. ซื้อของเข้าบ้าน\n3. ไปรับลูกที่โรงเรียน\nแล้วก็อย่าลืมโทรหาพี่ด้วยนะ เพราะเขารออยู่"
