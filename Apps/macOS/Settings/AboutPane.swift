@@ -2,10 +2,7 @@ import SwiftUI
 import WaoInference
 
 struct AboutPane: View {
-    @State private var reading: Notice?
-
-    /// The emoji and CLDR data ship only with the iPhone keyboard.
-    private let notices = Notice.allCases.filter { $0 != .unicode }
+    @State private var reading: Licence?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,15 +42,15 @@ struct AboutPane: View {
             }
 
             InkSection(title: "สัญญาอนุญาต") {
-                ForEach(notices, id: \.self) { notice in
-                    InkRow(title: notice.title) {
-                        PillButton(title: "อ่าน") { reading = notice }
+                ForEach(Licence.all) { licence in
+                    InkRow(title: licence.title) {
+                        PillButton(title: "อ่าน") { reading = licence }
                     }
                 }
             }
         }
-        .sheet(item: $reading) { notice in
-            NoticeSheet(notice: notice)
+        .sheet(item: $reading) { licence in
+            LicenceSheet(licence: licence)
         }
     }
 
@@ -65,19 +62,15 @@ struct AboutPane: View {
     }
 }
 
-extension Notice: @retroactive Identifiable {
-    public var id: Self { self }
-}
-
-private struct NoticeSheet: View {
-    let notice: Notice
+private struct LicenceSheet: View {
+    let licence: Licence
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(notice.title).font(.ink(20, .semibold))
+            Text(licence.title).font(.ink(20, .semibold))
             ScrollView {
-                Text(notice.text())
+                Text(licence.text())
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
