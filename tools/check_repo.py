@@ -73,6 +73,12 @@ def mac_app_stands_alone() -> None:
     feed = re.search(r"SUFeedURL: https://wao\.peerasak\.com/(\S+)", block)
     if not feed or not (ROOT / "site/public" / feed.group(1)).is_file():
         fail("mac-appcast", "WaoMac's SUFeedURL must be https://wao.peerasak.com/<path> with the appcast at site/public/<path>")
+    # The site's download button and Sparkle must hand out the same DMG: the newest item in the appcast.
+    appcast, redirects = ROOT / "site/public/mac/appcast.xml", ROOT / "site/public/_redirects"
+    newest = re.search(r'<enclosure url="([^"]+)"', appcast.read_text(encoding="utf-8")) if appcast.is_file() else None
+    download = re.search(r"^/mac/download (\S+) 302$", redirects.read_text(encoding="utf-8"), re.M) if redirects.is_file() else None
+    if newest and (not download or download.group(1) != newest.group(1)):
+        fail("mac-download", "site/public/_redirects must send /mac/download to the appcast's newest DMG; tools/release_mac.sh writes both")
 
 # Bridge.swift: each App Group file has exactly one writer. The app's DictationSession writes everything the app
 # shares; the keyboard's KeyboardModel writes only commands (`write(Command)`) and trips (`append`).
