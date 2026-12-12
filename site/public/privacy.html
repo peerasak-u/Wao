@@ -22,12 +22,12 @@
   </nav>
 
   <h1 class="page">นโยบายความเป็นส่วนตัว</h1>
-  <p class="updated">ปรับปรุงล่าสุด 3 ธันวาคม 2569</p>
+  <p class="updated">ปรับปรุงล่าสุด 12 ธันวาคม 2569</p>
 
-  <p><strong>สรุปสั้น ๆ: เว่าไม่เก็บ ไม่ส่ง และไม่ขายข้อมูลของคุณ</strong> เสียงพูดถูกถอดเป็นข้อความบน iPhone ของคุณเท่านั้น</p>
+  <p><strong>สรุปสั้น ๆ: เว่าไม่เก็บ ไม่ส่ง และไม่ขายข้อมูลของคุณ</strong> เสียงพูดถูกถอดเป็นข้อความบนเครื่องของคุณเท่านั้น</p>
 
   <h2>เสียงพูด</h2>
-  <p>เมื่อคุณแตะไมค์ แอปเว่าฟังเสียงผ่านไมโครโฟนและถอดเป็นข้อความด้วยโมเดลที่อยู่ในเครื่อง เสียงไม่ถูกส่งไปที่ใด ไม่ถูกบันทึกเป็นไฟล์ และจะถูกทิ้งทันทีหลังถอดเสร็จ</p>
+  <p>เมื่อคุณแตะไมค์บน iPhone หรือกดปุ่มพูดบน Mac เว่าฟังเสียงผ่านไมโครโฟนและถอดเป็นข้อความด้วยโมเดลที่อยู่ในเครื่อง เสียงไม่ถูกส่งไปที่ใด ไม่ถูกบันทึกเป็นไฟล์ และจะถูกทิ้งทันทีหลังถอดเสร็จ</p>
 
   <h2>สิ่งที่คุณพิมพ์และข้อความที่ถอดได้</h2>
   <p>คีย์บอร์ดไม่บันทึกและไม่ส่งสิ่งที่คุณพิมพ์ ข้อความที่ถอดจากเสียงถูกส่งจากแอปไปที่คีย์บอร์ดผ่านพื้นที่เก็บข้อมูลร่วม (App Group) ภายในเครื่อง เพื่อใส่ลงในช่องที่คุณกำลังพิมพ์ แล้วถูกเขียนทับในครั้งถัดไป</p>
@@ -35,11 +35,19 @@
   <h2>การเข้าถึงแบบเต็ม (Full Access)</h2>
   <p>iOS ต้องให้คีย์บอร์ดมี Full Access จึงจะคุยกับแอปเว่าในเครื่องได้ เว่าใช้สิทธิ์นี้เพื่อสั่งเริ่ม/หยุดอัดเสียงและรับข้อความที่ถอดได้เท่านั้น คีย์บอร์ดไม่เชื่อมต่ออินเทอร์เน็ต ถ้าไม่เปิด Full Access คีย์บอร์ดยังพิมพ์ด้วยแป้นได้ตามปกติ</p>
 
+  <h2>การช่วยเหลือการเข้าถึง (Mac)</h2>
+  <p>บน Mac เว่าขอสิทธิ์การช่วยเหลือการเข้าถึงเพื่อกด ⌘V วางข้อความที่ถอดได้ลงในแอปที่คุณใช้อยู่ แล้วคืนคลิปบอร์ดเดิมให้ เว่าไม่ใช้สิทธิ์นี้อ่านหน้าจอหรือสิ่งที่คุณพิมพ์ ถ้าไม่อนุญาต เว่าจะคัดลอกข้อความไว้ให้คุณกด ⌘V เอง</p>
+
   <h2>การเชื่อมต่ออินเทอร์เน็ต</h2>
-  <p>แอปเชื่อมต่ออินเทอร์เน็ตเพียงอย่างเดียว คือดาวน์โหลดโมเดลถอดเสียงที่คุณเลือก (ประมาณ 150 MB, 100 MB หรือ 1 GB) จาก Hugging Face (huggingface.co) และไฟล์ตั้งค่าของโมเดล Typhoon จาก GitHub (raw.githubusercontent.com) ผู้ให้บริการจะเห็นข้อมูลการเชื่อมต่อทั่วไป เช่น ที่อยู่ IP เหมือนการดาวน์โหลดไฟล์ทั่วไป หลังจากนั้นแอปทำงานได้โดยไม่ต้องใช้อินเทอร์เน็ต</p>
+  <p>เว่าเชื่อมต่ออินเทอร์เน็ตเพื่อสองเรื่องเท่านั้น</p>
+  <ul>
+    <li>ดาวน์โหลดโมเดลถอดเสียงที่คุณเลือก (ประมาณ 60 ถึง 150 MB) จาก Hugging Face (huggingface.co) หรือ Paxa Labs (weights.paxalabs.com) พร้อมไฟล์ตั้งค่าของโมเดลจาก GitHub (raw.githubusercontent.com)</li>
+    <li>เฉพาะบน Mac เว่าตรวจหาเวอร์ชันใหม่ที่ wao.peerasak.com และดาวน์โหลดเวอร์ชันใหม่จาก GitHub โดยจะถามคุณก่อนตรวจเองอัตโนมัติ การตรวจไม่ส่งข้อมูลการใช้งานหรือข้อมูลส่วนตัวใด ๆ</li>
+  </ul>
+  <p>ผู้ให้บริการเหล่านี้จะเห็นข้อมูลการเชื่อมต่อทั่วไป เช่น ที่อยู่ IP เหมือนการดาวน์โหลดไฟล์ทั่วไป เสียงและข้อความของคุณไม่ถูกส่งไปกับการเชื่อมต่อเหล่านี้ เมื่อมีโมเดลแล้ว การถอดเสียงไม่ต้องใช้อินเทอร์เน็ต</p>
 
   <h2>ข้อมูลที่เก็บในเครื่อง</h2>
-  <p>โมเดลถอดเสียงและคลังคำศัพท์ที่คุณแก้ไข เก็บอยู่ในเครื่องของคุณเท่านั้น ลบแอปเมื่อไหร่ ข้อมูลทั้งหมดก็หายไปด้วย</p>
+  <p>โมเดลถอดเสียงและคลังคำศัพท์ที่คุณแก้ไข เก็บอยู่ในเครื่องของคุณเท่านั้น บน iPhone ลบแอปเมื่อไหร่ ข้อมูลทั้งหมดก็หายไปด้วย บน Mac ข้อมูลอยู่ในโฟลเดอร์ ~/Library/Application Support/Wao ถ้าต้องการล้างทั้งหมด ให้ลบโฟลเดอร์นี้หลังลบแอป</p>
 
   <h2>สิ่งที่เว่าไม่มี</h2>
   <ul>
@@ -56,12 +64,12 @@
 
   <section class="lang" id="en" lang="en">
     <h1 class="page">Privacy Policy</h1>
-    <p class="updated">Last updated 3 December 2026</p>
+    <p class="updated">Last updated 12 December 2026</p>
 
-    <p><strong>In short: Wao does not collect, send or sell your data.</strong> Your speech is turned into text on your iPhone and nowhere else.</p>
+    <p><strong>In short: Wao does not collect, send or sell your data.</strong> Your speech is turned into text on your device and nowhere else.</p>
 
     <h2>Your voice</h2>
-    <p>When you tap the mic, the Wao app listens through the microphone and transcribes with a speech model stored on the device. Audio is never sent anywhere, never saved to a file, and is discarded as soon as it has been transcribed.</p>
+    <p>When you tap the mic on iPhone, or press the talk key on the Mac, Wao listens through the microphone and transcribes with a speech model stored on the device. Audio is never sent anywhere, never saved to a file, and is discarded as soon as it has been transcribed.</p>
 
     <h2>What you type and what you dictate</h2>
     <p>The keyboard does not record or transmit what you type. Dictated text is passed from the app to the keyboard through a shared container (App Group) on the device, so the keyboard can insert it into the field you are typing in, and is overwritten by the next dictation.</p>
@@ -69,11 +77,19 @@
     <h2>Full Access</h2>
     <p>iOS requires Full Access for a keyboard to talk to its own app. Wao uses it only to start and stop recording and to receive the transcribed text. The keyboard never connects to the internet. Without Full Access the keyboard still types normally with its keys.</p>
 
+    <h2>Accessibility (Mac)</h2>
+    <p>On the Mac, Wao asks for Accessibility so it can press ⌘V to paste the transcribed text into the app you are using, then put your clipboard back. It does not use this permission to read your screen or what you type. Without it, Wao copies the text and you press ⌘V yourself.</p>
+
     <h2>Network use</h2>
-    <p>The app makes one kind of network connection: downloading the speech model you choose (about 150 MB, 100 MB or 1 GB) from Hugging Face (huggingface.co), with the Typhoon model's settings files from GitHub (raw.githubusercontent.com). Like any download, the hosts see ordinary connection data such as your IP address. After that, the app works fully offline.</p>
+    <p>Wao connects to the internet for two things only.</p>
+    <ul>
+      <li>Downloading the speech model you choose (about 60 to 150 MB) from Hugging Face (huggingface.co) or Paxa Labs (weights.paxalabs.com), with the model's settings files from GitHub (raw.githubusercontent.com).</li>
+      <li>On the Mac only, checking wao.peerasak.com for a new version and downloading it from GitHub. Wao asks before it checks on its own, and a check sends no usage or personal data.</li>
+    </ul>
+    <p>Like any download, these hosts see ordinary connection data such as your IP address. Your voice and your text are never sent with these connections. Once a model is on the device, transcription works offline.</p>
 
     <h2>Data on your device</h2>
-    <p>The speech model and your edited vocabulary are stored only on your device and are removed when you delete the app.</p>
+    <p>The speech model and your edited vocabulary are stored only on your device. On iPhone they are removed when you delete the app. On the Mac they live in ~/Library/Application Support/Wao; delete that folder after the app to remove everything.</p>
 
     <h2>What Wao does not have</h2>
     <ul>
