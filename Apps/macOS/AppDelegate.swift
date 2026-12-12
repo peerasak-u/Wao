@@ -56,10 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// `waomac://toggle`, for Shortcuts, Raycast and scripts: a tap of the talk key. `waomac://settings/models` or `/microphone` opens
-    /// a pane of settings.
+    /// a pane of settings. A Debug build answers to `waomacdev://` instead.
     @objc private func open(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let address = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
-              let url = URL(string: address), url.scheme == "waomac" else { return }
+              let url = URL(string: address) else { return }
         switch url.host() {
         case "toggle": dictation.handle(.toggle)
         case "settings": openSettings(url.pathComponents.dropFirst().first.flatMap(SettingsPane.init))
