@@ -117,7 +117,7 @@ public enum CLITool: String, Sendable {
 
     public var binary: String { rawValue }
 
-    /// The measured command lines (grounding.md), with only the text and the instructions in them.
+    /// Each CLI answers once and does nothing else: no tools, no session kept, none of the user's own config.
     public func invocation(model: String, prompt: PolishPrompt) -> CLIInvocation {
         switch self {
         case .claude:
@@ -140,7 +140,6 @@ public enum CLITool: String, Sendable {
         }
     }
 
-    /// The answer, from what the process left behind.
     public func reply(_ result: CLIResult) -> String {
         switch self {
         case .claude, .agy: result.stdout
@@ -264,7 +263,6 @@ public enum PolishReadiness: Equatable, Sendable {
         }
     }
 
-    /// Asks the CLI whether it is installed and logged in.
     public static func probe(_ tool: CLITool, with cli: any CLITransport) async -> PolishReadiness {
         guard let arguments = tool.statusArguments else {
             do {

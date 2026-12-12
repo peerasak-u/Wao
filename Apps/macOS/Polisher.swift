@@ -38,7 +38,6 @@ final class Polisher {
         }
     }
 
-    /// The chosen service's model, for the pane's text field.
     var model: String {
         get { settings.provider.map { settings.model(for: $0) } ?? "" }
         set { if let provider = settings.provider { settings.setModel(newValue, for: provider) } }
@@ -80,7 +79,6 @@ final class Polisher {
         return await engine.polish(PolishPrompt(text: raw, words: words()))
     }
 
-    /// ลองดู: polishes the sample list and times it.
     func tryIt() {
         trial = Trial()
         Task {

@@ -40,7 +40,6 @@ public enum TalkEffect: Equatable, Sendable {
     case discardRecording
     case startPolishing(raw: String)
     case cancelPolishing
-    /// Paste this text and, unless nil, show the notice.
     case deliver(String, notice: PolishNotice?)
 }
 
@@ -78,7 +77,6 @@ public struct TalkKeyMachine: Sendable {
         }
     }
 
-    /// This dictation goes through the polisher.
     public var willPolish: Bool {
         switch phase {
         case .held(_, _, let polish), .latched(let polish), .transcribing(let polish): polish
