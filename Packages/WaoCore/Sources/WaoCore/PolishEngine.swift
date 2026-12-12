@@ -7,10 +7,10 @@ public protocol ChatTransport: Sendable {
 
 /// Runs a CLI as the user. On task cancellation it stops the process.
 public protocol CLITransport: Sendable {
-    /// Throws `.notInstalled` when the binary is not on the Mac; an exit with an error is a result, not a throw.
-    func run(_ call: CLIInvocation, binary: String) async throws(PolishFailure) -> CLIResult
-    /// The binary's path. Throws `.notInstalled`.
-    func locate(_ binary: String) async throws(PolishFailure) -> String
+    /// Throws `.notInstalled` when the program is not on the Mac; an exit with an error is a result, not a throw.
+    func run(_ call: CLIInvocation, tool: CLITool) async throws(PolishFailure) -> CLIResult
+    /// The program's path: the one the user typed, else the one in their PATH. Throws `.notInstalled`.
+    func locate(_ tool: CLITool) async throws(PolishFailure) -> String
 }
 
 public struct URLSessionChatTransport: ChatTransport {
@@ -92,7 +92,7 @@ public struct PolishEngine: Sendable {
 
     private func askCLI(_ tool: CLITool, prompt: PolishPrompt) async -> Result<String, PolishFailure> {
         do {
-            let result = try await cli.run(tool.invocation(model: model, prompt: prompt), binary: tool.binary)
+            let result = try await cli.run(tool.invocation(model: model, prompt: prompt), tool: tool)
             return result.exitCode == 0 ? .success(tool.reply(result)) : .failure(tool.failure(result))
         } catch {
             return .failure(error)

@@ -8,11 +8,24 @@ public struct PolishSettings: Codable, Equatable, Sendable {
     public var models: [PolishProvider: String]
     /// เรียบเรียงทุกครั้ง: the main key polishes and the second key pastes as heard.
     public var alwaysPolish: Bool
+    /// Paths the user typed for a CLI installed where the login shell's PATH does not reach.
+    public var programs: [CLITool: String]
 
-    public init(provider: PolishProvider? = nil, models: [PolishProvider: String] = [:], alwaysPolish: Bool = false) {
+    public init(provider: PolishProvider? = nil, models: [PolishProvider: String] = [:], alwaysPolish: Bool = false,
+                programs: [CLITool: String] = [:]) {
         self.provider = provider
         self.models = models
         self.alwaysPolish = alwaysPolish
+        self.programs = programs
+    }
+
+    /// A field missing from what an older version saved takes its default, so an update keeps the user's choices.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        provider = try container.decodeIfPresent(PolishProvider.self, forKey: .provider)
+        models = try container.decodeIfPresent([PolishProvider: String].self, forKey: .models) ?? [:]
+        alwaysPolish = try container.decodeIfPresent(Bool.self, forKey: .alwaysPolish) ?? false
+        programs = try container.decodeIfPresent([CLITool: String].self, forKey: .programs) ?? [:]
     }
 
     public func model(for provider: PolishProvider) -> String {
@@ -23,6 +36,12 @@ public struct PolishSettings: Codable, Equatable, Sendable {
     public mutating func setModel(_ model: String, for provider: PolishProvider) {
         let model = model.trimmingCharacters(in: .whitespaces)
         models[provider] = model.isEmpty || model == provider.spec.defaultModel ? nil : model
+    }
+
+    /// An emptied field means find it in the PATH again.
+    public mutating func setProgram(_ path: String, for tool: CLITool) {
+        let path = path.trimmingCharacters(in: .whitespaces)
+        programs[tool] = path.isEmpty ? nil : path
     }
 }
 

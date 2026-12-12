@@ -139,29 +139,75 @@ final class PolishProviderTests: XCTestCase {
         ].map(CLIArg.text))
     }
 
-    func testLoginStatusIsRead() {
-        XCTAssertEqual(CLITool.claude.readiness(status: CLIResult(exitCode: 0, stdout: #"{"loggedIn": true, "authMethod": "claude.ai"}"#)),
-                       .ready(binary: "claude"))
-        XCTAssertEqual(CLITool.claude.readiness(status: CLIResult(exitCode: 1, stdout: #"{"loggedIn": false}"#)),
-                       .loggedOut(binary: "claude"))
-        XCTAssertEqual(CLITool.codex.readiness(status: CLIResult(exitCode: 0, stdout: "", stderr: "Logged in using ChatGPT")),
-                       .ready(binary: "codex"))
-        XCTAssertEqual(CLITool.codex.readiness(status: CLIResult(exitCode: 1, stdout: "", stderr: "Not logged in")),
-                       .loggedOut(binary: "codex"))
-        XCTAssertEqual(PolishReadiness.ready(binary: "claude").statusLine, "พบ claude ในเครื่อง ✓ เข้าสู่ระบบแล้ว")
-        XCTAssertEqual(PolishReadiness.readyUnverified(binary: "agy").statusLine, "พบ agy ในเครื่อง")
-        XCTAssertEqual(PolishReadiness.notInstalled(binary: "claude").statusLine, "ยังไม่ได้ติดตั้ง claude")
-        XCTAssertEqual(PolishReadiness.loggedOut(binary: "claude").statusLine, "ยังไม่ได้เข้าสู่ระบบ claude")
+    func testClaudeSaysWhoIsLoggedIn() {
+        let max = CLIResult(exitCode: 0, stdout: #"{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max", "email": "a@b.co"}"#)
+        XCTAssertEqual(CLITool.claude.signIn(max).readiness, .loggedIn(plan: "Max"))
+        XCTAssertEqual(CLITool.claude.signIn(max).email, "a@b.co")
+        let team = CLIResult(exitCode: 0, stdout: #"{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "Team"}"#)
+        XCTAssertEqual(CLITool.claude.signIn(team).readiness, .loggedIn(plan: "Team"))
+        let key = CLIResult(exitCode: 0, stdout: #"{"loggedIn": true, "authMethod": "api_key"}"#)
+        XCTAssertEqual(CLITool.claude.signIn(key).readiness, .loggedIn(plan: "API key"))
+        let unknownPlan = CLIResult(exitCode: 0, stdout: #"{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "free"}"#)
+        XCTAssertEqual(CLITool.claude.signIn(unknownPlan).readiness, .loggedIn(plan: nil))
+        XCTAssertEqual(CLITool.claude.signIn(CLIResult(exitCode: 1, stdout: #"{"loggedIn": false}"#)).readiness, .loggedOut)
+        XCTAssertEqual(CLITool.claude.signIn(CLIResult(exitCode: 0, stdout: "not json")).readiness, .loggedOut)
+    }
+
+    func testCodexSaysHowItIsLoggedIn() {
+        XCTAssertEqual(CLITool.codex.signIn(CLIResult(exitCode: 0, stdout: "", stderr: "Logged in using ChatGPT\n")).readiness,
+                       .loggedIn(plan: "ChatGPT"))
+        XCTAssertEqual(CLITool.codex.signIn(CLIResult(exitCode: 0, stdout: "Logged in using an API key - sk-proj-***ABCD")).readiness,
+                       .loggedIn(plan: "API key"))
+        XCTAssertEqual(CLITool.codex.signIn(CLIResult(exitCode: 1, stdout: "", stderr: "Not logged in")).readiness, .loggedOut)
+    }
+
+    func testVersionsAreRead() {
+        XCTAssertEqual(CLITool.claude.version(CLIResult(exitCode: 0, stdout: "2.1.341 (Claude Code)\n")), "2.1.341")
+        XCTAssertEqual(CLITool.codex.version(CLIResult(exitCode: 0, stdout: "codex-cli 0.163.0\n")), "0.163.0")
+        XCTAssertNil(CLITool.codex.version(CLIResult(exitCode: 1, stdout: "error")))
+        XCTAssertNil(CLITool.agy.versionArguments, "agy --version is slow and updates agy")
+    }
+
+    func testTheListLineSaysWhatToFix() {
+        XCTAssertEqual(ServiceStatus(readiness: .loggedIn(plan: "Max")).line(for: .claudeCode), "เข้าสู่ระบบแล้ว · Max")
+        XCTAssertEqual(ServiceStatus(readiness: .loggedIn(plan: "ChatGPT")).line(for: .codex), "เข้าสู่ระบบแล้ว · ChatGPT · ช้า")
+        XCTAssertEqual(ServiceStatus(readiness: .loggedOut).line(for: .codex), "ยังไม่ได้เข้าสู่ระบบ")
+        XCTAssertEqual(ServiceStatus(readiness: .needsKey).line(for: .openRouter), "ยังไม่ใส่คีย์")
+        XCTAssertEqual(ServiceStatus(readiness: .found).line(for: .antigravity), "พบในเครื่อง")
+        XCTAssertTrue(ServiceStatus.Readiness.programMissing.isProblem)
+        XCTAssertFalse(ServiceStatus.Readiness.found.isProblem)
     }
 
     func testProbing() async {
-        let missing = FakeCLI(result: nil)
-        let agy = await PolishReadiness.probe(.agy, with: missing)
-        XCTAssertEqual(agy, .notInstalled(binary: "agy"))
-        let claude = await PolishReadiness.probe(.claude, with: FakeCLI(result: CLIResult(exitCode: 0, stdout: #"{"loggedIn":true}"#)))
-        XCTAssertEqual(claude, .ready(binary: "claude"))
-        let found = await PolishReadiness.probe(.agy, with: FakeCLI(result: CLIResult(exitCode: 0, stdout: "")))
-        XCTAssertEqual(found, .readyUnverified(binary: "agy"))
+        let settings = PolishSettings()
+        let missing = await ServiceStatus.probe(.antigravity, settings: settings, hasKey: false, with: FakeCLI(result: nil))
+        XCTAssertEqual(missing, ServiceStatus(readiness: .notInstalled))
+        var typed = settings
+        typed.setProgram("/opt/claude", for: .claude)
+        let badPath = await ServiceStatus.probe(.claudeCode, settings: typed, hasKey: false, with: FakeCLI(result: nil))
+        XCTAssertEqual(badPath.readiness, .programMissing)
+
+        let claude = FakeCLI(result: CLIResult(exitCode: 1, stdout: ""), byArguments: [
+            ["auth", "status"]: CLIResult(exitCode: 0, stdout: #"{"loggedIn":true,"subscriptionType":"pro","email":"a@b.co"}"#),
+            ["--version"]: CLIResult(exitCode: 0, stdout: "2.1.341 (Claude Code)"),
+        ])
+        let found = await ServiceStatus.probe(.claudeCode, settings: settings, hasKey: false, with: claude)
+        XCTAssertEqual(found, ServiceStatus(readiness: .loggedIn(plan: "Pro"), version: "2.1.341",
+                                            path: "/usr/local/bin/claude", email: "a@b.co"))
+        let agy = await ServiceStatus.probe(.antigravity, settings: settings, hasKey: false, with: FakeCLI(result: CLIResult(exitCode: 0, stdout: "")))
+        XCTAssertEqual(agy, ServiceStatus(readiness: .found, path: "/usr/local/bin/agy"))
+        let api = await ServiceStatus.probe(.openAI, settings: settings, hasKey: true, with: FakeCLI(result: nil))
+        XCTAssertEqual(api.readiness, .keySaved)
+    }
+
+    func testEveryServiceSuggestsItsDefaultFirst() {
+        for provider in PolishProvider.allCases {
+            XCTAssertFalse(provider.spec.models.isEmpty, provider.spec.title)
+            XCTAssertEqual(Set(provider.spec.models.map(\.id)).count, provider.spec.models.count, provider.spec.title)
+        }
+        XCTAssertEqual(PolishProvider.claudeCode.spec.defaultModel, "haiku")
+        XCTAssertEqual(PolishProvider.claudeCode.spec.speedNote, "ประมาณ 2 วินาทีต่อครั้ง")
+        XCTAssertNil(PolishProvider.openAI.spec.speedNote)
     }
 
     func testAFailedRunSaysWhy() {
@@ -200,6 +246,23 @@ final class PolishProviderTests: XCTestCase {
         let saved = try JSONEncoder().encode(settings)
         XCTAssertEqual(try JSONDecoder().decode(PolishSettings.self, from: saved), settings)
         XCTAssertTrue(String(decoding: saved, as: UTF8.self).contains(#""claudeCode":"sonnet""#), "readable keys")
+    }
+
+    func testSettingsSavedBeforeProgramsStillLoad() throws {
+        let old = #"{"provider":"codex","models":{"codex":"gpt-5"},"alwaysPolish":true}"#
+        let settings = try JSONDecoder().decode(PolishSettings.self, from: Data(old.utf8))
+        XCTAssertEqual(settings, PolishSettings(provider: .codex, models: [.codex: "gpt-5"], alwaysPolish: true))
+        XCTAssertEqual(try JSONDecoder().decode(PolishSettings.self, from: Data("{}".utf8)), PolishSettings())
+    }
+
+    func testAProgramPathIsKeptTrimmedAndClearedWhenEmptied() throws {
+        var settings = PolishSettings()
+        settings.setProgram(" /opt/bin/codex ", for: .codex)
+        XCTAssertEqual(settings.programs, [.codex: "/opt/bin/codex"])
+        let saved = try JSONEncoder().encode(settings)
+        XCTAssertTrue(String(decoding: saved, as: UTF8.self).contains(#""codex":"\/opt\/bin\/codex""#), "readable keys")
+        settings.setProgram("", for: .codex)
+        XCTAssertEqual(settings.programs, [:])
     }
 }
 
@@ -299,30 +362,33 @@ actor FakeChat: ChatTransport {
     }
 }
 
-/// A CLI that is missing (`result` nil) or answers after `delay`.
+/// A CLI that is missing (`result` nil) or answers after `delay`; `byArguments` answers particular calls.
 actor FakeCLI: CLITransport {
     let result: CLIResult?
     let delay: Duration
+    let byArguments: [[String]: CLIResult]
     private(set) var wasCancelled = false
 
-    init(result: CLIResult?, delay: Duration = .zero) {
+    init(result: CLIResult?, delay: Duration = .zero, byArguments: [[String]: CLIResult] = [:]) {
         self.result = result
         self.delay = delay
+        self.byArguments = byArguments
     }
 
-    func run(_ call: CLIInvocation, binary: String) async throws(PolishFailure) -> CLIResult {
-        guard let result else { throw .notInstalled(binary: binary) }
+    func run(_ call: CLIInvocation, tool: CLITool) async throws(PolishFailure) -> CLIResult {
+        guard let result else { throw .notInstalled(binary: tool.binary) }
         do {
             try await Task.sleep(for: delay)
         } catch {
             wasCancelled = true
             return CLIResult(exitCode: 15, stdout: "")
         }
-        return result
+        let texts = call.arguments.compactMap { if case .text(let text) = $0 { text } else { nil } }
+        return byArguments[texts] ?? result
     }
 
-    func locate(_ binary: String) async throws(PolishFailure) -> String {
-        guard result != nil else { throw .notInstalled(binary: binary) }
-        return "/usr/local/bin/\(binary)"
+    func locate(_ tool: CLITool) async throws(PolishFailure) -> String {
+        guard result != nil else { throw .notInstalled(binary: tool.binary) }
+        return "/usr/local/bin/\(tool.binary)"
     }
 }

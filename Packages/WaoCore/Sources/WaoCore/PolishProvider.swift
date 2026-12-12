@@ -9,24 +9,34 @@ public enum PolishProvider: String, CaseIterable, Codable, CodingKeyRepresentabl
     public var spec: ProviderSpec {
         switch self {
         case .openRouter:
-            ProviderSpec(title: "OpenRouter", defaultModel: "google/gemini-3.5-flash-lite", timeout: .seconds(7), speedNote: nil,
-                         transport: .api(APISpec(endpoint: URL(string: "https://openrouter.ai/api/v1/chat/completions")!,
-                                                 keyPage: URL(string: "https://openrouter.ai/keys")!,
-                                                 reasoningOff: ["reasoning": .object(["enabled": .bool(false)])])))
+            ProviderSpec(title: "OpenRouter", models: [
+                SuggestedModel(id: "google/gemini-3.5-flash-lite", title: "Gemini 3.5 Flash Lite", note: "แนะนำ เร็ว"),
+                SuggestedModel(id: "google/gemini-2.5-flash-lite", title: "Gemini 2.5 Flash Lite", note: "ถูกที่สุด"),
+            ], timeout: .seconds(7), typicalSeconds: nil,
+            transport: .api(APISpec(endpoint: URL(string: "https://openrouter.ai/api/v1/chat/completions")!,
+                                    keyPage: URL(string: "https://openrouter.ai/keys")!,
+                                    reasoningOff: ["reasoning": .object(["enabled": .bool(false)])])))
         case .openAI:
-            ProviderSpec(title: "OpenAI", defaultModel: "gpt-6-luna", timeout: .seconds(7), speedNote: nil,
-                         transport: .api(APISpec(endpoint: URL(string: "https://api.openai.com/v1/chat/completions")!,
-                                                 keyPage: URL(string: "https://platform.openai.com/api-keys")!,
-                                                 reasoningOff: ["reasoning_effort": .string("minimal")])))
+            ProviderSpec(title: "OpenAI", models: [
+                SuggestedModel(id: "gpt-6-luna", title: "GPT-6 Luna", note: "แนะนำ"),
+            ], timeout: .seconds(7), typicalSeconds: nil,
+            transport: .api(APISpec(endpoint: URL(string: "https://api.openai.com/v1/chat/completions")!,
+                                    keyPage: URL(string: "https://platform.openai.com/api-keys")!,
+                                    reasoningOff: ["reasoning_effort": .string("minimal")])))
         case .claudeCode:
-            ProviderSpec(title: "Claude Code", defaultModel: "haiku", timeout: .seconds(20), speedNote: "ประมาณ 2 วินาที",
-                         transport: .cli(.claude))
+            ProviderSpec(title: "Claude Code", models: [
+                SuggestedModel(id: "haiku", title: "Haiku", note: "แนะนำ เร็วสุด"),
+                SuggestedModel(id: "sonnet", title: "Sonnet", note: "แม่นกว่า ช้ากว่า"),
+            ], timeout: .seconds(20), typicalSeconds: 2, transport: .cli(.claude))
         case .codex:
-            ProviderSpec(title: "Codex", defaultModel: "gpt-6-luna", timeout: .seconds(20), speedNote: "ช้า ประมาณ 15 วินาที",
-                         transport: .cli(.codex))
+            ProviderSpec(title: "Codex", models: [
+                SuggestedModel(id: "gpt-6-luna", title: "GPT-6 Luna", note: "แนะนำ"),
+            ], timeout: .seconds(20), typicalSeconds: 15, transport: .cli(.codex))
         case .antigravity:
-            ProviderSpec(title: "Antigravity", defaultModel: "gemini-4-hydrogen-low", timeout: .seconds(20),
-                         speedNote: "ประมาณ 6 วินาที", transport: .cli(.agy))
+            ProviderSpec(title: "Antigravity", models: [
+                SuggestedModel(id: "gemini-4-hydrogen-low", title: "Gemini 4 Hydrogen", note: "แนะนำ"),
+                SuggestedModel(id: "gemini-4-neon-low", title: "Gemini 4 Neon", note: nil),
+            ], timeout: .seconds(20), typicalSeconds: 6, transport: .cli(.agy))
         }
     }
 }
@@ -38,11 +48,26 @@ public struct ProviderSpec: Sendable {
     }
 
     public let title: String
-    public let defaultModel: String
+    /// The models the pane offers, best first; the first is the default.
+    public let models: [SuggestedModel]
     /// After this the raw text is pasted with "เรียบเรียงไม่ทัน". Not a setting (owner decision).
     public let timeout: Duration
-    public let speedNote: String?
+    /// Measured on the maintainer's Mac; nil where nobody has measured it.
+    public let typicalSeconds: Int?
     public let transport: Transport
+
+    public var defaultModel: String { models[0].id }
+
+    public var speedNote: String? { typicalSeconds.map { "ประมาณ \($0) วินาทีต่อครั้ง" } }
+
+    /// Slow enough that the list says so.
+    public var isSlow: Bool { (typicalSeconds ?? 0) >= 10 }
+}
+
+public struct SuggestedModel: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let title: String
+    public let note: String?
 }
 
 /// An OpenAI-compatible chat-completions endpoint.
@@ -112,7 +137,7 @@ public struct APISpec: Sendable {
 }
 
 /// The CLIs of subscriptions the user already has, run as the user from their own login.
-public enum CLITool: String, Sendable {
+public enum CLITool: String, Codable, CodingKeyRepresentable, Sendable {
     case claude, codex, agy
 
     public var binary: String { rawValue }
@@ -156,20 +181,51 @@ public enum CLITool: String, Sendable {
         }
     }
 
-    /// Reads the status command's output: `claude auth status` prints JSON with `loggedIn`; `codex login status`
-    /// exits 0 and says "Logged in" (on stderr).
-    public func readiness(status result: CLIResult) -> PolishReadiness {
-        let loggedIn: Bool
+    /// nil for agy: `agy --version` takes seconds and updates agy as it goes.
+    public var versionArguments: [String]? {
+        switch self {
+        case .claude, .codex: ["--version"]
+        case .agy: nil
+        }
+    }
+
+    /// `claude --version` prints "2.1.341 (Claude Code)"; `codex --version` prints "codex-cli 0.163.0".
+    public func version(_ result: CLIResult) -> String? {
+        guard result.exitCode == 0 else { return nil }
+        let words = result.stdout.split(whereSeparator: \.isWhitespace)
+        let word = switch self {
+        case .claude: words.first
+        case .codex, .agy: words.last
+        }
+        return word.map(String.init)
+    }
+
+    /// Reads the status command's output: `claude auth status` prints JSON; `codex login status` exits 0 and says
+    /// "Logged in using ChatGPT" or "Logged in using an API key" (on stderr).
+    public func signIn(_ result: CLIResult) -> (readiness: ServiceStatus.Readiness, email: String?) {
         switch self {
         case .claude:
-            struct Status: Decodable { let loggedIn: Bool }
-            loggedIn = (try? JSONDecoder().decode(Status.self, from: Data(result.stdout.utf8)))?.loggedIn ?? false
+            struct Status: Decodable {
+                let loggedIn: Bool
+                let authMethod: String?
+                let subscriptionType: String?
+                let email: String?
+            }
+            guard let status = try? JSONDecoder().decode(Status.self, from: Data(result.stdout.utf8)), status.loggedIn
+            else { return (.loggedOut, nil) }
+            let plans = ["max": "Max", "pro": "Pro", "team": "Team", "enterprise": "Enterprise"]
+            let method = status.authMethod?.lowercased() ?? ""
+            let plan = method.contains("key") || method.contains("api") ? "API key"
+                : status.subscriptionType.flatMap { plans[$0.lowercased()] }
+            return (.loggedIn(plan: plan), status.email)
         case .codex:
-            loggedIn = result.exitCode == 0 && (result.stdout + result.stderr).contains("Logged in")
+            let output = result.stdout + result.stderr
+            guard result.exitCode == 0, output.contains("Logged in") else { return (.loggedOut, nil) }
+            let plan = output.contains("API key") ? "API key" : output.contains("ChatGPT") ? "ChatGPT" : nil
+            return (.loggedIn(plan: plan), nil)
         case .agy:
-            return .readyUnverified(binary: binary)
+            return (.found, nil)
         }
-        return loggedIn ? .ready(binary: binary) : .loggedOut(binary: binary)
     }
 
     /// Why a run that exited with an error failed, in words the user can act on.
@@ -232,52 +288,92 @@ public struct CLIResult: Equatable, Sendable {
     }
 }
 
-/// Whether เรียบเรียง can run, as the settings pane shows it.
-public enum PolishReadiness: Equatable, Sendable {
-    case needsProvider
-    case needsKey
-    case notInstalled(binary: String)
-    case loggedOut(binary: String)
-    /// An API key is saved (binary nil), or the CLI said the user is logged in.
-    case ready(binary: String?)
-    /// Found, but the CLI has no way to ask whether the user is logged in.
-    case readyUnverified(binary: String)
+/// What the pane knows about one service: whether it can run, and what the CLI said about itself.
+public struct ServiceStatus: Equatable, Sendable {
+    public enum Readiness: Equatable, Sendable {
+        case keySaved
+        case needsKey
+        /// `plan` is how the user signed in, such as "Max" or "ChatGPT", when the CLI says.
+        case loggedIn(plan: String?)
+        case loggedOut
+        /// Found, but the CLI has no way to ask whether the user is logged in.
+        case found
+        case notInstalled
+        /// The program the user typed is not an executable file.
+        case programMissing
 
-    public var statusLine: String {
-        switch self {
-        case .needsProvider: "ยังไม่ได้เลือกบริการ"
-        case .needsKey: "ยังไม่ได้ใส่คีย์ API"
-        case .notInstalled(let binary): "ยังไม่ได้ติดตั้ง \(binary)"
-        case .loggedOut(let binary): "ยังไม่ได้เข้าสู่ระบบ \(binary)"
-        case .ready(nil): "ใส่คีย์แล้ว"
-        case .ready(let binary?): "พบ \(binary) ในเครื่อง ✓ เข้าสู่ระบบแล้ว"
-        case .readyUnverified(let binary): "พบ \(binary) ในเครื่อง"
-        }
-    }
-
-    /// Something the user has to fix before เรียบเรียง works.
-    public var isProblem: Bool {
-        switch self {
-        case .needsKey, .notInstalled, .loggedOut: true
-        case .needsProvider, .ready, .readyUnverified: false
-        }
-    }
-
-    public static func probe(_ tool: CLITool, with cli: any CLITransport) async -> PolishReadiness {
-        guard let arguments = tool.statusArguments else {
-            do {
-                _ = try await cli.locate(tool.binary)
-                return .readyUnverified(binary: tool.binary)
-            } catch {
-                return .notInstalled(binary: tool.binary)
+        /// Something the user has to fix before เรียบเรียง works.
+        public var isProblem: Bool {
+            switch self {
+            case .needsKey, .loggedOut, .notInstalled, .programMissing: true
+            case .keySaved, .loggedIn, .found: false
             }
         }
-        do {
-            return tool.readiness(status: try await cli.run(CLIInvocation(arguments: arguments.map(CLIArg.text), stdin: nil),
-                                                             binary: tool.binary))
-        } catch {
-            return .notInstalled(binary: tool.binary)
+
+        public var summary: String {
+            switch self {
+            case .keySaved: "ใส่คีย์แล้ว"
+            case .needsKey: "ยังไม่ใส่คีย์"
+            case .loggedIn(let plan?): "เข้าสู่ระบบแล้ว · \(plan)"
+            case .loggedIn(nil): "เข้าสู่ระบบแล้ว"
+            case .loggedOut: "ยังไม่ได้เข้าสู่ระบบ"
+            case .found: "พบในเครื่อง"
+            case .notInstalled: "ยังไม่ได้ติดตั้ง"
+            case .programMissing: "ไม่พบโปรแกรมตามที่ใส่ไว้"
+            }
         }
+
+        /// What to do about a problem, under the summary.
+        public var remedy: String? {
+            switch self {
+            case .needsKey: "วางคีย์ API ด้านล่าง"
+            case .loggedOut: "เข้าสู่ระบบใน Terminal ก่อน แล้วกดเช็กอีกครั้ง"
+            case .notInstalled: "ติดตั้งแล้วกดเช็กอีกครั้ง หรือใส่ที่อยู่โปรแกรมด้านล่าง"
+            case .programMissing: "แก้ที่อยู่ด้านล่าง หรือลบออกให้เว่าหาเอง"
+            case .keySaved, .loggedIn, .found: nil
+            }
+        }
+    }
+
+    public var readiness: Readiness
+    public var version: String?
+    /// Where the CLI is; with no program typed, the one found in the user's PATH.
+    public var path: String?
+    public var email: String?
+
+    public init(readiness: Readiness, version: String? = nil, path: String? = nil, email: String? = nil) {
+        self.readiness = readiness
+        self.version = version
+        self.path = path
+        self.email = email
+    }
+
+    /// The line under the service's name in the list.
+    public func line(for provider: PolishProvider) -> String {
+        provider.spec.isSlow && !readiness.isProblem ? readiness.summary + " · ช้า" : readiness.summary
+    }
+
+    /// Asks the CLI whether it is there, who is logged in and its version, the last two at once.
+    public static func probe(_ provider: PolishProvider, settings: PolishSettings, hasKey: Bool,
+                             with cli: any CLITransport) async -> ServiceStatus {
+        guard case .cli(let tool) = provider.spec.transport else {
+            return ServiceStatus(readiness: hasKey ? .keySaved : .needsKey)
+        }
+        let path: String
+        do {
+            path = try await cli.locate(tool)
+        } catch {
+            return ServiceStatus(readiness: settings.programs[tool] == nil ? .notInstalled : .programMissing)
+        }
+        async let version = ask(tool, tool.versionArguments, with: cli).map(tool.version) ?? nil
+        async let signIn = ask(tool, tool.statusArguments, with: cli).map(tool.signIn) ?? (.found, nil)
+        let (readiness, email) = await signIn
+        return ServiceStatus(readiness: readiness, version: await version, path: path, email: email)
+    }
+
+    private static func ask(_ tool: CLITool, _ arguments: [String]?, with cli: any CLITransport) async -> CLIResult? {
+        guard let arguments else { return nil }
+        return try? await cli.run(CLIInvocation(arguments: arguments.map(CLIArg.text), stdin: nil), tool: tool)
     }
 }
 
