@@ -6,7 +6,8 @@ import ApplicationServices
 enum Paster {
     enum Outcome {
         case pasted
-        /// Without Accessibility the app cannot press ⌘V, so the text waits on the clipboard.
+        /// Without Accessibility the app cannot press ⌘V, or the user moved to another app: the text waits on the
+        /// clipboard.
         case copied
     }
 
@@ -26,9 +27,12 @@ enum Paster {
         }
     }
 
-    static func deliver(_ text: String) async -> Outcome {
+    /// `onlyInto`: the app the text was meant for. If the user has since moved to another, ⌘V there would put the
+    /// text in the wrong place, so it waits on the clipboard instead.
+    static func deliver(_ text: String, onlyInto expected: NSRunningApplication? = nil) async -> Outcome {
         let pasteboard = NSPasteboard.general
-        guard AXIsProcessTrusted() else {
+        let movedOn = expected.map { $0.processIdentifier != lastFront?.processIdentifier } ?? false
+        guard AXIsProcessTrusted(), !movedOn else {
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
             return .copied

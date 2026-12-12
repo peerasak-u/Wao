@@ -72,6 +72,8 @@ private struct OverlayView: View {
         VStack(spacing: 10) {
             if dictation.status == .recording, let heard = dictation.heard {
                 HeardCard(heard: heard).transition(.opacity)
+            } else if case .polishing(let raw, _) = dictation.status {
+                HeardCard(heard: Heard(text: raw, clipped: false)).transition(.opacity)
             }
             pill
         }
@@ -98,6 +100,16 @@ private struct OverlayView: View {
                         .frame(width: 26, height: 26)
                 }
                 mark.frame(width: 72, height: 26)
+                if dictation.willPolish, dictation.status != .pasted {
+                    Text("✦").font(.ink(13)).foregroundStyle(Palette.secondary).accessibilityLabel("เรียบเรียง")
+                }
+            case .polishing(_, let since):
+                if let icon = dictation.frontApp?.icon {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .frame(width: 26, height: 26)
+                }
+                Polishing(since: since)
             case .notice(let notice):
                 Image(systemName: notice.symbol)
                 Text(notice.text).lineLimit(2)
@@ -116,7 +128,7 @@ private struct OverlayView: View {
         switch dictation.status {
         case .recording: .live
         case .transcribing: .shimmer
-        case .idle, .pasted, .notice: nil
+        case .idle, .polishing, .pasted, .notice: nil
         }
     }
 
@@ -140,6 +152,30 @@ private struct OverlayView: View {
         case .live: dictation.level
         case .shimmer: Float(0.16 + 0.1 * sin(now.timeIntervalSinceReferenceDate * 2 * .pi / 0.9))
         case .breathing: 0
+        }
+    }
+}
+
+/// A breathing ไม้เอก while the polisher works; after a moment, how to stop waiting.
+private struct Polishing: View {
+    let since: Date
+    @State private var showsEscape = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            MaiEkWave(levels: Array(repeating: 0, count: MaiEkWave.perSide + 1), look: .breathing, size: 24)
+                .phaseAnimator([1, 0.35]) { $0.opacity($1) } animation: { _ in .easeInOut(duration: 0.9) }
+                .frame(height: 26)
+            Text("กำลังเรียบเรียง…")
+            if showsEscape {
+                Text("esc วางเลย").foregroundStyle(Palette.tertiary).transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: showsEscape)
+        .task(id: since) {
+            showsEscape = false
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { showsEscape = true }
         }
     }
 }

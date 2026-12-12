@@ -5,10 +5,17 @@ import WaoInference
 /// Every model, with its download. The radio picks the model in use; choosing one not on the Mac downloads it.
 struct ModelsPane: View {
     @Environment(ModelLibrary.self) private var library
+    @Environment(Polisher.self) private var polisher
     @State private var removing: SpeechModel?
 
+    private var note: String {
+        let privacy = polisher.settings.provider == nil
+            ? "เสียงและข้อความไม่ออกนอกเครื่อง" : "เสียงไม่ออกนอกเครื่อง ข้อความออกเฉพาะตอนเรียบเรียง"
+        return "ถอดเสียงบนเครื่องนี้ทั้งหมด ดาวน์โหลดโมเดลครั้งเดียว \(privacy)"
+    }
+
     var body: some View {
-        InkSection(note: "ถอดเสียงบนเครื่องนี้ทั้งหมด ดาวน์โหลดโมเดลครั้งเดียว เสียงและข้อความไม่ออกนอกเครื่อง") {
+        InkSection(note: note) {
             ForEach(SpeechModel.allCases, id: \.self) { model in
                 ModelRow(model: model, state: library.state(model), chosen: library.chosen == model,
                          choose: { library.choose(model) },

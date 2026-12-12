@@ -45,6 +45,8 @@ enum Palette {
     static let dot = color(Native.ink(0.20))
     /// The home screen while the session is open: the colour of the dot iOS shows while the mic is on.
     static let live = Color(red: 0xE2 / 255, green: 0x53 / 255, blue: 0x1C / 255)
+    /// A service or a setting that works, as a small dot beside its status.
+    static let ready = Color(red: 0x3B / 255, green: 0x8C / 255, blue: 0x5A / 255)
     /// Ink on `live`, the same in light and dark.
     static let onLive = Color(red: 0xF3 / 255, green: 0xF1 / 255, blue: 0xEA / 255)
 

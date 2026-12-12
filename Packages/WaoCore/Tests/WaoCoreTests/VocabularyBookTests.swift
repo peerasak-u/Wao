@@ -60,4 +60,12 @@ final class VocabularyBookTests: XCTestCase {
         let book = VocabularyBook.bundled
         XCTAssertEqual(try JSONDecoder().decode(VocabularyBook.self, from: JSONEncoder().encode(book)), book)
     }
+
+    func testTheUsersOwnWordsComeFirst() {
+        var book = VocabularyBook.bundled
+        let seeded = book.effectiveWords
+        book.groups[book.groups.count - 1].words.append("Wao")
+        XCTAssertEqual(book.ownWordsFirst.first, "Wao")
+        XCTAssertEqual(Array(book.ownWordsFirst.dropFirst()), seeded)
+    }
 }

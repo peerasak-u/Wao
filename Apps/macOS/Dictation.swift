@@ -15,6 +15,8 @@ final class Dictation {
         case idle
         case recording
         case transcribing
+        /// Waiting for the polisher; `raw` is shown above the pill.
+        case polishing(raw: String, since: Date)
         /// The text went into the app; shown for a moment, then back to idle.
         case pasted
         /// Shown for a moment, then back to idle.
@@ -27,6 +29,7 @@ final class Dictation {
         case needsModel
         case needsMicrophone
         case failed(String)
+        case polish(PolishNotice)
 
         var text: String {
             switch self {
@@ -35,6 +38,7 @@ final class Dictation {
             case .needsModel: "ยังไม่มีโมเดล เลือกได้ในตั้งค่า"
             case .needsMicrophone: "ต้องอนุญาตไมโครโฟนก่อน"
             case .failed(let reason): reason
+            case .polish(let notice): notice.text
             }
         }
 
@@ -44,13 +48,15 @@ final class Dictation {
             case .nothingHeard: "ear"
             case .needsModel: "square.and.arrow.down"
             case .needsMicrophone: "mic.slash"
-            case .failed: "exclamationmark.triangle"
+            case .failed, .polish(.failed): "exclamationmark.triangle"
+            case .polish(.needsSetup): "gearshape"
+            case .polish(.timedOut): "clock"
             }
         }
     }
 
     private(set) var status = Status.idle
-    /// The app the text goes into, as it was when the recording started.
+    /// The app the text goes into: the one in front when the recording started, then when it stopped.
     private(set) var frontApp: NSRunningApplication?
     /// The microphone's loudness while recording, 0...1.
     private(set) var level: Float = 0
@@ -78,7 +84,9 @@ final class Dictation {
     private static let languageKey = "language"
     private static let askedAccessibilityKey = "askedAccessibility"
 
-    @ObservationIgnored private var machine: TalkKeyMachine
+    private var machine: TalkKeyMachine {
+        didSet { listenForEscape(machine.wantsEscape) }
+    }
     @ObservationIgnored private var recorder = Recorder()
     @ObservationIgnored private let transcriber: Transcriber
     @ObservationIgnored private let library: ModelLibrary
@@ -86,24 +94,32 @@ final class Dictation {
     @ObservationIgnored private var escape: Task<Void, Never>?
     @ObservationIgnored private var backToIdle: Task<Void, Never>?
     @ObservationIgnored private var preview: Task<Void, Never>?
+    @ObservationIgnored private var polishing: Task<Void, Never>?
+    @ObservationIgnored private let polisher: Polisher
     /// Asks the app to show settings, for a notice the user can only fix there.
     @ObservationIgnored var openSettings: (SettingsPane) -> Void = { _ in }
 
-    init(transcriber: Transcriber, library: ModelLibrary, microphones: Microphones) {
+    init(transcriber: Transcriber, library: ModelLibrary, microphones: Microphones, polisher: Polisher) {
         self.transcriber = transcriber
         self.library = library
         self.microphones = microphones
+        self.polisher = polisher
         let defaults = UserDefaults.standard
         let activation = defaults.string(forKey: Self.activationKey).flatMap(TalkActivation.init) ?? .standard
         self.activation = activation
         language = defaults.string(forKey: Self.languageKey).flatMap(Language.init) ?? .thaiEnglishMix
-        machine = TalkKeyMachine(activation: activation)
+        machine = TalkKeyMachine(activation: activation, polishOnMainKey: polisher.settings.alwaysPolish)
         listen(to: recorder)
-        KeyboardShortcuts.onKeyDown(for: .talk) { [weak self] in self?.handle(.keyDown(at: Date())) }
-        KeyboardShortcuts.onKeyUp(for: .talk) { [weak self] in self?.handle(.keyUp(at: Date())) }
+        for (name, key) in [(KeyboardShortcuts.Name.talk, TalkKey.main), (.polish, .second)] {
+            KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.handle(.keyDown(key, at: Date())) }
+            KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.handle(.keyUp(key, at: Date())) }
+        }
+        polisher.onAlwaysPolishChange = { [weak self] in self?.machine.polishOnMainKey = $0 }
     }
 
     var isRecording: Bool { status == .recording }
+    /// Shown as ✦ on the pill.
+    var willPolish: Bool { machine.willPolish }
 
     /// Only the recorder in use is heard: one set aside can still call back.
     private func listen(to recorder: Recorder) {
@@ -121,21 +137,57 @@ final class Dictation {
     }
 
     func handle(_ input: TalkInput) {
+        let waited = if case .polishing = machine.phase { true } else { false }
         for effect in machine.handle(input) {
-            apply(effect)
+            apply(effect, afterPolishing: waited)
         }
     }
 
-    private func apply(_ effect: TalkEffect) {
+    private func apply(_ effect: TalkEffect, afterPolishing waited: Bool) {
         switch effect {
         case .startRecording: start()
         case .stopAndTranscribe: finish()
         case .discardRecording:
             stopPreviews()
             _ = recorder.stop()
-            stopListeningForEscape()
             level = 0
             status = .idle
+        case .startPolishing(let raw):
+            startPolishing(raw)
+        case .cancelPolishing:
+            polishing?.cancel()
+            polishing = nil
+        case .deliver(let text, let notice):
+            // After a wait the user may have moved on: ⌘V only into the app they were in.
+            deliver(text, notice: notice, onlyInto: waited ? frontApp : nil)
+        }
+    }
+
+    private func startPolishing(_ raw: String) {
+        guard polisher.isReady else { return handle(.polishFinished(.fellBack(.notConfigured))) }
+        status = .polishing(raw: raw, since: Date())
+        polishing = Task {
+            let outcome = await polisher.polish(raw)
+            // Cancelled means Esc, which already pasted; the machine may be polishing the next dictation by now.
+            guard !Task.isCancelled else { return }
+            polishing = nil
+            handle(.polishFinished(outcome))
+        }
+    }
+
+    private func deliver(_ text: String, notice: PolishNotice?, onlyInto app: NSRunningApplication?) {
+        Task {
+            if await Paster.deliver(text, onlyInto: app) == .copied {
+                show(.copied)
+            } else if let notice {
+                show(.polish(notice))
+                guard notice == .needsSetup else { return }
+                // Settings come forward only once the front app has taken its ⌘V.
+                try? await Task.sleep(for: .milliseconds(500))
+                openSettings(.polish)
+            } else {
+                linger(.pasted, for: .seconds(1))
+            }
         }
     }
 
@@ -165,7 +217,6 @@ final class Dictation {
         frontApp = Paster.lastFront
         heard = nil
         status = .recording
-        listenForEscape()
         Task { await transcriber.prepare(source) }
         preview = previewLoop(source: source, language: language)
     }
@@ -180,10 +231,10 @@ final class Dictation {
     private func finish() {
         let previewing = stopPreviews()
         let audio = recorder.stop()
-        stopListeningForEscape()
         level = 0
+        frontApp = Paster.lastFront
         guard audio.count >= Self.shortest, let source = library.ready else {
-            _ = machine.handle(.transcriptionFinished)
+            _ = machine.handle(.transcriptionFinished(text: ""))
             status = .idle
             return
         }
@@ -191,22 +242,14 @@ final class Dictation {
         let language = language
         Task {
             await previewing?.value
-            let notice: Notice?
+            var text = ""
             do {
-                let text = try await transcriber.transcribe(audio, with: source, language: language).text
-                if text.isEmpty {
-                    notice = .nothingHeard
-                } else {
-                    switch await Paster.deliver(text) {
-                    case .pasted: notice = nil
-                    case .copied: notice = .copied
-                    }
-                }
+                text = try await transcriber.transcribe(audio, with: source, language: language).text
+                if text.isEmpty { show(.nothingHeard) }
             } catch {
-                notice = .failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)")
+                show(.failed("ถอดเสียงไม่สำเร็จ: \(error.localizedDescription)"))
             }
-            _ = machine.handle(.transcriptionFinished)
-            if let notice { show(notice) } else { linger(.pasted, for: .seconds(1)) }
+            handle(.transcriptionFinished(text: text))
         }
     }
 
@@ -246,7 +289,11 @@ final class Dictation {
     }
 
     private func show(_ notice: Notice) {
-        linger(.notice(notice), for: .seconds(notice == .copied ? 3 : 2.5))
+        let reading: Duration = switch notice {
+        case .copied, .polish: .seconds(3)
+        default: .seconds(2.5)
+        }
+        linger(.notice(notice), for: reading)
     }
 
     private func linger(_ shown: Status, for duration: Duration) {
@@ -259,19 +306,15 @@ final class Dictation {
         }
     }
 
-    /// Esc belongs to the front app except while recording.
-    private func listenForEscape() {
+    /// Esc belongs to the front app except while the machine has a use for it.
+    private func listenForEscape(_ wanted: Bool) {
+        guard wanted != (escape != nil) else { return }
         escape?.cancel()
-        escape = Task { [weak self] in
+        escape = wanted ? Task { [weak self] in
             for await event in KeyboardShortcuts.events(for: .init(.escape)) where event == .keyDown {
                 self?.handle(.cancel)
             }
-        }
-    }
-
-    private func stopListeningForEscape() {
-        escape?.cancel()
-        escape = nil
+        } : nil
     }
 
     /// Pasting needs Accessibility; the system asks once, at the first dictation, and settings can ask again.

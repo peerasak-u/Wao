@@ -53,6 +53,15 @@ public struct VocabularyBook: Codable, Hashable, Sendable {
         return groups.filter(\.isEnabled).flatMap(\.words).filter { seen.insert($0.lowercased()).inserted }
     }
 
+    /// The enabled words with the user's own before the bundled list's, so a cap on them keeps the user's.
+    public var ownWordsFirst: [String] {
+        let bundled = Set(Self.bundled.effectiveWords.map { $0.lowercased() })
+        let (seeded, own) = effectiveWords.reduce(into: ([String](), [String]())) { split, word in
+            if bundled.contains(word.lowercased()) { split.0.append(word) } else { split.1.append(word) }
+        }
+        return own + seeded
+    }
+
     public var hotwords: Hotwords { Hotwords(words: entries.map(\.text)) }
 
     public func contains(_ word: String) -> Bool {
