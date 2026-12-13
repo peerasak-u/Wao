@@ -61,6 +61,12 @@ enum SpokenList {
         "(?:" + numberPattern + #"|สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน)(?:บาท|เปอร์เซ็นต์|นาที|ชั่วโมง|เมตร|กิโล|วัน|เดือน|ปี|ครั้ง|รอบ|คน|ตัว|ชิ้น|อัน)$"#)
     private static let period = ["หน้า", "วัน", "ครั้ง", "รอบ", "คน", "เดือน", "ปี", "บรรทัด", "สัปดาห์", "อาทิตย์", "งวด"]
 
+    private static let shortNouns: Set<String> = [
+        "กาแฟ", "ชา", "ชาเย็น", "โกโก้", "นม", "นมสด", "น้ำ", "ไข่", "ไข่ไก่", "ข้าว", "หมู", "ไก่", "ปลา", "กุ้ง", "ปู",
+        "เนื้อ", "ผัก", "ผลไม้", "กล้วย", "ส้ม", "มะนาว", "พริก", "เกลือ", "เนย", "แป้ง", "ชีส", "สบู่", "แชมพู",
+        "เสื้อ", "กางเกง", "หมวก", "ถุงเท้า", "หมอน", "ผ้าห่ม", "ปากกา", "ดินสอ", "สมุด", "กาว", "กระดาษ"
+    ]
+
     private static func number(_ word: String) -> Int? {
         if let i = numbers.firstIndex(of: word) { return i + 1 }
         if ["แรก", "แรกสุด", "นึง", "หนึง", "นึ่ง"].contains(word) { return 1 }
@@ -184,7 +190,8 @@ enum SpokenList {
             let body = trimmed(text, single.range.upperBound, stop)
             let previous = trimmed(text, item.range.upperBound, single.range.lowerBound)
             let supported = position >= 2 || next != nil
-            if !command.matches(body) && !(supported && previous.count >= 5 && body.count >= 5) { return [] }
+            let short = next != nil && shortNouns.contains(previous) && shortNouns.contains(body)
+            if !command.matches(body) && !short && !(supported && previous.count >= 5 && body.count >= 5) { return [] }
         }
         return result
     }
@@ -389,7 +396,7 @@ enum SpokenList {
             let before = body[..<index].trimmingCharacters(in: .whitespaces)
             if body[index...].hasPrefix("ขอบคุณ"), ["ข้อความ", "การ์ด", "จดหมาย"].contains(where: before.hasSuffix),
                body[index...].contains("ให้") { continue }
-            if before.count < 2 || ["และ", "แต่", "ว่า", "เพื่อ", "ไป", "ส่ง", "กล่าว", "คำ", "เขียน", "นัด", "รอ", "ภายใน", "ช่วง", "ถึง", "ให้", "ขอ", "บอก"]
+            if (before.count < 2 && !shortNouns.contains(before)) || ["และ", "แต่", "ว่า", "เพื่อ", "ไป", "ส่ง", "กล่าว", "คำ", "เขียน", "นัด", "รอ", "ภายใน", "ช่วง", "ถึง", "ให้", "ขอ", "บอก"]
                 .contains(where: before.hasSuffix) { continue }
             let completion = ["เสร็จ", "ครบ", "หมด"].contains(where: body[index...].hasPrefix)
             if completion, ["ให้", "ใช้", "ทำ"].contains(where: before.hasSuffix) { continue }
@@ -409,7 +416,7 @@ enum SpokenList {
                 return nil
             }
         }
-        if ["เขียนว่า", "ยกตัวอย่างว่า", "อ้างว่า", "คำว่า"].contains(where: intro.hasSuffix) { return nil }
+        if ["เขียนว่า", "ยกตัวอย่างว่า", "อ้างว่า", "คำว่า", "ทำไม"].contains(where: intro.hasSuffix) { return nil }
         if let match = declaredCount.firstMatch(in: intro, range: NSRange(intro.startIndex..., in: intro)),
            let count = Range(match.range(at: 1), in: intro), number(String(intro[count])) != items.count { return nil }
         let bullet = first.ordinal == .bullet
@@ -427,7 +434,7 @@ enum SpokenList {
             if let link = ["ก็คือ", "คือ", "นะครับ", "นะคะ"].first(where: body.hasPrefix) {
                 body = body.dropFirst(link.count).trimmingCharacters(in: .whitespaces)
             }
-            guard body.count >= 2 else { return nil }
+            guard body.count >= 2 || shortNouns.contains(body) else { return nil }
             bodies.append(body)
         }
         let joined = text.replacingOccurrences(of: " ", with: "")
@@ -440,10 +447,19 @@ enum SpokenList {
         if ["ข้อสอบ", "คะแนน", "เฉลย", "โจทย์", "สัญญาเช่า"].contains(where: intro.contains) { return nil }
         if !bullet && text[first.range].hasPrefix("จุด") && !announced && actions < 2 { return nil }
         let bare = items.indices.filter { items[$0].bare }
-        if bare.contains(where: { bodies[$0].count < 4 && !command.matches(bodies[$0]) }) { return nil }
-        let bareActions = bare.filter { command.matches(bodies[$0]) }.count
+        if bare.contains(where: { bodies[$0].hasPrefix("ก็") }) { return nil }
+        let short = Set(bare.filter { i in
+            i > 0 && items[(i + 1)...].contains { !$0.bare }
+                && shortNouns.contains(bodies[i - 1]) && shortNouns.contains(bodies[i]) && bodies[i - 1] != bodies[i]
+        })
+        let bareActions = bare.filter { command.matches(bodies[$0]) || short.contains($0) }.count
+        for i in bare where !command.matches(bodies[i]) && !short.contains(i) {
+            if bodies[i].count < 4 { return nil }
+            if i > 0, bodies[i - 1].count < 4, bodies[i].count <= 4 { return nil }
+            if i > 0, shortNouns.contains(bodies[i - 1]), items.last?.ordinal == .last { return nil }
+        }
         if bodies.filter({ $0.contains("คะแนน") }).count >= 2 { return nil }
-        if bodies.allSatisfy({ ["ถูก", "ผิด", "ตอบ", "ข้าม", "ได้คะแนน"].contains(where: $0.hasPrefix) }) { return nil }
+        if bodies.allSatisfy({ ["ถูก", "ผิด", "ตอบ", "ข้าม", "ได้คะแนน", "ผ่าน", "ไม่ผ่าน", "ยังไม่"].contains(where: $0.hasPrefix) }) { return nil }
         if bullet && items.contains(where: {
             let left = text[..<$0.range.lowerBound].suffix(24).trimmingCharacters(in: .whitespaces)
             return text[$0.range] == "ขีด" && !identifier.matches(left) && (left.last?.isNumber == true || (numbers + ["ครึ่ง", "ไม้"]).contains(where: left.hasSuffix))
