@@ -99,13 +99,17 @@ final class SpokenListTests: XCTestCase {
         }
     }
 
-    func testCompetingBareNumbersKeepTheOriginalText() {
-        for input in [
-            "ข้อแรกเตรียมสายไฟข้อสองซื้อปลั๊กพ่วงสามตาสามเก็บอุปกรณ์",
-            "อย่างแรกวอร์มร่างกายสองสควอตสามเซตสามแพลงก์หนึ่งนาทีสี่ยืดกล้ามเนื้อ"
-        ] {
-            XCTAssertEqual(SpokenList.format(input), input)
-        }
+    func testBareNumbersBesideQuantities() {
+        let ambiguous = "ข้อแรกเปิดไฟข้อสองอ่านหนังสือสามอ่านสามส่งรายงาน"
+        XCTAssertEqual(SpokenList.format(ambiguous), ambiguous)
+        XCTAssertEqual(SpokenList.format("ข้อแรกเตรียมสายไฟข้อสองซื้อปลั๊กพ่วงสามตาสามเก็บอุปกรณ์"),
+                       "1. เตรียมสายไฟ\n2. ซื้อปลั๊กพ่วงสามตา\n3. เก็บอุปกรณ์")
+        XCTAssertEqual(SpokenList.format("อย่างแรกวอร์มร่างกายสองสควอตสามเซตสามแพลงก์หนึ่งนาทีสี่ยืดกล้ามเนื้อ"),
+                       "1. วอร์มร่างกาย\n2. สควอตสามเซต\n3. แพลงก์หนึ่งนาที\n4. ยืดกล้ามเนื้อ")
+        XCTAssertEqual(SpokenList.format("ข้อแรกซื้อเสื้อสองตัวสีขาวข้อสุดท้ายส่งของ"),
+                       "1. ซื้อเสื้อสองตัวสีขาว\n2. ส่งของ")
+        XCTAssertEqual(SpokenList.format("ข้อแรกเตรียมของสองถุงนอนสามเต็นท์ข้อสุดท้ายไฟฉาย"),
+                       "1. เตรียมของ\n2. ถุงนอน\n3. เต็นท์\n4. ไฟฉาย")
         XCTAssertEqual(SpokenList.format("ข้อแรกเดินเร็วข้อสองวิ่งสามรอบสามยืดกล้ามเนื้อ"),
                        "1. เดินเร็ว\n2. วิ่งสามรอบ\n3. ยืดกล้ามเนื้อ")
     }

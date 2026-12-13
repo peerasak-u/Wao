@@ -22,33 +22,48 @@ enum SpokenList {
         let range: Range<String.Index>
         let ordinal: Ordinal
         let bare: Bool
+        var homophone = false
     }
 
     private static let numbers = ["หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า", "สิบ"]
     private static let numberPattern = numbers.joined(separator: "|") + "|[0-9๐-๙]+"
     private static let marker = try! NSRegularExpression(pattern:
-        #"(?:หัวข้อ|ข้อ|ประการ|อย่าง|ขั้นตอน|ขั้น|เรื่อง|ประเด็น|รายการ|อันดับ|ลำดับ|อัน|เหตุผล|สาเหตุ|คิว(?=แรก|"#
-        + #"ที่)|เฟส(?=แรก|ที่)|จุด|คำถาม|วิธี|"#
+        #"(?:หัวข้อ|ข้อ|ประการ|อย่าง|(?<!ก้าว)ย่าง(?=แรก|สุดท้าย)|ขั้นตอน|ขั้น|เรื่อง|ประเด็น|รายการ|อันดับ|ลำดับ|อัน|เหตุผล|สาเหตุ|คิว(?=แรก|"#
+        + #"ที่)|เฟ[สศ](?=แรก|ที่)|จุด|คำถาม|วิธี|"#
         + #"สเต็ป|มติ|เป้าหมาย|ตัว(?=ที่|แรก)|เบอร์(?=หนึ่ง|สอง|สาม|สี่))\s*(?:ที่\s*)?("#
         + numberPattern + #"|แรกสุด|แรก|หนึง|นึง|นึ่ง|สุดท้าย|ถัดมา|ต่อมา|ต่อไป|ถัดไป)"#
         + #"|(อีกข้อ|ถัดมา|ถัดไป|ต่อมา|สุดท้าย|แรกสุด)"#
         + #"|((?:ขีดกลาง|ขีด(?!จำกัด|ความสามารถ|เส้น|ฆ่า|แบต|ละ|เขียน|ข่วน|ผิด|ถูก|ใหม่|ออก|ทับ|ใต้|บน|ลง|ช่อง|ทิ้ง)|หัวข้อย่อย|บุลเล็ต|บูลเล็ต|บูลเลต|"#
         + #"บุญเล็[ตด]|บุลเลต|บูลเล็ท|ดอกจันทร์|ดอกจัน|เครื่องหมายลบ|แดช(?!บอร์ด)|dash(?![A-Za-z])|"#
         + #"bullet(?![A-Za-z]))(?:แรก|ต่อไป|ถัดไป|สุดท้าย)?)"#
-        + "|(" + numberPattern + "|นึ่ง|หนึง|นึง)", options: [.caseInsensitive])
+        + "|(" + numberPattern + "|นึ่ง|หนึง|นึง|ส่อง|ส้อง)", options: [.caseInsensitive])
     private static let unit = try! NSRegularExpression(pattern:
         #"^(?:สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน|บาท|สตางค์|เปอร์เซ็นต์|โมง|ทุ่ม|นาฬิกา|เดือน|นาที|ชั่วโมง|วินาที|วัน|คืน|"#
         + #"ปี|สัปดาห์|อาทิตย์|ครั้ง|รอบ|คะแนน|จุด|ฟอง|แผง|ขวด|คน|ใบ|เล่ม|แผ่น|แก้ว|กล่อง|ถุง|ชุด|ชิ้?น|จาน|ชาม|"#
         + #"โหล|ลัง|ห่อ|กระป๋อง|กรัม|กิโลกรัม|ท่าน|ฝ่าย|ส่วน|เท่า|ดวง|เม็ด|แถว|คัน|ก้อน|ห้อง|กลุ่ม|คิว|มื้อ|คำ|"#
         + #"บรรทัด|หน้า|อัน|ตัว|เครื่อง|กิโล|โล(?!ด)|เมตร|ลิตร|คู่|แพ็ก|แพ็ค|ไฟล์|ลูก|โครงการ|มิติ|แยก|ดอก|หวี|"#
+        + #"เซ็?ต|พี่น้อง|แพลตฟอร์ม|สี(?!่)|ภาษา|งวด|ช้อน|ซอง|นิ้ว|หลัง(?!จาก|เลิก|อาหาร)|ต้น(?!ทุน|ฉบับ|แบบ)|เส้น(?!ทาง|ผม)|ตา(?!ราง|ก|ม|ย)|"#
         + #"สาขา|ราย|ครับ|ค่ะ|แห่ง|รายการ|ข้อ|ที่นั่ง|%|[.,:/-]\d)"#)
     private static let valuePrefix = try! NSRegularExpression(pattern:
         #"(?:ที่|ลำดับ|หมายเลข|เบอร์|เวลา|บ่าย|ตี|ทุ่ม|เที่ยง|อีก|ถึง|ละ|ชั้น|ห้อง|ซอย|สิบ|(?<!เรียบ)ร้อย|พัน|"#
         + #"หมื่น|แสน|ล้าน|จุด|วันที่|จำนวน|บท|เวอร์ชัน|รุ่น|จาก|\d[.,:/-])$"#)
 
+    private static let compound = try! NSRegularExpression(pattern:
+        #"^(?:คู่แข่ง|ตัวหนังสือ|ตัวอย่าง|ตัวเลข|ใบรับรอง|ใบสมัคร|ใบเสร็จ|ใบกำกับ|ใบอนุญาต|ใบขับขี่|ฝ่ายบุคคล|"#
+        + #"เครื่องมือ|เครื่องเขียน|เครื่องดื่ม|รายการที่|รายงาน|รายชื่อ|รายได้|รายจ่าย|ลูกค้า|ลูกน้อง|ลูกชิ้?น|"#
+        + #"ถุงเท้า|ถุงมือ|ถุงนอน|หน้ากาก|คำถาม|คำตอบ|ส่วนลด|วัน(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร|เสาร์|อาทิตย์|หยุด))"#)
+    private static let approximate = try! NSRegularExpression(pattern:
+        #"^(?:สอง|สาม(?!ี|ารถ)|สี่|ห้า(?!ม|ง)|หก|เจ็ด|แปด|เก้า(?!อี้)|[0-9๐-๙])"#)
+    private static let quantityTail = try! NSRegularExpression(pattern:
+        #"^(?:ต่อ|ให้|ใน|ที่|ละ|และ|กับ|แล้ว|ครับ|ค่ะ|นะ|จาก|ก่อน|หลัง|ตอน|วัน|ของ|นี้|นั้น|ถึง|พร้อม|มา|ไป|เท่า|ต้อง|เป็น)"#)
+    private static let completeQuantity = try! NSRegularExpression(pattern:
+        "(?:" + numberPattern + #"|สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน)(?:บาท|เปอร์เซ็นต์|นาที|ชั่วโมง|เมตร|กิโล|วัน|เดือน|ปี|ครั้ง|รอบ|คน|ตัว|ชิ้น|อัน)$"#)
+    private static let period = ["หน้า", "วัน", "ครั้ง", "รอบ", "คน", "เดือน", "ปี", "บรรทัด", "สัปดาห์", "อาทิตย์", "งวด"]
+
     private static func number(_ word: String) -> Int? {
         if let i = numbers.firstIndex(of: word) { return i + 1 }
         if ["แรก", "แรกสุด", "นึง", "หนึง", "นึ่ง"].contains(word) { return 1 }
+        if ["ส่อง", "ส้อง"].contains(word) { return 2 }
         if word.count == 1 { return word.first?.wholeNumberValue }
         return word == "10" || word == "๑๐" ? 10 : nil
     }
@@ -82,9 +97,10 @@ enum SpokenList {
             let prefix = text[..<range.lowerBound].suffix(12).trimmingCharacters(in: .whitespaces)
             let following = text[range.upperBound...].prefix(18).trimmingCharacters(in: .whitespaces)
             if !bare, case .number = ordinal, following.hasPrefix("สิบ") || following.hasPrefix("ร้อย") { return [] }
+            if ["สุดท้าย", "ถัดไป"].contains(token), period.contains(where: prefix.hasSuffix) { continue }
             if m.range(at: 2).location != NSNotFound, token != "อีกข้อ", token != "แรกสุด",
                !command.matches(following) || following.hasPrefix("ให้") { return [] }
-            let counted = token.hasPrefix("อย่าง") || (["ข้อ", "เรื่อง"].contains(where: token.hasPrefix) && result.allSatisfy(\.bare))
+            let counted = token.hasPrefix("อย่าง") || (["ข้อ", "เรื่อง", "รายการ", "ประเด็น", "ขั้นตอน", "อัน"].contains(where: token.hasPrefix) && result.allSatisfy(\.bare))
             if counted, case .number = ordinal,
                prefix.last?.isNumber == true || numbers.contains(where: prefix.hasSuffix),
                let numeral = Range(m.range(at: 1), in: text),
@@ -93,11 +109,9 @@ enum SpokenList {
                 continue
             }
             if token.hasPrefix("เบอร์") && !text.hasPrefix("เบอร์หนึ่ง") { continue }
-            if token == "สุดท้าย",
-               ["หน้า", "วัน", "ครั้ง", "รอบ", "คน", "เดือน", "ปี", "บรรทัด"].contains(where: prefix.hasSuffix) { continue }
             if token.hasPrefix("ข้อ"),
                ["ใน", "ตาม", "อ้างถึง", "เหมือน", "กติกา"].contains(where: prefix.hasSuffix) { continue }
-            result.append(Marker(range: range, ordinal: ordinal, bare: bare))
+            result.append(Marker(range: range, ordinal: ordinal, bare: bare, homophone: ["ส่อง", "ส้อง"].contains(String(token))))
         }
         return result
     }
@@ -106,12 +120,79 @@ enum SpokenList {
         let left = String(text[..<m.range.lowerBound].suffix(16)).trimmingCharacters(in: .whitespaces)
         let right = String(text[m.range.upperBound...].prefix(16)).trimmingCharacters(in: .whitespaces)
         if text[m.range] == "สาม", ["ารถ", "เหลี่ยม", "ย่าน"].contains(where: right.hasPrefix) { return false }
-        let compound = ["คู่แข่ง", "ตัวหนังสือ", "ตัวอย่าง", "ใบรับรอง", "ใบสมัคร", "ใบเสร็จ",
-                        "ฝ่ายบุคคล", "เครื่องมือ", "รายการที่"].contains(where: right.hasPrefix)
-        if unit.matches(right) && !compound { return false }
+        if m.homophone || unit.matches(right) && !compound.matches(right) { return false }
+        if approximate.matches(right) { return false }
         if left.hasSuffix("ห้อง") || left.hasSuffix("หน้า") { return command.matches(right) }
         if left.hasSuffix("ทุ่ม"), command.matches(right) { return true }
         return !valuePrefix.matches(left)
+    }
+
+    private static func trimmed(_ text: String, _ start: String.Index, _ stop: String.Index) -> String {
+        text[start..<stop].trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func possibleNumber(_ m: Marker, in text: String, before stop: String.Index) -> Bool {
+        let left = String(text[..<m.range.lowerBound].suffix(16)).trimmingCharacters(in: .whitespaces)
+        let body = trimmed(text, m.range.upperBound, stop)
+        if m.homophone { return body.count >= 5 && !left.hasSuffix("กล้อง") }
+        guard completeQuantity.matches(left),
+              let match = unit.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
+              let end = Range(match.range, in: body)?.upperBound else { return false }
+        let rest = body[end...].trimmingCharacters(in: .whitespaces)
+        return rest.count >= 4 && !quantityTail.matches(rest)
+    }
+
+    private static func gap(after item: Marker, position: Int, next: Marker?, in text: String,
+                            candidates: [Marker]) -> [Marker]? {
+        let stop = next?.range.lowerBound ?? text.endIndex
+        let limit: Int?
+        if let next, case .number(let n) = next.ordinal { limit = n } else { limit = nil }
+        let local = candidates.filter { $0.range.lowerBound >= item.range.upperBound && $0.range.upperBound <= stop }
+        var result: [Marker] = []
+        var expected: Int { position + result.count + 1 }
+        for (i, candidate) in local.enumerated() {
+            let start = (result.last ?? item).range.upperBound
+            if let last = result.last, last.ordinal == candidate.ordinal, usableNumber(candidate, in: text) {
+                let between = trimmed(text, last.range.upperBound, candidate.range.lowerBound)
+                if between.count <= 4 {
+                    if command.matches(between) || between.isEmpty { return nil }
+                    result[result.count - 1] = candidate
+                }
+                continue
+            }
+            if let limit, limit <= expected { break }
+            guard candidate.ordinal == .number(expected),
+                  !trimmed(text, start, candidate.range.lowerBound).isEmpty,
+                  !trimmed(text, candidate.range.upperBound, stop).isEmpty else { continue }
+            if usableNumber(candidate, in: text) {
+                result.append(candidate)
+                continue
+            }
+            let later = local[(i + 1)...]
+            if later.contains(where: { $0.ordinal == candidate.ordinal && usableNumber($0, in: text) }) { continue }
+            let following = later.first { $0.ordinal == .number(expected + 1) && usableNumber($0, in: text) }
+            if following != nil || limit == expected + 1,
+               possibleNumber(candidate, in: text, before: following?.range.lowerBound ?? stop) {
+                result.append(candidate)
+            } else if limit == nil, next != nil, possibleNumber(candidate, in: text, before: stop) {
+                return nil
+            }
+        }
+        if limit == nil, result.count == 1, let single = result.first {
+            let body = trimmed(text, single.range.upperBound, stop)
+            let previous = trimmed(text, item.range.upperBound, single.range.lowerBound)
+            let supported = position >= 2 || next != nil
+            if !command.matches(body) && !(supported && previous.count >= 5 && body.count >= 5) { return [] }
+        }
+        return result
+    }
+
+    private static func bareSeries(_ candidates: [Marker], in text: String) -> [Marker] {
+        var series: [Marker] = []
+        for m in candidates where m.bare && m.ordinal == .number(series.count + 1) && usableNumber(m, in: text) {
+            series.append(m)
+        }
+        return series
     }
 
     private static func sequence(_ text: String) -> [Marker] {
@@ -121,19 +202,20 @@ enum SpokenList {
         if bullets.count >= 2 {
             return bullets.count == explicit.count ? bullets : []
         }
-        if explicit.isEmpty {
-            var series: [Marker] = []
-            for m in found where m.ordinal == .number(series.count + 1) && usableNumber(m, in: text) {
-                series.append(m)
-            }
-            guard series.count >= 3 else { return [] }
-            return series
+        guard let opening = explicit.first else {
+            let series = bareSeries(found, in: text)
+            return series.count >= 3 ? series : []
         }
-        if let second = explicit.first, second.ordinal == .number(2), explicit.count >= 2,
-           let first = found.last(where: {
-               $0.range.upperBound < second.range.lowerBound && $0.ordinal == .number(1) && usableNumber($0, in: text)
-           }) {
+        let bare = found.filter(\.bare)
+        let earlier = bare.filter { $0.range.upperBound < opening.range.lowerBound }
+        if opening.ordinal == .number(2), explicit.count >= 2,
+           let first = earlier.last(where: { $0.ordinal == .number(1) && usableNumber($0, in: text) }) {
             explicit.insert(first, at: 0)
+        } else if opening.ordinal != .number(1), opening.ordinal != .bullet {
+            let series = bareSeries(earlier, in: text)
+            if series.count >= 2, opening.ordinal == .last || opening.ordinal == .number(series.count + 1) {
+                explicit = series + explicit
+            }
         }
         guard explicit.first?.ordinal == .number(1) else { return [] }
         var chosen: [Marker] = []
@@ -143,31 +225,10 @@ enum SpokenList {
             chosen.append(item)
             if item.ordinal == .last { return i == explicit.count - 1 ? chosen : [] }
             let next = i + 1 < explicit.count ? explicit[i + 1] : nil
-            let stop = next?.range.lowerBound ?? text.endIndex
-            let limit: Int?
-            if let next, case .number(let n) = next.ordinal { limit = n } else { limit = nil }
-            var gap: [Marker] = []
-            for candidate in found where candidate.bare && candidate.range.lowerBound >= item.range.upperBound
-                && candidate.range.upperBound <= stop {
-                if let competing = gap.last, competing.ordinal == candidate.ordinal,
-                   text[competing.range.upperBound..<candidate.range.lowerBound].trimmingCharacters(in: .whitespaces).count <= 4,
-                   usableNumber(candidate, in: text) { return [] }
-                let expected = chosen.count + gap.count + 1
-                if let limit, limit <= expected { break }
-                guard candidate.ordinal == .number(expected),
-                      usableNumber(candidate, in: text),
-                      let previous = gap.last ?? chosen.last,
-                      !text[previous.range.upperBound..<candidate.range.lowerBound].trimmingCharacters(in: .whitespaces).isEmpty,
-                      !text[candidate.range.upperBound..<stop].trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-                gap.append(candidate)
+            guard let filled = gap(after: item, position: chosen.count, next: next, in: text, candidates: bare) else {
+                return []
             }
-            if limit == nil, gap.count == 1, let single = gap.first {
-                let body = text[single.range.upperBound..<stop].trimmingCharacters(in: .whitespaces)
-                let previous = text[item.range.upperBound..<single.range.lowerBound].trimmingCharacters(in: .whitespaces)
-                let parallel = chosen.count >= 2 && previous.count >= 6 && body.count >= 6
-                if !command.matches(body) && !parallel { continue }
-            }
-            chosen += gap
+            chosen += filled
         }
         return chosen
     }
