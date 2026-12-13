@@ -32,6 +32,24 @@ The classifier scores one complete proposal using sequence, introduction, action
 
 The generator, challenge prompts and transcript annotations were prepared with Claude Opus 5.5 High. The audio uses one Kanya synthetic voice. The results measure formatting of Poopey output, including its recognition mistakes. They do not estimate performance across human speakers or indicate how often a chat app accepts multiline input.
 
+## Qualification against the 95% target
+
+**The formatter missed the target.** On first use of the 180 qualification clips, the frozen version at `6a755bd` got 57 of 100 lists exactly right. The previous version at `d4d2b37` got 53. Both left all 80 non-lists unchanged. The sample uses one synthetic voice and contains only lists with spoken cues. It cannot establish accuracy on human dictation or on lists with no spoken markers.
+
+| Same 100 lists, groups of 20 | Previous exact | New exact | New wrong | New unchanged |
+| --- | ---: | ---: | ---: | ---: |
+| Last number alone | 14 | 13 | 3 | 4 |
+| Bare middle numbers | 7 | 10 | 7 | 3 |
+| Only first number has a prefix | 9 | 9 | 5 | 6 |
+| Explicit numbered markers | 12 | 13 | 4 | 3 |
+| Explicit bullets | 11 | 12 | 6 | 2 |
+
+Both versions got 25 lists wrong. The new version corrected three of those and got three formerly unchanged lists wrong. Of the 25 wrong outputs, 18 differed only in whitespace and five had the wrong item count. Lists with a closing remark were especially difficult at 7/35 exact, compared with 50/65 without one. Each incorrect line break counts as a failure.
+
+With the classifier bypassed, the new rules alone got 59 lists exactly right, formatted 33 incorrectly and changed four non-lists. The earlier character classifier got 29 to 31 exact across five fits. The iOS classifier stores 168 bytes of coefficients. An optimized arm64 iOS object containing the formatter and a test wrapper measured 177,536 bytes, excluding the existing Poopey recognizer.
+
+On the **728 development clips**, the same two versions went from 182 to 220 exact out of 282 lists. The latter had 10 wrong, 48 unchanged and 4 lost in transcription. Both kept 446 non-lists intact. The changes to closing remarks, quantity checks and phonetic cue variants used errors from those clips. Keep these results separate from qualification. After inspecting qualification errors, use new voices and prompts for any further independent evaluation.
+
 ## Poopey evaluation history
 
 Each cell below compares the full rendered string, including introductions and closing lines, against human-readable labels on what Poopey actually transcribed. Recognition mistakes in the item bodies stay in both strings. The names `blind`, `fresh` and `audit` refer to when the sets were introduced. After the first score on each, we examined mistakes. Use new speakers and prompts for the next independent check.
