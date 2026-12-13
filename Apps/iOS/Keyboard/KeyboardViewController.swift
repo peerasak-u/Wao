@@ -106,6 +106,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         model.hasFullAccess = hasFullAccess
+        if hasFullAccess { KeyboardConnection.appeared() }
         KeyFeedback.shared.refresh(hasFullAccess: hasFullAccess)
         model.activate()
         model.refreshContext()

@@ -9,3 +9,18 @@ enum KeyHaptics {
 
     static var isOn: Bool { store?.object(forKey: key) as? Bool ?? false }
 }
+
+/// A new value proves the keyboard appeared with write access during this check.
+enum KeyboardConnection {
+    private static let key = "keyboardConnection"
+
+    static var last: String? { KeyHaptics.store?.string(forKey: key) }
+
+    static func appeared() {
+        KeyHaptics.store?.set(UUID().uuidString, forKey: key)
+    }
+
+    static var hasConnected: Bool {
+        last != nil || (try? Bridge.shared().readCommand()) != nil
+    }
+}

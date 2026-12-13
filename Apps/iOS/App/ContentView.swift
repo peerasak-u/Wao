@@ -28,12 +28,16 @@ struct WaoApp: App {
                 .environmentObject(model)
                 .onOpenURL { url in
                     guard url.scheme == "wao", url.host == "session" else { return }
-                    Task { await model.beginSessionFromKeyboard() }
+                    if model.onboarding == .finished || model.onboarding == .trial {
+                        Task { await model.beginSessionFromKeyboard() }
+                    }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .background: model.commitVocabularyNow()
-                    case .active: Task { await model.beginSessionIfWanted() }
+                    case .active:
+                        model.refreshPermission()
+                        if model.onboarding == .finished { Task { await model.beginSessionIfWanted() } }
                     default: break
                     }
                 }
@@ -45,13 +49,19 @@ struct ContentView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        NavigationStack {
-            HomeScreen()
-                .navigationTitle("เว่า")
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: SettingsRoute.self) { $0.screen }
-                .navigationDestination(for: VocabularyRoute.self) { $0.screen }
-                .navigationDestination(for: CreditsRoute.self) { $0.screen }
+        Group {
+            if model.onboarding != .finished {
+                OnboardingView()
+            } else {
+                NavigationStack {
+                    HomeScreen()
+                        .navigationTitle("เว่า")
+                        .toolbar(.hidden, for: .navigationBar)
+                        .navigationDestination(for: SettingsRoute.self) { $0.screen }
+                        .navigationDestination(for: VocabularyRoute.self) { $0.screen }
+                        .navigationDestination(for: CreditsRoute.self) { $0.screen }
+                }
+            }
         }
         .alert("เกิดข้อผิดพลาด", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("ตกลง") { model.error = nil }
@@ -315,9 +325,8 @@ private struct HomeScreen: View {
         Task { on ? await model.endSession() : await model.beginSession() }
     }
 
-    /// Only a keyboard with Full Access can write to the App Group, so any command on file proves both.
     private func refreshKeyboard() {
-        keyboardReady = ((try? Bridge.shared().readCommand()) ?? nil) != nil
+        keyboardReady = KeyboardConnection.hasConnected
     }
 
     private func openSettings() {
