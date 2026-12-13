@@ -148,24 +148,25 @@ def main():
     parser.add_argument("--train", type=int, choices=range(1, 6))
     parser.add_argument("--export", action="store_true")
     evaluation = parser.add_mutually_exclusive_group()
-    evaluation.add_argument("--blind", action="store_true")
-    evaluation.add_argument("--fresh", action="store_true")
+    for name in ("blind", "fresh", "audit"):
+        evaluation.add_argument("--" + name, action="store_const", const=name, dest="dataset")
     parser.add_argument("--compare", action="store_true", help="Compare proposals and five saved experiment.py fits")
     args = parser.parse_args()
     if args.export and args.train != 5:
         parser.error("Use --train 5 --export to generate the app model")
-    if (args.blind or args.fresh) and (args.train or args.export):
+    if args.dataset and (args.train or args.export):
         parser.error("Evaluate the frozen Swift model separately")
     tests = {"broad": read_cases("poopey-positive", "poopey-negative"), "mixed": read_cases("poopey-mixed"),
              "written": read_cases("positive", "negative", "mixed")}
-    if args.blind:
+    if args.dataset == "blind":
         tests = {"blind": read_cases("poopey-blind-positive", "poopey-blind-negative")}
-    if args.fresh:
-        tests = {"fresh": read_cases("poopey-fresh")}
+    elif args.dataset:
+        tests = {args.dataset: read_cases("poopey-" + args.dataset)}
     binary = compile_detector()
     if args.train:
         held_out = read_cases("blind-positive", "blind-negative") + read_cases("poopey-blind-positive", "poopey-blind-negative")
-        held_out += read_cases("fresh") + read_cases("poopey-fresh")
+        for name in ("fresh", "audit"):
+            held_out += read_cases(name) + read_cases("poopey-" + name)
         blocked = {t.replace(" ", "") for group in [*tests.values(), held_out] for _, t, _ in group}
         trials, validations = [], []
         for seed in range(args.train):
@@ -187,8 +188,8 @@ def main():
         results = run(binary, [t for _, t, _ in cases])
         outputs = [p["text"] for p in results]
         print(name, measure(cases, outputs, WORK / f"{name}.jsonl"))
-        if args.blind or args.fresh:
-            mixed = slice(40, 60) if args.blind else slice(0, 36)
+        if args.dataset:
+            mixed = slice(40, 60) if args.dataset == "blind" else slice(0, 36)
             print("mixed subset", measure(cases[mixed], outputs[mixed]))
         if args.compare:
             compare(binary, cases)

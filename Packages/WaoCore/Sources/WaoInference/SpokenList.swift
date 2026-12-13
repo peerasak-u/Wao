@@ -29,10 +29,10 @@ enum SpokenList {
     private static let marker = try! NSRegularExpression(pattern:
         #"(?:หัวข้อ|ข้อ|ประการ|อย่าง|ขั้นตอน|ขั้น|เรื่อง|ประเด็น|รายการ|อันดับ|ลำดับ|อัน|เหตุผล|สาเหตุ|คิว(?=แรก|"#
         + #"ที่)|เฟส(?=แรก|ที่)|จุด|คำถาม|วิธี|"#
-        + #"สเต็ป|มติ|เป้าหมาย|นัด(?=ที่|แรก)|ตัว(?=ที่|แรก)|เบอร์(?=หนึ่ง|สอง|สาม|สี่))\s*(?:ที่\s*)?("#
+        + #"สเต็ป|มติ|เป้าหมาย|ตัว(?=ที่|แรก)|เบอร์(?=หนึ่ง|สอง|สาม|สี่))\s*(?:ที่\s*)?("#
         + numberPattern + #"|แรกสุด|แรก|หนึง|นึง|นึ่ง|สุดท้าย|ถัดมา|ต่อมา|ต่อไป|ถัดไป)"#
         + #"|(อีกข้อ|ถัดมา|ถัดไป|ต่อมา|สุดท้าย|แรกสุด)"#
-        + #"|((?:ขีดกลาง|ขีด(?!จำกัด|ความสามารถ|เส้น|ฆ่า|แบต|ละ|เขียน|ข่วน)|หัวข้อย่อย|บุลเล็ต|บูลเล็ต|บูลเลต|"#
+        + #"|((?:ขีดกลาง|ขีด(?!จำกัด|ความสามารถ|เส้น|ฆ่า|แบต|ละ|เขียน|ข่วน|ผิด|ถูก|ใหม่|ออก|ทับ|ใต้|บน|ลง|ช่อง|ทิ้ง)|หัวข้อย่อย|บุลเล็ต|บูลเล็ต|บูลเลต|"#
         + #"บุญเล็[ตด]|บุลเลต|บูลเล็ท|ดอกจันทร์|ดอกจัน|เครื่องหมายลบ|แดช(?!บอร์ด)|dash(?![A-Za-z])|"#
         + #"bullet(?![A-Za-z]))(?:แรก|ต่อไป|ถัดไป|สุดท้าย)?)"#
         + "|(" + numberPattern + "|นึ่ง|หนึง|นึง)", options: [.caseInsensitive])
@@ -116,14 +116,6 @@ enum SpokenList {
 
     private static func sequence(_ text: String) -> [Marker] {
         let found = markers(text)
-        if text.hasPrefix("จุด"), !text.hasPrefix("จุดแรก"), !text.hasPrefix("จุดที่"),
-           found.allSatisfy(\.bare) {
-            let points = text.ranges(of: "จุด")
-            if (3...10).contains(points.count),
-               !["จุดนัด", "จุดจอด", "จุดหมาย", "จุดรับ", "จุดเริ่ม", "จุดสิ้น", "จุดชม", "จุดเด่น", "จุดอ่อน"].contains(where: text.contains) {
-                return points.map { Marker(range: $0, ordinal: .bullet, bare: false) }
-            }
-        }
         var explicit = found.filter { !$0.bare }
         let bullets = explicit.filter { $0.ordinal == .bullet }
         if bullets.count >= 2 {
@@ -157,6 +149,9 @@ enum SpokenList {
             var gap: [Marker] = []
             for candidate in found where candidate.bare && candidate.range.lowerBound >= item.range.upperBound
                 && candidate.range.upperBound <= stop {
+                if let competing = gap.last, competing.ordinal == candidate.ordinal,
+                   text[competing.range.upperBound..<candidate.range.lowerBound].trimmingCharacters(in: .whitespaces).count <= 4,
+                   usableNumber(candidate, in: text) { return [] }
                 let expected = chosen.count + gap.count + 1
                 if let limit, limit <= expected { break }
                 guard candidate.ordinal == .number(expected),
@@ -194,6 +189,9 @@ enum SpokenList {
         + #"ถ่าย|นับ|ยืนยัน|สร้าง|หา|ต้ม|ปั่น|สแกน|ปรับ|สมัคร|สั่ง|ฝึก|แบ่ง|สรุป|ชวน|ตาก|พูด|ฟัง|อธิบาย|ขยาย|"#
         + #"แต่งตั้ง|เช็ด|สระ|ขึ้น|เลื่อน|กรุณา|ป้องกัน|เปรียบเทียบ|ติด|เชื่อม|ค้นหา|มัดจำ|ร้อง|บอก|เคลียร์|แวะ|รีด|ดู|"#
         + #"ขน|แช่|ตอก|ตี|เจียว|ผสม|คืน|สำรวจ|สรุปผล|เข้าร่วม|เช่า|ฝึกซ้อม|แปลง|ใช้|รักษา|ยื่น|สวม|จับ|วัด|สอน|ขอ|กู้|ประชุม|ปรุง|จบ|สำรอง|คัดลอก|ดาวน์โหลด|สื่อสาร|ชั่ง|ตอบกลับ)"#)
+    private static let declaredCount = try! NSRegularExpression(pattern:
+        "(" + numberPattern + #")\s*(?:ข้อ(?:ย่อย)?|อย่าง|เรื่อง|ขั้นตอน|ประเด็น)(?:นะ|ครับ|ค่ะ|ดังนี้|ตามนี้|คือ|ได้แก่|\s)*$"#)
+
     private static let introduction = try! NSRegularExpression(pattern:
         #"(?:(?:สอง|สาม|สี่|ห้า|หก|[2-9])(?:อย่าง|ข้อ|เรื่อง|ขั้นตอน|ประเด็น)|ด่วน|ดังนี้|ต่อไปนี้|ตามนี้|"#
         + #"มี.{1,5}(?:ข้อ|เรื่อง|อย่าง|ขั้นตอน|ประเด็น)|งาน|เตรียม|วิธี|สรุป|ลิสต์|"#
@@ -233,7 +231,12 @@ enum SpokenList {
             }
         }
         if ["เขียนว่า", "ยกตัวอย่างว่า", "อ้างว่า", "คำว่า"].contains(where: intro.hasSuffix) { return nil }
+        if let match = declaredCount.firstMatch(in: intro, range: NSRange(intro.startIndex..., in: intro)),
+           let count = Range(match.range(at: 1), in: intro), number(String(intro[count])) != items.count { return nil }
         let bullet = first.ordinal == .bullet
+        if bullet, text[first.range] == "ขีด", items.count == 2, !intro.isEmpty && !introduction.matches(intro) {
+            return nil
+        }
         var bodies: [String] = []
         for (i, item) in items.enumerated() {
             let stop = i + 1 < items.count ? items[i + 1].range.lowerBound : text.endIndex

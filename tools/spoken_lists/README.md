@@ -12,21 +12,50 @@ For example, ข้อแรกโทรหาลูกค้าสองส่�
 
 ## Reproduce the Swift detector
 
-Run from the repository root on macOS with Swift and uv. The first command evaluates the checked-in coefficients. The second retrains them and rewrites `SpokenListModel.swift`. The third evaluates the frozen model on separate prompts.
+Run from the repository root on macOS with Swift and uv. The first command evaluates the checked-in coefficients. The second retrains them and rewrites `SpokenListModel.swift`. The last three evaluate separate sets in the order they were created.
 
 ```sh
 uv run --python 3.12 tools/spoken_lists/mobile.py
 uv run --python 3.12 tools/spoken_lists/mobile.py --train 5 --export
 uv run --python 3.12 tools/spoken_lists/mobile.py --blind
+uv run --python 3.12 tools/spoken_lists/mobile.py --fresh
+uv run --python 3.12 tools/spoken_lists/mobile.py --audit
 ```
 
 `mobile.py` compiles the app's Swift source and a line-oriented test harness. Results are in `.model-cache/spoken_lists/mobile/`. Add `--compare` after running the five prototype fits below to see how often the same Swift proposals would edit text with the classifier disabled, alongside the original character model.
 
-Swift finds a sequence of two to ten markers and suggests line breaks. It recognizes first, next and last markers, spoken numbers, Arabic and Thai digits, and repeated explicit bullets such as ขีด. A bare number must fit the sequence. A following verb helps distinguish a new item from a quantity. A later explicit ordinal can confirm a gap containing one unfamiliar item opening. The formatter trims marker links such as แล้วก็ and คือ and checks for a closing sentence. It returns the input on rejected proposals, existing line breaks or text over 12,000 UTF-8 bytes. It cannot reliably split unmarked nouns after ดังนี้, recover missing speech or resolve every ambiguous number.
+Swift finds a sequence of two to ten markers and suggests line breaks. It recognizes first, next and last markers, spoken numbers, Arabic and Thai digits, and repeated explicit bullets such as ขีด. A bare number must fit the sequence. A following verb helps distinguish a new item from a quantity. A later explicit ordinal or a run of consecutive numbers can support noun phrases. Where an introduction ends in a recognized count such as มีสามข้อ, the item count must agree. The formatter trims marker links such as แล้วก็ and คือ and checks for a closing sentence. It returns the input on rejected proposals, existing line breaks or text over 12,000 UTF-8 bytes. It cannot reliably split unmarked nouns after ดังนี้, recover missing speech or resolve every ambiguous number.
 
 The classifier scores one complete proposal using sequence, introduction, action, reference and closing features. Each of five seeds produces 20,000 training and 2,000 development prompts. Only prompts that produce a proposal participate in the fit. A positive label requires an exact rendered match. Logistic regression weights ordinary text by 5, correct proposals by 1 and incorrect proposals on actual lists by 0.2. This prioritizes avoiding unwanted changes while allowing some errors in the placement of closing lines. After combining coefficients by median, the trainer recalculates the decision threshold above every negative score on the pooled development splits. Training checks for prompt overlap with both written and transcribed evaluation sets, ignoring spaces.
 
 The generator, challenge prompts and transcript annotations were prepared with Claude Opus 5.5 High. The audio uses one Kanya synthetic voice. The results measure formatting of Poopey output, including its recognition mistakes. They do not estimate performance across human speakers or indicate how often a chat app accepts multiline input.
+
+## Poopey evaluation history
+
+Each cell below compares the full rendered string, including introductions and closing lines, against human-readable labels on what Poopey actually transcribed. Recognition mistakes in the item bodies stay in both strings. The names `blind`, `fresh` and `audit` refer to when the sets were introduced. After the first score on each, we examined mistakes. Use new speakers and prompts for the next independent check.
+
+| First evaluation on each set | Exact lists | Wrong lists | Left as spoken | Mixed exact | Non-lists changed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `--blind` at `caca61d` | 29/80 | 10 | 41 | 4/20 | 0/160 |
+| `--fresh` at `4e73a54` | 28/50 | 4 | 18 | 15/36 | 3/50 |
+| `--audit` at `001b9e5` | 27/48 | 12 | 9 | 20/36 | 0/72 |
+
+The sets have different mixes of utterances. On the same 120 audit clips the three commits produced 14, 20 and 27 exact lists. The last commit got 10/12 with a bare final marker, 4/12 with bare middle markers, and 6/12 with bare markers after the first. It got 4/6 fully explicit numbered lists and 3/6 bullets. Bypassing the classifier produced the same 27 exact outputs and changed nine non-lists. Seven of the twelve wrong outputs differed only by a missing newline before the closing remark.
+
+For comparison, the original Python character model across five fits got 20 to 23 exact on the first 80 lists, 22 to 24 on the next 50, and 12 to 16 on the last 48. Mixed scores were 5 to 6 of 20, 15 to 17 of 36 and 7 to 9 of 36 respectively. On the last audit it changed zero or one non-list. The first Swift version trailed it on the first mixed subset. The second Swift version matched the lower end of its range on the next mixed subset.
+
+**After inspecting the audit**, we made the decoder abstain on competing occurrences of the same bare ordinal close together. Review found ordinary uses of จุด, ขีด and นัด that triggered formatting. We removed bare จุด as a bullet cue and นัด as an ordinal, narrowed ขีด, and added the declared count check. We trained again on generated prompts. These hand-written rules reflect examples seen during development. Exactly two of the 120 audit outputs changed, both from a wrong split to the original text. The new result is 27 exact, 10 wrong, 11 unchanged and 0/72 false edits. This is a regression measurement.
+
+| Other regression sets after that change | Exact lists | Wrong lists | Left as spoken | Lost in ASR | Non-lists changed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original broad | 49/80 | 2 | 25 | 4 | 0/140 |
+| Original mixed | 24/24 | 0 | 0 | 0 | 0/24 |
+| `--blind` | 40/80 | 11 | 29 | 0 | 0/160 |
+| `--fresh` | 42/50 | 1 | 7 | 0 | 0/50 |
+
+Explicit bullets work best when ขีด is repeated before each item. Across all bullet cases, including implicit bullets, the detector returned 6/20 exact on the original broad set and 5/20 on the first independent set. Treat an omitted line break differently from a lost quantity when inspecting errors. Both count as wrong in the tables.
+
+In the five individual fits, the broad exact counts ranged from 48 to 49. All five returned 24 exact mixed lists and left all 164 original non-lists alone. The combined model has 20 coefficients and an intercept, 168 bytes of Double values. An optimized arm64 iOS object including the formatter and a public test wrapper measured 103,504 bytes. This excludes the existing Poopey recognizer and does not measure installed app size.
 
 ## Original character model
 
@@ -51,9 +80,11 @@ Packages/WaoCore/.build/release/wao-transcribe --fetch-poopey .model-cache/paxa-
 python3 tools/spoken_lists/transcribe.py
 python3 tools/spoken_lists/transcribe.py --mixed
 python3 tools/spoken_lists/transcribe.py --blind
+python3 tools/spoken_lists/transcribe.py --fresh
+python3 tools/spoken_lists/transcribe.py --audit
 ```
 
-The script reads 220 source prompts without labels, converts the audio to 16 kHz mono and writes `.model-cache/spoken_lists/poopey-all.tsv`. The `--mixed` command processes 48 separate prompts and writes `.model-cache/spoken_lists/poopey-mixed.tsv`. The `--blind` command processes another 80 lists and 160 ordinary or difficult non-lists and writes `.model-cache/spoken_lists/poopey-blind.tsv`. The suffix of each clip ID is a zero-based row number in the corresponding source file. Review changed transcripts before transferring labels across macOS voice or ASR revisions.
+The script reads 220 source prompts without labels, converts the audio to 16 kHz mono and writes `.model-cache/spoken_lists/poopey-all.tsv`. The `--mixed` command processes 48 separate prompts and writes `.model-cache/spoken_lists/poopey-mixed.tsv`. The `--blind` command processes another 80 lists and 160 ordinary or difficult non-lists and writes `.model-cache/spoken_lists/poopey-blind.tsv`. The last two commands process 100 and 120 prompts, respectively. The suffix of each clip ID is a zero-based row number in the corresponding source file. Review changed transcripts before transferring labels across macOS voice or ASR revisions.
 
 ## Mixed spoken numbers
 
