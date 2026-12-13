@@ -1,11 +1,13 @@
 import AVKit
+import OSLog
 import SwiftUI
 
 /// The inline checklist and the silent PiP movie share their labels and layout.
 @MainActor
 final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureInPictureControllerDelegate {
     @Published private(set) var ready = false
-    var supported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
+    private static let log = Logger(subsystem: "com.peerasak.wao", category: "KeyboardGuide")
+    var canFloat: Bool { ready && controller != nil }
     let player = AVQueuePlayer()
     private var loop: AVPlayerLooper?
     private var controller: AVPictureInPictureController?
@@ -13,17 +15,9 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
     private var ownsAudio = false
     weak var layer: AVPlayerLayer?
     private var displayObservation: NSKeyValueObservation?
-    private var pending: NSKeyValueObservation?
-    private var didStart: (() -> Void)?
-
-    enum Startup: Equatable {
-        case preparing, idle, waitingForPiP, starting, failed(String)
-    }
-    @Published private(set) var startup: Startup = .preparing
 
     func prepare(_ language: GuideLanguage) async {
         clear()
-        startup = .preparing
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
         do {
             try await Self.writeGuide(language, to: url)
@@ -36,62 +30,38 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
                 Task { @MainActor in
                     guard let self, self.movie == url, layer.isReadyForDisplay else { return }
                     self.displayObservation = nil
+                    if AVPictureInPictureController.isPictureInPictureSupported() {
+                        self.controller = AVPictureInPictureController(playerLayer: layer)
+                        self.controller?.delegate = self
+                        self.controller?.requiresLinearPlayback = true
+                    }
                     self.ready = true
-                    self.startup = .idle
                 }
             }
         } catch {
             try? FileManager.default.removeItem(at: url)
-            if !Task.isCancelled { fail("เตรียมวิดีโอไม่ได้", error) }
+            if !Task.isCancelled { Self.log.error("Guide preparation failed: \(error)") }
         }
     }
 
-    func start(didStart: @escaping () -> Void) {
-        guard ready, controller == nil, let layer else { return }
+    /// Arm inline PiP only for the trip to Settings. An ordinary app switch should leave the guide here.
+    func enableFloatingGuide() {
+        guard let controller else { return }
         do {
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playback, mode: .moviePlayback)
             try audio.setActive(true)
             ownsAudio = true
+            controller.canStartPictureInPictureAutomaticallyFromInline = true
+            player.play()
         } catch {
-            fail("เปิดระบบเสียงสำหรับวิดีโอไม่ได้", error)
-            return
-        }
-        guard let controller = AVPictureInPictureController(playerLayer: layer) else {
-            fail("iOS ยังเปิดหน้าต่างลอยไม่ได้")
-            return
-        }
-        self.controller = controller
-        controller.delegate = self
-        controller.requiresLinearPlayback = true
-        self.didStart = didStart
-        startup = .waitingForPiP
-        player.play()
-        pending = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
-            Task { @MainActor in
-                guard let self, self.controller === controller, self.startup == .waitingForPiP,
-                      controller.isPictureInPicturePossible else { return }
-                self.pending = nil
-                self.startup = .starting
-                controller.startPictureInPicture()
-            }
+            Self.log.error("Guide audio session failed: \(error)")
         }
     }
 
-    private func fail(_ message: String, _ error: Error? = nil) {
-        stop()
-        let detail = error.map { " (\(($0 as NSError).domain) \(($0 as NSError).code))" } ?? ""
-        startup = .failed(message + detail)
-    }
-
-    func stop() {
-        pending = nil
-        didStart = nil
-        controller?.delegate = nil
+    func disableFloatingGuide() {
+        controller?.canStartPictureInPictureAutomaticallyFromInline = false
         controller?.stopPictureInPicture()
-        controller = nil
-        startup = .idle
-        player.pause()
         if ownsAudio {
             ownsAudio = false
             let audio = AVAudioSession.sharedInstance()
@@ -102,7 +72,10 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
     }
 
     func clear() {
-        stop()
+        player.pause()
+        disableFloatingGuide()
+        controller?.delegate = nil
+        controller = nil
         displayObservation = nil
         ready = false
         loop?.disableLooping()
@@ -112,21 +85,9 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
         movie = nil
     }
 
-    func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
-        guard controller === self.controller, let didStart else { controller.stopPictureInPicture(); return }
-        pending = nil
-        self.didStart = nil
-        startup = .idle
-        didStart()
-    }
-
     func pictureInPictureController(_ controller: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: Error) {
-        if controller === self.controller { fail("iOS เปิดหน้าต่างลอยไม่ได้", error) }
-    }
-
-    static func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        Self.log.error("Inline PiP failed: \(error)")
     }
 
     private static func writeGuide(_ language: GuideLanguage, to url: URL) async throws {

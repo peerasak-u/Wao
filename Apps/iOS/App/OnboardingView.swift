@@ -4,6 +4,7 @@ import WaoInference
 
 struct OnboardingView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @StateObject private var guide = GuidePlayer()
     @State private var language = GuideLanguage.preferred
@@ -58,7 +59,6 @@ struct OnboardingView: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: phase) { _, phase in
             if phase == .background && visit == .opening { visit = .away }
-            if phase == .background && guide.startup == .waitingForPiP { guide.stop() }
             if phase == .active && visit == .away {
                 visit = .idle
                 model.onboarding = .verify
@@ -76,39 +76,17 @@ struct OnboardingView: View {
         .onDisappear { guide.clear() }
     }
 
-    private func openGuideSettings() {
-        visit = .opening
-        GuidePlayer.openSettings()
-    }
-
-    @ViewBuilder private var settingsButton: some View {
-        if guide.supported {
-            switch guide.startup {
-            case .preparing:
-                ProgressView("กำลังเตรียมวิดีโอ…")
-            case .waitingForPiP, .starting:
-                ProgressView("กำลังเปิดคู่มือลอย…")
-                Text("ถ้ามีหน้าต่างลอยอื่นอยู่ ให้ปิดก่อน หรือเปิดการตั้งค่าโดยไม่ใช้คู่มือลอย")
-                    .font(.ink(14)).foregroundStyle(Palette.secondary)
-            case .failed(let reason):
-                Text(reason).font(.ink(14)).foregroundStyle(Palette.secondary)
-                primary("ลองอีกครั้ง", icon: "pip.enter") {
-                    if guide.ready { guide.start(didStart: openGuideSettings) }
-                    else { Task { await guide.prepare(language) } }
-                }
-            case .idle:
-                primary("เปิด \(language.settings)", icon: "gearshape.fill") {
-                    guide.start(didStart: openGuideSettings)
-                }
-            }
-            if guide.startup != .idle {
-                Button("เปิด \(language.settings) โดยไม่ใช้คู่มือลอย") {
-                    guide.stop()
-                    openGuideSettings()
-                }
-            }
-        } else {
-            primary("เปิด \(language.settings)", icon: "gearshape.fill", action: openGuideSettings)
+    private func openSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        if step == .keyboard {
+            visit = .opening
+            guide.enableFloatingGuide()
+        }
+        openURL(url) { accepted in
+            guard !accepted else { return }
+            visit = .idle
+            guide.disableFloatingGuide()
+            model.error = "เปิด \(language.settings) ไม่ได้ ลองเปิดแอป \(language.settings) ด้วยตัวเอง"
         }
     }
 
@@ -125,10 +103,10 @@ struct OnboardingView: View {
         .accessibilityLabel("\(language.settings) เว่า แตะ \(language.keyboards) เปิดเว่า เปิด \(language.access) แตะ \(language.allow) แล้วกลับเว่า \(language.rootHint)")
         .task(id: language) { await guide.prepare(language) }
         languagePicker
-        Text(guide.supported ? "มีคู่มือลอยให้ดูระหว่างตั้งค่า" : "กลับมาดูวิธีตั้งค่าได้ทุกเมื่อ").font(.hand(21)).foregroundStyle(Palette.live)
+        Text(guide.canFloat ? "ถ้า iOS อนุญาต คู่มือจะลอยตามไปด้วย" : "กลับมาดูวิธีตั้งค่าได้ทุกเมื่อ").font(.hand(21)).foregroundStyle(Palette.live)
         Text("เปิด \(language.access) เพื่อให้คีย์บอร์ดเชื่อมต่อกับเว่าตอนใช้ไมค์ เสียงจะถอดเป็นข้อความบนเครื่องนี้")
             .font(.ink(15)).foregroundStyle(Palette.secondary)
-        settingsButton
+        primary("เปิด \(language.settings)", icon: "gearshape.fill", action: openSettings)
         Button("ตั้งค่าแล้ว ลองสลับคีย์บอร์ด") { model.onboarding = .verify }
         help
     }
@@ -219,7 +197,7 @@ struct OnboardingView: View {
             if model.micPermission == .denied {
                 languagePicker
                 Text("เปิดสิทธิ์ไมโครโฟนให้เว่า แล้วกลับมาลองอีกครั้ง")
-                primary("เปิด \(language.settings)", icon: "gearshape.fill") { GuidePlayer.openSettings() }
+                primary("เปิด \(language.settings)", icon: "gearshape.fill", action: openSettings)
             } else {
                 Text("ไมค์จะเปิดค้างไว้ตามเวลาที่ตั้งไว้ แตะปุ่มที่หน้าหลักเพื่อปิดได้ทุกเมื่อ")
                 primary(model.isLoading ? "กำลังเตรียมไมค์…" : "เปิดไมค์เพื่อลองพูด", icon: "mic.fill") {
