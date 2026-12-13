@@ -54,10 +54,11 @@ struct OnboardingView: View {
             .frame(maxWidth: 460).frame(maxWidth: .infinity)
         }
         .screenBackground()
-        .disabled(requestingMic || guide.starting)
+        .disabled(requestingMic)
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: phase) { _, phase in
             if phase == .background && visit == .opening { visit = .away }
+            if phase == .background && guide.startup == .waitingForPiP { guide.stop() }
             if phase == .active && visit == .away {
                 visit = .idle
                 model.onboarding = .verify
@@ -73,11 +74,41 @@ struct OnboardingView: View {
             if step == .download && ready { model.onboarding = .trial }
         }
         .onDisappear { guide.clear() }
-        .alert("เปิดคู่มือลอยไม่ได้", isPresented: $guide.unavailable) {
-            Button("เปิด \(language.settings)") { visit = .opening; GuidePlayer.openSettings() }
-            Button("ดูขั้นตอนอีกครั้ง", role: .cancel) { visit = .idle }
-        } message: {
-            Text("แตะ \(language.keyboards) แล้วเปิด เว่า และ \(language.access) จากนั้นแตะ \(language.allow)")
+    }
+
+    private func openGuideSettings() {
+        visit = .opening
+        GuidePlayer.openSettings()
+    }
+
+    @ViewBuilder private var settingsButton: some View {
+        if guide.supported {
+            switch guide.startup {
+            case .preparing:
+                ProgressView("กำลังเตรียมวิดีโอ…")
+            case .waitingForPiP, .starting:
+                ProgressView("กำลังเปิดคู่มือลอย…")
+                Text("ถ้ามีหน้าต่างลอยอื่นอยู่ ให้ปิดก่อน หรือเปิดการตั้งค่าโดยไม่ใช้คู่มือลอย")
+                    .font(.ink(14)).foregroundStyle(Palette.secondary)
+            case .failed(let reason):
+                Text(reason).font(.ink(14)).foregroundStyle(Palette.secondary)
+                primary("ลองอีกครั้ง", icon: "pip.enter") {
+                    if guide.ready { guide.start(didStart: openGuideSettings) }
+                    else { Task { await guide.prepare(language) } }
+                }
+            case .idle:
+                primary("เปิด \(language.settings)", icon: "gearshape.fill") {
+                    guide.start(didStart: openGuideSettings)
+                }
+            }
+            if guide.startup != .idle {
+                Button("เปิด \(language.settings) โดยไม่ใช้คู่มือลอย") {
+                    guide.stop()
+                    openGuideSettings()
+                }
+            }
+        } else {
+            primary("เปิด \(language.settings)", icon: "gearshape.fill", action: openGuideSettings)
         }
     }
 
@@ -97,10 +128,7 @@ struct OnboardingView: View {
         Text(guide.supported ? "มีคู่มือลอยให้ดูระหว่างตั้งค่า" : "กลับมาดูวิธีตั้งค่าได้ทุกเมื่อ").font(.hand(21)).foregroundStyle(Palette.live)
         Text("เปิด \(language.access) เพื่อให้คีย์บอร์ดเชื่อมต่อกับเว่าตอนใช้ไมค์ เสียงจะถอดเป็นข้อความบนเครื่องนี้")
             .font(.ink(15)).foregroundStyle(Palette.secondary)
-        primary("เปิด \(language.settings)", icon: "gearshape.fill") {
-            visit = .opening
-            if guide.supported { guide.start() } else { GuidePlayer.openSettings() }
-        }
+        settingsButton
         Button("ตั้งค่าแล้ว ลองสลับคีย์บอร์ด") { model.onboarding = .verify }
         help
     }

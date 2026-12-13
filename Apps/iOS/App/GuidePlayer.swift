@@ -11,69 +11,86 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
     private var controller: AVPictureInPictureController?
     private var movie: URL?
     private var ownsAudio = false
-    private var pending: Task<Void, Never>?
-    @Published private(set) var starting = false
-    @Published var unavailable = false
+    weak var layer: AVPlayerLayer?
+    private var displayObservation: NSKeyValueObservation?
+    private var pending: NSKeyValueObservation?
+    private var didStart: (() -> Void)?
 
-    func attach(_ layer: AVPlayerLayer) {
-        guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
-        controller = AVPictureInPictureController(playerLayer: layer)
-        controller?.delegate = self
-        controller?.requiresLinearPlayback = true
+    enum Startup: Equatable {
+        case preparing, idle, waitingForPiP, starting, failed(String)
     }
+    @Published private(set) var startup: Startup = .preparing
 
     func prepare(_ language: GuideLanguage) async {
         clear()
+        startup = .preparing
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
         do {
             try await Self.writeGuide(language, to: url)
             try Task.checkCancellation()
             movie = url
             loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
-            ready = true
-            player.isMuted = true
             player.play()
+            guard let layer else { throw CocoaError(.featureUnsupported) }
+            displayObservation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+                Task { @MainActor in
+                    guard let self, self.movie == url, layer.isReadyForDisplay else { return }
+                    self.displayObservation = nil
+                    self.ready = true
+                    self.startup = .idle
+                }
+            }
         } catch {
             try? FileManager.default.removeItem(at: url)
+            if !Task.isCancelled { fail("เตรียมวิดีโอไม่ได้", error) }
         }
     }
 
-    func start() {
-        guard !starting else { return }
-        guard let controller, loop != nil else { unavailable = true; return }
+    func start(didStart: @escaping () -> Void) {
+        guard ready, controller == nil, let layer else { return }
         do {
             let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
+            try audio.setCategory(.playback, mode: .moviePlayback)
             try audio.setActive(true)
             ownsAudio = true
-        } catch { unavailable = true; return }
-        starting = true
+        } catch {
+            fail("เปิดระบบเสียงสำหรับวิดีโอไม่ได้", error)
+            return
+        }
+        guard let controller = AVPictureInPictureController(playerLayer: layer) else {
+            fail("iOS ยังเปิดหน้าต่างลอยไม่ได้")
+            return
+        }
+        self.controller = controller
+        controller.delegate = self
+        controller.requiresLinearPlayback = true
+        self.didStart = didStart
+        startup = .waitingForPiP
         player.play()
-        pending = Task {
-            for _ in 0..<15 {
-                if Task.isCancelled { return }
-                if controller.isPictureInPicturePossible {
-                    controller.startPictureInPicture()
-                    try? await Task.sleep(for: .seconds(3))
-                    break
-                }
-                try? await Task.sleep(for: .milliseconds(100))
+        pending = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
+            Task { @MainActor in
+                guard let self, self.controller === controller, self.startup == .waitingForPiP,
+                      controller.isPictureInPicturePossible else { return }
+                self.pending = nil
+                self.startup = .starting
+                controller.startPictureInPicture()
             }
-            if !Task.isCancelled { failed() }
         }
     }
 
-    private func failed() {
-        guard starting else { return }
+    private func fail(_ message: String, _ error: Error? = nil) {
         stop()
-        unavailable = true
+        let detail = error.map { " (\(($0 as NSError).domain) \(($0 as NSError).code))" } ?? ""
+        startup = .failed(message + detail)
     }
 
-    private func stop() {
-        pending?.cancel()
+    func stop() {
         pending = nil
-        starting = false
+        didStart = nil
+        controller?.delegate = nil
         controller?.stopPictureInPicture()
+        controller = nil
+        startup = .idle
         player.pause()
         if ownsAudio {
             ownsAudio = false
@@ -86,6 +103,7 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
 
     func clear() {
         stop()
+        displayObservation = nil
         ready = false
         loop?.disableLooping()
         loop = nil
@@ -95,16 +113,16 @@ final class GuidePlayer: NSObject, ObservableObject, @preconcurrency AVPictureIn
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
-        guard controller === self.controller, starting else { controller.stopPictureInPicture(); return }
-        pending?.cancel()
+        guard controller === self.controller, let didStart else { controller.stopPictureInPicture(); return }
         pending = nil
-        starting = false
-        Self.openSettings()
+        self.didStart = nil
+        startup = .idle
+        didStart()
     }
 
     func pictureInPictureController(_ controller: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: Error) {
-        if controller === self.controller { failed() }
+        if controller === self.controller { fail("iOS เปิดหน้าต่างลอยไม่ได้", error) }
     }
 
     static func openSettings() {
@@ -165,7 +183,7 @@ struct GuideVideo: UIViewRepresentable {
         let view = VideoView()
         if let layer = view.layer as? AVPlayerLayer {
             layer.player = guide.player
-            guide.attach(layer)
+            guide.layer = layer
         }
         return view
     }
