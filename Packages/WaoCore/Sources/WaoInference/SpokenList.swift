@@ -33,8 +33,9 @@ enum SpokenList {
         + #"สเต็ป|มติ|เป้าหมาย|ตัว(?=ที่|แรก)|เบอร์(?=หนึ่ง|สอง|สาม|สี่))\s*(?:ที่\s*)?("#
         + numberPattern + #"|แรกสุด|แรก|หนึง|นึง|นึ่ง|สุดท้าย|ถัดมา|ต่อมา|ต่อไป|ถัดไป)"#
         + #"|(อีกข้อ|ถัดมา|ถัดไป|ต่อมา|สุดท้าย|แรกสุด)"#
-        + #"|((?:ขีดกลาง|ขีด(?!จำกัด|ความสามารถ|เส้น|ฆ่า|แบต|ละ|เขียน|ข่วน|ผิด|ถูก|ใหม่|ออก|ทับ|ใต้|บน|ลง|ช่อง|ทิ้ง)|หัวข้อย่อย|บุลเล็ต|บูลเล็ต|บูลเลต|"#
-        + #"บุญเล็[ตด]|บุลเลต|บูลเล็ท|ดอกจันทร์|ดอกจัน|เครื่องหมายลบ|แดช(?!บอร์ด)|dash(?![A-Za-z])|"#
+        + #"|((?:ขีดกลาง|ขีด(?!จำกัด|ความสามารถ|เส้น|ฆ่า|แบต|ละ|เขียน|ข่วน|ผิด|ถูก|ใหม่|ออก|ทับ|ใต้|บน|ลง|ช่อง|ทิ้ง)|หัวข้อย่อย|"#
+        + #"บ[ุู](?:[ลนญร]?เล็(?:[ตดท]|(?=[เแโใไ]))|ลเล[ตท])|(?<!รัฐ|พยา|อภิ|เทศ)บ(?:[ัะา]?[ลร]|รร)ลิ(?![่้๊๋]|สติก)|"#
+        + #"ดอกจันทร์(?!กะพ้อ)|ดอกจัน(?!ทร์)|เครื่องหมายลบ|แด[ชสซ](?!บอ[รดท]|แคม|ก์)|dash(?![A-Za-z])|"#
         + #"bullet(?![A-Za-z]))(?:แรก|ต่อไป|ถัดไป|สุดท้าย)?)"#
         + "|(" + numberPattern + "|นึ่ง|หนึง|นึง|ส่อง|ส้อง)", options: [.caseInsensitive])
     private static let unit = try! NSRegularExpression(pattern:
@@ -96,6 +97,7 @@ enum SpokenList {
             let token = text[range]
             let prefix = text[..<range.lowerBound].suffix(12).trimmingCharacters(in: .whitespaces)
             let following = text[range.upperBound...].prefix(18).trimmingCharacters(in: .whitespaces)
+            if token.hasPrefix("เบอร์"), result.contains(where: { $0.ordinal == .bullet }) { continue }
             if !bare, case .number = ordinal, following.hasPrefix("สิบ") || following.hasPrefix("ร้อย") { return [] }
             if ["สุดท้าย", "ถัดไป"].contains(token), period.contains(where: prefix.hasSuffix) { continue }
             if m.range(at: 2).location != NSNotFound, token != "อีกข้อ", token != "แรกสุด",
@@ -195,12 +197,53 @@ enum SpokenList {
         return series
     }
 
+    private static let bulletPoint = try! NSRegularExpression(pattern:
+        #"^\s*(?:พอยต์|พอยท์|พอยน์|พอย|พ้น|point(?![A-Za-z]))(?:แรก|ต่อไป|ถัดไป|สุดท้าย)?"#, options: [.caseInsensitive])
+    private static let closedCue = try! NSRegularExpression(pattern: "^ก(?:[เแโใไ]|[ขคงจชซดทนปผฝพฟมยหฮ][ะ-ฺ็-์])")
+    private static let shortCue = try! NSRegularExpression(pattern: "บลิก(?!ไนต์)")
+
+    private static func completeBullets(_ cues: [Marker], in text: String) -> [Marker] {
+        let kinds = Set(cues.map { cue -> Unicode.Scalar? in
+            switch text[cue.range].lowercased().unicodeScalars.first {
+            case "b": return "บ"
+            case "d": return "แ"
+            case let first: return first
+            }
+        })
+        guard kinds.count == 1 else { return [] }
+        guard kinds == ["บ"] else { return cues }
+        let rests = cues.map { String(text[$0.range.upperBound...].prefix(24)) }
+        let points = rests.map { rest in
+            bulletPoint.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest))
+                .flatMap { Range($0.range, in: rest) }.map { rest[$0].unicodeScalars.count }
+        }
+        let closed = cues.allSatisfy { text[$0.range].hasSuffix("ลิ") } && rests.allSatisfy { $0.hasPrefix("ก") }
+            && rests.contains(where: closedCue.matches)
+        guard closed || points.allSatisfy({ $0 != nil }) else { return cues }
+        var result = zip(cues, points).map { cue, point in
+            let end = text.unicodeScalars.index(cue.range.upperBound, offsetBy: closed ? 1 : point ?? 0)
+            return Marker(range: cue.range.lowerBound..<end, ordinal: .bullet, bare: false)
+        }
+        if closed {
+            result += shortCue.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+                Range(match.range, in: text).map { Marker(range: $0, ordinal: .bullet, bare: false) }
+            }
+            result.sort { $0.range.lowerBound < $1.range.lowerBound }
+            for (a, b) in zip(result, result.dropFirst()) where a.range.upperBound >= b.range.lowerBound {
+                return []
+            }
+        }
+        return result
+    }
+
     private static func sequence(_ text: String) -> [Marker] {
         let found = markers(text)
         var explicit = found.filter { !$0.bare }
         let bullets = explicit.filter { $0.ordinal == .bullet }
         if bullets.count >= 2 {
-            return bullets.count == explicit.count ? bullets : []
+            let cues = completeBullets(bullets, in: text)
+            let mention = cues.count >= 3 && explicit.count == bullets.count + 1 && explicit.first?.ordinal == .bullet
+            return bullets.count == explicit.count || mention ? cues : []
         }
         guard let opening = explicit.first else {
             let series = bareSeries(found, in: text)
@@ -296,6 +339,9 @@ enum SpokenList {
         + #"พรุ่งนี้)|ถ้า(?:มี|ติด|สงสัย|ยังไม่ได้|"#
         + #"ใคร)|ใคร(?:มี|ติด|สงสัย)|รบกวน|ช่วยโหวต|สนใจ(?:ติดต่อ|ทัก)|เริ่มได้เลย|เสร็จแล้ว|มีผลตั้งแต่|เผื่อเวลา|ลองทำดู)"#)
 
+    private static let identifier = try! NSRegularExpression(pattern:
+        "(?:พระราม|ชั้น|ห้อง|ซอย|เบอร์|หมายเลข|วันที่|เฟส|รุ่น|บทที่|โต๊ะ|อาคาร|ประตู)\\s*(?:" + numberPattern + ")$")
+
     private static func splitClosing(_ body: String) -> (String, String?) {
         let range = NSRange(body.startIndex..., in: body)
         for match in closing.matches(in: body, range: range) {
@@ -330,6 +376,7 @@ enum SpokenList {
         if bullet, text[first.range] == "ขีด", items.count == 2, !intro.isEmpty && !introduction.matches(intro) {
             return nil
         }
+        if bullet, ["ใส่", "เติม", "พิมพ์", "เครื่องหมาย", "สัญลักษณ์", "คำว่า"].contains(where: intro.hasSuffix) { return nil }
         var bodies: [String] = []
         for (i, item) in items.enumerated() {
             let stop = i + 1 < items.count ? items[i + 1].range.lowerBound : text.endIndex
@@ -358,8 +405,8 @@ enum SpokenList {
         if bodies.filter({ $0.contains("คะแนน") }).count >= 2 { return nil }
         if bodies.allSatisfy({ ["ถูก", "ผิด", "ตอบ", "ข้าม", "ได้คะแนน"].contains(where: $0.hasPrefix) }) { return nil }
         if bullet && items.contains(where: {
-            let left = text[..<$0.range.lowerBound].suffix(16).trimmingCharacters(in: .whitespaces)
-            return text[$0.range] == "ขีด" && (left.last?.isNumber == true || (numbers + ["ครึ่ง", "ไม้"]).contains(where: left.hasSuffix))
+            let left = text[..<$0.range.lowerBound].suffix(24).trimmingCharacters(in: .whitespaces)
+            return text[$0.range] == "ขีด" && !identifier.matches(left) && (left.last?.isNumber == true || (numbers + ["ครึ่ง", "ไม้"]).contains(where: left.hasSuffix))
         }) { return nil }
         let linked = bodies.contains { afterMarker.matches($0) } || bodies.dropLast().contains { body in
             if body.hasSuffix("ของ") && command.matches(body) { return false }

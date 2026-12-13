@@ -59,6 +59,19 @@ final class SpokenListTests: XCTestCase {
         }
     }
 
+    func testRepeatedBulletCues() {
+        XCTAssertEqual(SpokenList.format("บูลเล็ดปิดหน้าต่างบุญเล็ดล็อกประตู"), "• ปิดหน้าต่าง\n• ล็อกประตู")
+        XCTAssertEqual(SpokenList.format("บุลเล็ตพอยต์ซื้อนมบุลเล็ตพอยต์จ่ายค่าไฟ"), "• ซื้อนม\n• จ่ายค่าไฟ")
+        XCTAssertEqual(SpokenList.format("บูลเล็ดกรอกชื่อบุญเล็ดกรอกอีเมล"), "• กรอกชื่อ\n• กรอกอีเมล")
+        for input in [
+            "แดชบอร์ดของเก่ากับแดสบอร์ดของใหม่", "ใส่ขีดคั่นกลางแล้วใส่ขีดอีกที",
+            "ดอกจันทร์กะพ้อหน้าบ้านกับดอกจันทร์กะพ้อหน้าวัด", "ระบบลิฟต์เก่ากับระบบลิฟต์ใหม่",
+            "ขีดหมูขีดปลาแดชเครื่องดื่ม"
+        ] {
+            XCTAssertEqual(SpokenList.format(input), input)
+        }
+    }
+
     func testClosingQuestionsAndEmbeddedRequests() {
         for remark in ["ติดตรงไหนโทรมาได้เลย", "ครบหรือยังครับ", "ที่เหลือไว้พรุ่งนี้"] {
             XCTAssertEqual(SpokenList.format("ข้อแรกนัดทีมข้อสองส่งไฟล์" + remark),
