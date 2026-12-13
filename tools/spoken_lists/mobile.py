@@ -16,6 +16,7 @@ from generate import rows
 
 SWIFT = HERE.parents[1] / "Packages/WaoCore/Sources/WaoInference"
 WORK = OUT / "mobile"
+REGRESSION = ("positive", "negative", "mixed", "blind-positive", "blind-negative", "fresh", "audit")
 
 
 def compile_detector():
@@ -73,6 +74,34 @@ def measure(cases, results, path=None):
     summary["processed"] = len(records)
     summary["errors"] = sum(summary[k] for k in ("false", "wrong", "miss", "lost"))
     return summary
+
+
+def qualification():
+    source = read_cases("qualification")
+    cases = read_cases("poopey-qualification")
+    if len(cases) != 180 or len(source) != len(cases):
+        raise ValueError("Expected 100 lists and 80 non-lists")
+    previous = read_cases(*REGRESSION) + read_cases(*("poopey-" + n for n in REGRESSION))
+    seen = {text.replace(" ", "") for _, text, _ in previous}
+    for i, ((group, raw, gold), (asr_group, text, _)) in enumerate(zip(source, cases, strict=True)):
+        expected = "numbered" if i < 80 else "bullet" if i < 100 else "hard"
+        if group != expected or (raw != gold) != (i < 100):
+            raise ValueError(f"Unexpected source label at row {i + 1}")
+        if asr_group != group and not (i < 100 and asr_group == "unscorable"):
+            raise ValueError(f"Unexpected ASR label at row {i + 1}")
+        if raw.replace(" ", "") in seen or text.replace(" ", "") in seen:
+            raise ValueError(f"Overlap with an earlier evaluation at row {i + 1}")
+    return cases
+
+
+def report(name, cases, outputs):
+    counts = measure(cases, outputs, WORK / f"{name}.jsonl")
+    total = sum(counts[k] for k in ("exact", "miss", "wrong", "lost"))
+    negatives = counts["false"] + counts["unchanged"]
+    print(name, counts)
+    if total:
+        print(f"Exact lists {counts['exact']}/{total} ({counts['exact'] / total:.1%}), "
+              f"false edits {counts['false']}/{negatives}")
 
 
 def dataset(binary, split, seed, blocked):
@@ -148,7 +177,7 @@ def main():
     parser.add_argument("--train", type=int, choices=range(1, 6))
     parser.add_argument("--export", action="store_true")
     evaluation = parser.add_mutually_exclusive_group()
-    for name in ("blind", "fresh", "audit"):
+    for name in ("blind", "fresh", "audit", "regression", "qualification"):
         evaluation.add_argument("--" + name, action="store_const", const=name, dest="dataset")
     parser.add_argument("--compare", action="store_true", help="Compare proposals and five saved experiment.py fits")
     args = parser.parse_args()
@@ -160,12 +189,16 @@ def main():
              "written": read_cases("positive", "negative", "mixed")}
     if args.dataset == "blind":
         tests = {"blind": read_cases("poopey-blind-positive", "poopey-blind-negative")}
+    elif args.dataset == "regression":
+        tests = {"regression": read_cases(*("poopey-" + n for n in REGRESSION))}
+    elif args.dataset == "qualification":
+        tests = {"qualification": qualification()}
     elif args.dataset:
         tests = {args.dataset: read_cases("poopey-" + args.dataset)}
     binary = compile_detector()
     if args.train:
         held_out = read_cases("blind-positive", "blind-negative") + read_cases("poopey-blind-positive", "poopey-blind-negative")
-        for name in ("fresh", "audit"):
+        for name in ("fresh", "audit", "qualification"):
             held_out += read_cases(name) + read_cases("poopey-" + name)
         blocked = {t.replace(" ", "") for group in [*tests.values(), held_out] for _, t, _ in group}
         trials, validations = [], []
@@ -187,8 +220,12 @@ def main():
     for name, cases in tests.items():
         results = run(binary, [t for _, t, _ in cases])
         outputs = [p["text"] for p in results]
-        print(name, measure(cases, outputs, WORK / f"{name}.jsonl"))
-        if args.dataset:
+        report(name, cases, outputs)
+        if args.dataset == "qualification":
+            for start, label in enumerate(("bare last", "bare middle", "bare after first", "explicit", "bullets")):
+                part = slice(20 * start, 20 * (start + 1))
+                print(label, measure(cases[part], outputs[part]))
+        elif args.dataset in ("blind", "fresh", "audit"):
             mixed = slice(40, 60) if args.dataset == "blind" else slice(0, 36)
             print("mixed subset", measure(cases[mixed], outputs[mixed]))
         if args.compare:

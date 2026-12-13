@@ -31,7 +31,7 @@ def prompts(kinds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    for key in ("mixed", "blind", "fresh", "audit"):
+    for key in ("mixed", "blind", "fresh", "audit", "qualification"):
         mode.add_argument("--" + key, dest="dataset", action="store_const", const=key)
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -41,6 +41,7 @@ if __name__ == "__main__":
         "mixed": ("mixed",),
         "fresh": ("fresh",),
         "audit": ("audit",),
+        "qualification": ("qualification",),
     }[args.dataset]
     with ThreadPoolExecutor(max_workers=3) as pool:
         files = list(pool.map(synthesize, prompts(kinds)))
