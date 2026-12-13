@@ -2,7 +2,7 @@ import Foundation
 import WaoCore
 
 public struct Transcription: Equatable, Sendable {
-    public let text: String
+    public private(set) var text: String
     public let tokens: [Int]
     public let audioSeconds: Double
     public let featureSeconds: Double
@@ -10,6 +10,10 @@ public struct Transcription: Equatable, Sendable {
     public let decoderSeconds: Double
     /// The vocabulary words the recognizer wrote in on purpose, where it knows.
     public var keywords: [String] = []
+
+    public mutating func formatSpokenLists() {
+        text = SpokenList.format(text)
+    }
 
     public var totalSeconds: Double { featureSeconds + encoderSeconds + decoderSeconds }
 }

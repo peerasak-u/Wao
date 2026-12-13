@@ -30,15 +30,21 @@ def prompts(kinds):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mixed", action="store_true", help="Only the mixed-number challenge")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--mixed", action="store_true", help="Only the mixed-number challenge")
+    mode.add_argument("--blind", action="store_true", help="Independent evaluation prompts")
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     kinds = ("mixed",) if args.mixed else ("positive", "negative")
+    if args.blind:
+        kinds = ("blind-positive", "blind-negative")
     with ThreadPoolExecutor(max_workers=3) as pool:
         files = list(pool.map(synthesize, prompts(kinds)))
     result = subprocess.run([CLI, "--engine", "poopey", *files], cwd=ROOT, text=True, capture_output=True, check=True)
     rows = [json.loads(line) for line in result.stdout.splitlines()]
     output = "poopey-mixed.tsv" if args.mixed else "poopey-all.tsv"
+    if args.blind:
+        output = "poopey-blind.tsv"
     with (CACHE / output).open("w") as out:
         for wav, row in zip(files, rows, strict=True):
             if Path(row["file"]) != wav or not row["text"].strip():

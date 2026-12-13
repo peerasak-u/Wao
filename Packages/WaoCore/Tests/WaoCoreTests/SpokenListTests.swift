@@ -1,0 +1,79 @@
+@testable import WaoInference
+import XCTest
+
+final class SpokenListTests: XCTestCase {
+    func testMixedMarkersWithAndWithoutSpaces() {
+        let cases = [
+            ("ข้อ 1 ซื้อไข่ ข้อ 2 ซื้อนม 3 ซื้อข้าว", "1. ซื้อไข่\n2. ซื้อนม\n3. ซื้อข้าว"),
+            ("ข้อหนึ่งส่งรายงานสองจองห้องข้อสามยืนยันเวลา", "1. ส่งรายงาน\n2. จองห้อง\n3. ยืนยันเวลา"),
+            ("ข้อแรกโทรหาลูกค้าสองส่งไฟล์ข้อสุดท้ายเก็บของ", "1. โทรหาลูกค้า\n2. ส่งไฟล์\n3. เก็บของ"),
+            ("ข้อแรกเปิดแอปข้อสุดท้ายกดบันทึก", "1. เปิดแอป\n2. กดบันทึก"),
+            ("ข้อแรกเก็บห้องสองซักผ้าสามรีดผ้า", "1. เก็บห้อง\n2. ซักผ้า\n3. รีดผ้า"),
+            ("ข้อ ๑ ซื้อไข่ ข้อ ๒ ซื้อนม ๓ ซื้อข้าว", "1. ซื้อไข่\n2. ซื้อนม\n3. ซื้อข้าว")
+        ]
+        for (input, output) in cases {
+            XCTAssertEqual(SpokenList.format(input), output, input)
+            XCTAssertEqual(SpokenList.format(output), output)
+        }
+    }
+
+    func testIntroClosingAndBullets() {
+        XCTAssertEqual(SpokenList.format("มีสามข้อข้อแรกเปิดแอปข้อถัดไปเลือกไฟล์ข้อสุดท้ายกดส่งข้อความขอบคุณครับ"),
+                       "มีสามข้อ\n1. เปิดแอป\n2. เลือกไฟล์\n3. กดส่งข้อความ\nขอบคุณครับ")
+        XCTAssertEqual(SpokenList.format("มีดังนี้ขีดกาแฟขีดนมขีดน้ำตาล"), "มีดังนี้\n• กาแฟ\n• นม\n• น้ำตาล")
+        XCTAssertEqual(SpokenList.format("ข้อแรกคือซื้อไข่ข้อสองซื้อนมแล้วก็ข้อสุดท้ายซื้อขนมปัง"),
+                       "1. ซื้อไข่\n2. ซื้อนม\n3. ซื้อขนมปัง")
+    }
+
+    func testKeepAmountsAndCompleteThaiCharacters() {
+        for body in ["ซื้อไข่สามโหล", "จ่ายสามร้อยบาท", "โทรหาแม่สามีตอนเย็น", "โทรหาลูกค้าสามารถโทรได้เลย"] {
+            let input = "ข้อแรกส่งรายงานข้อสอง" + body
+            XCTAssertEqual(SpokenList.format(input), "1. ส่งรายงาน\n2. " + body)
+        }
+        XCTAssertEqual(SpokenList.format("ข้อแรกซื้อไข่สองฟองข้อสุดท้ายจ่ายเงิน"), "1. ซื้อไข่สองฟอง\n2. จ่ายเงิน")
+    }
+
+    func testLeaveReferencesAndUnclearBoundariesAlone() {
+        for input in [
+            "  อ่านข้อแรกกับข้อสุดท้ายอีกที  ", "ข้อหนึ่งถูกข้อสองผิดข้อสามถูก", "ข้อแรกซื้อไข่ข้อสามซื้อนม",
+            "ข้อสองสามารถทำได้สามครั้ง", "ข้อแรกไปตลาดข้อสอง", "ซื้อของมีดังนี้นมไข่ขนมปัง",
+            "หมูสองขีดกุ้งสามขีดเท่าไหร่", "เหนือขีดจำกัดของเครื่องไปแล้วขีดแบตก็เหลือน้อย",
+            "ข้อแรกซื้อไข่\nข้อสองซื้อนม", String(repeating: "ท", count: 4_001) + "ข้อแรกซื้อไข่ข้อสองซื้อนม"
+        ] {
+            XCTAssertEqual(Array(SpokenList.format(input).utf8), Array(input.utf8), input)
+        }
+    }
+
+    func testNumbersAndAdjectivesInsideItems() {
+        for body in ["สรุปสามโครงการให้หัวหน้า", "อัปโหลด 3 ไฟล์", "ซื้อชาสามครับ", "ส่งไฟล์สุดท้ายให้ลูกค้า",
+                     "ส่งข้อความขอบคุณครับให้ลูกค้า", "ซื้อดอกไม้สามดอก", "ทำภาพสามมิติ", "ส่งไปสามสาขา"] {
+            let input = "ข้อแรกตรวจงานข้อสอง" + body
+            let output = SpokenList.format(input)
+            XCTAssertTrue(output == input || output == "1. ตรวจงาน\n2. " + body, output)
+        }
+        let flowers = "ข้อแรกซื้อดอกไม้สองดอกข้อสุดท้ายส่งพัสดุ"
+        XCTAssertEqual(SpokenList.format(flowers), "1. ซื้อดอกไม้สองดอก\n2. ส่งพัสดุ")
+    }
+
+    func testRejectCompoundWordsAndUnsupportedOrdinals() {
+        for input in [
+            "ข้อแรกเลี้ยวขวาที่แยกถัดไปแล้วจอดรถ", "เปิดแดชบอร์ดดูยอดขายแล้วแชร์แดชบอร์ดให้ทีมดูด้วย",
+            "หมูขีดละสามสิบบาทกุ้งขีดละห้าสิบบาท", "ไม้ขีดไฟกับไม้ขีดกล่องนี้",
+            "ขีดเขียนกำแพงแล้วขีดข่วนโต๊ะ", "ข้อแรกเปิดไฟข้อสองปิดประตูข้อสามสิบตรวจงาน",
+            (1...12).map { "ข้อ \($0) ซื้อของ" }.joined(separator: " ")
+        ] {
+            XCTAssertEqual(SpokenList.format(input), input)
+        }
+    }
+
+    func testFormattingPreservesRecognizerMetadata() {
+        var result = Transcription(text: "ข้อแรกเปิดแอปข้อสุดท้ายกดบันทึก", tokens: [4, 2], audioSeconds: 5,
+                                   featureSeconds: 0.1, encoderSeconds: 0.3, decoderSeconds: 0.2, keywords: ["แอป"])
+        result.formatSpokenLists()
+        XCTAssertEqual(result.text, "1. เปิดแอป\n2. กดบันทึก")
+        XCTAssertEqual(result.tokens, [4, 2])
+        XCTAssertEqual(result.keywords, ["แอป"])
+        XCTAssertEqual(result.audioSeconds, 5)
+        XCTAssertEqual(result.totalSeconds, 0.6, accuracy: 1e-6)
+    }
+}

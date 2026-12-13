@@ -51,6 +51,7 @@ The keyboard is UI only. The Wao app records and transcribes, and hands the text
 | | Feature |
 | :-: | --- |
 | ✓ | **One tap to talk, one tap back.** Tap the mic, speak, and tap ✓. The keyboard returns to typing at once and inserts the text when it is ready. |
+| 📝 | **Spoken lists (experimental).** With Poopey selected, enable จัดรายการจากเสียงพูด in Settings. Say ข้อแรก ซื้อไข่ ข้อสอง ซื้อนม or say ขีด before each bullet. The app formats the final transcript on the device. [How it works](tools/spoken_lists/README.md) |
 | ⌨️ | **Thai Kedmanee.** The key layout and fonts match Apple's own keyboard. English words come from dictation, or from the system keyboard through the globe. |
 | 😀 | **Emoji.** The emoji key opens a panel like iOS's: categories, frequently used, skin tones and search in Thai. |
 | 🎯 | **Tap decoding.** A near miss types the key you meant. Fast typing leans more on context. Slow, careful taps count where they land. |

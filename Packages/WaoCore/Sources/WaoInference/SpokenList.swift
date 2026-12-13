@@ -1,0 +1,252 @@
+import Foundation
+
+enum SpokenList {
+    struct Proposal: Encodable {
+        let text: String
+        let features: [Double]
+    }
+
+    static func format(_ text: String) -> String {
+        guard let proposal = propose(text) else { return text }
+        let weights = SpokenListModel.coefficients
+        guard weights.count == proposal.features.count else { return text }
+        let score = zip(weights, proposal.features).reduce(SpokenListModel.intercept) { $0 + $1.0 * $1.1 }
+        return score >= 0 ? proposal.text : text
+    }
+
+    private enum Ordinal: Equatable {
+        case number(Int), next, last, bullet
+    }
+
+    private struct Marker {
+        let range: Range<String.Index>
+        let ordinal: Ordinal
+        let bare: Bool
+    }
+
+    private static let numbers = ["หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า", "สิบ"]
+    private static let numberPattern = numbers.joined(separator: "|") + "|[0-9๐-๙]+"
+    private static let marker = try! NSRegularExpression(pattern:
+        #"(?:หัวข้อ|ข้อ|ประการ|อย่าง|ขั้นตอน|ขั้น|เรื่อง|ประเด็น|รายการ|อันดับ|ลำดับ|อัน|เหตุผล|จุด|คำถาม|วิธี|"#
+        + #"สเต็ป|มติ|เป้าหมาย|นัด(?=ที่|แรก)|ตัว(?=ที่|แรก)|เบอร์(?=หนึ่ง|สอง|สาม|สี่))\s*(?:ที่\s*)?("#
+        + numberPattern + #"|แรกสุด|แรก|หนึง|นึง|นึ่ง|สุดท้าย|ถัดมา|ต่อมา|ต่อไป|ถัดไป)"#
+        + #"|(อีกข้อ|ถัดมา|ถัดไป|ต่อมา|สุดท้าย|แรกสุด)"#
+        + #"|((?:ขีดกลาง|ขีด(?!จำกัด|ความสามารถ|เส้น|ฆ่า|แบต|ละ|เขียน|ข่วน)|หัวข้อย่อย|บุลเล็ต|บูลเล็ต|บูลเลต|บุญเล็[ตด]|ดอกจันทร์|ดอกจัน|เครื่องหมายลบ|แดช(?!บอร์ด)|dash(?![A-Za-z])|bullet(?![A-Za-z]))(?:แรก|ต่อไป|ถัดไป|สุดท้าย)?)"#
+        + "|(" + numberPattern + ")", options: [.caseInsensitive])
+    private static let unit = try! NSRegularExpression(pattern:
+        #"^(?:สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน|บาท|สตางค์|เปอร์เซ็นต์|โมง|ทุ่ม|นาฬิกา|เดือน|นาที|ชั่วโมง|วินาที|วัน|คืน|"#
+        + #"ปี|สัปดาห์|อาทิตย์|ครั้ง|รอบ|คะแนน|จุด|ฟอง|แผง|ขวด|คน|ใบ|เล่ม|แผ่น|แก้ว|กล่อง|ถุง|ชุด|ชิ้?น|จาน|ชาม|"#
+        + #"โหล|ลัง|ห่อ|กระป๋อง|กรัม|กิโลกรัม|ท่าน|ฝ่าย|ส่วน|เท่า|ดวง|เม็ด|แถว|คัน|ก้อน|ห้อง|กลุ่ม|คิว|มื้อ|คำ|"#
+        + #"บรรทัด|หน้า|อัน|ตัว|เครื่อง|กิโล|โล(?!ด)|เมตร|ลิตร|คู่|แพ็ก|แพ็ค|ไฟล์|ลูก|โครงการ|มิติ|แยก|ดอก|หวี|"#
+        + #"สาขา|ราย|ครับ|ค่ะ|แห่ง|รายการ|ข้อ|ที่นั่ง|%|[.,:/-]\d)"#)
+    private static let valuePrefix = try! NSRegularExpression(pattern:
+        #"(?:ที่|ลำดับ|หมายเลข|เบอร์|เวลา|บ่าย|ตี|ทุ่ม|เที่ยง|อีก|ถึง|ละ|ชั้น|ห้อง|ซอย|สิบ|(?<!เรียบ)ร้อย|พัน|"#
+        + #"หมื่น|แสน|ล้าน|จุด|วันที่|จำนวน|บท|เวอร์ชัน|รุ่น|จาก|\d[.,:/-])$"#)
+
+    private static func number(_ word: String) -> Int? {
+        if let i = numbers.firstIndex(of: word) { return i + 1 }
+        if ["แรก", "แรกสุด", "นึง", "หนึง", "นึ่ง"].contains(word) { return 1 }
+        if word.count == 1 { return word.first?.wholeNumberValue }
+        return word == "10" || word == "๑๐" ? 10 : nil
+    }
+
+    private static func markers(_ text: String) -> [Marker] {
+        let matches = marker.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard matches.count <= 80 else { return [] }
+        var result: [Marker] = []
+        for m in matches {
+            guard let range = Range(m.range, in: text),
+                  range.lowerBound.samePosition(in: text) != nil,
+                  range.upperBound.samePosition(in: text) != nil else { continue }
+            let bare = m.range(at: 4).location != NSNotFound
+            let ordinal: Ordinal
+            if m.range(at: 3).location != NSNotFound {
+                ordinal = .bullet
+            } else {
+                let word = String(text[Range(m.range(at: 1), in: text) ?? range])
+                if let n = number(word) {
+                    ordinal = .number(n)
+                } else if word == "สุดท้าย" {
+                    ordinal = .last
+                } else if ["อีกข้อ", "ต่อไป", "ถัดไป", "ต่อมา", "ถัดมา"].contains(word) {
+                    ordinal = .next
+                } else {
+                    if !bare { return [] }
+                    continue
+                }
+            }
+            let token = text[range]
+            let prefix = text[..<range.lowerBound].suffix(12).trimmingCharacters(in: .whitespaces)
+            let following = text[range.upperBound...].prefix(18).trimmingCharacters(in: .whitespaces)
+            if !bare, case .number = ordinal, following.hasPrefix("สิบ") || following.hasPrefix("ร้อย") { return [] }
+            if m.range(at: 2).location != NSNotFound, token != "อีกข้อ", token != "แรกสุด",
+               !command.matches(following) || following.hasPrefix("ให้") { return [] }
+            let counted = token.hasPrefix("อย่าง") || (token.hasPrefix("ข้อ") && result.allSatisfy(\.bare))
+            if counted, case .number = ordinal,
+               prefix.last?.isNumber == true || numbers.contains(where: prefix.hasSuffix),
+               let numeral = Range(m.range(at: 1), in: text),
+               numbers.contains(String(text[numeral])) || text[numeral].first?.isNumber == true {
+                result.append(Marker(range: numeral, ordinal: ordinal, bare: true))
+                continue
+            }
+            if token.hasPrefix("เบอร์") && !text.hasPrefix("เบอร์หนึ่ง") { continue }
+            if token == "สุดท้าย", ["หน้า", "วัน", "ครั้ง", "รอบ", "คน", "เดือน", "ปี", "บรรทัด"].contains(where: prefix.hasSuffix) { continue }
+            if token.hasPrefix("ข้อ"), ["ใน", "ตาม", "อ้างถึง", "เหมือน", "กติกา"].contains(where: prefix.hasSuffix) { continue }
+            result.append(Marker(range: range, ordinal: ordinal, bare: bare))
+        }
+        return result
+    }
+
+    private static func usableNumber(_ m: Marker, in text: String, bounded: Bool = false) -> Bool {
+        let left = String(text[..<m.range.lowerBound].suffix(16)).trimmingCharacters(in: .whitespaces)
+        let right = String(text[m.range.upperBound...].prefix(16)).trimmingCharacters(in: .whitespaces)
+        if text[m.range] == "สาม", ["ารถ", "เหลี่ยม", "ย่าน"].contains(where: right.hasPrefix) { return false }
+        guard !unit.matches(right) else { return false }
+        if left.hasSuffix("ห้อง") || left.hasSuffix("หน้า") { return command.matches(right) }
+        return !valuePrefix.matches(left) && (command.matches(right) || (bounded && right.count >= 4))
+    }
+
+    private static func sequence(_ text: String) -> [Marker] {
+        let found = markers(text)
+        let explicit = found.filter { !$0.bare }
+        let bullets = explicit.filter { $0.ordinal == .bullet }
+        if bullets.count >= 2 {
+            return bullets.count == explicit.count ? bullets : []
+        }
+        if explicit.isEmpty {
+            var series: [Marker] = []
+            for m in found where m.ordinal == .number(series.count + 1) && usableNumber(m, in: text) {
+                series.append(m)
+            }
+            guard series.count >= 3 else { return [] }
+            return series
+        }
+        guard explicit.first?.ordinal == .number(1) else { return [] }
+        var chosen: [Marker] = []
+        for (i, item) in explicit.enumerated() {
+            guard item.ordinal != .bullet else { return [] }
+            if case .number(let n) = item.ordinal, n != chosen.count + 1 { return [] }
+            chosen.append(item)
+            if item.ordinal == .last { return i == explicit.count - 1 ? chosen : [] }
+            let next = i + 1 < explicit.count ? explicit[i + 1] : nil
+            let stop = next?.range.lowerBound ?? text.endIndex
+            let limit: Int?
+            if let next, case .number(let n) = next.ordinal { limit = n } else { limit = nil }
+            for candidate in found where candidate.bare && candidate.range.lowerBound >= item.range.upperBound
+                && candidate.range.upperBound <= stop {
+                if let limit, limit <= chosen.count + 1 { break }
+                guard candidate.ordinal == .number(chosen.count + 1),
+                      usableNumber(candidate, in: text, bounded: limit != nil),
+                      let previous = chosen.last,
+                      !text[previous.range.upperBound..<candidate.range.lowerBound].trimmingCharacters(in: .whitespaces).isEmpty,
+                      !text[candidate.range.upperBound..<stop].trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+                chosen.append(candidate)
+            }
+        }
+        return explicit.count >= 2 || chosen.count >= 3 ? chosen : []
+    }
+
+    private static let reference = try! NSRegularExpression(pattern:
+        #"(?:ข้อสอบ|เฉลย|โจทย์|มาตรา|ให้คะแนน|ระหว่างข้อ|ข้อกำหนด|เปรียบเทียบ|เทียบกับ|ได้กี่คะแนน|ต่างกัน|"#
+        + #"ทำไม่ทัน|หรือเปล่า|หมายถึงข้อ|ตามข้อ|ผิดข้อ|อ้างถึง|ข้ามข้อ|ดีกว่า|ง่ายกว่า|ยากกว่า|เหมือนกัน|เขียนว่า|"#
+        + #"สัญญาข้อ|ข้อบังคับ|วรรค|คำตอบ|คำถามข้อ)"#)
+    private static let afterMarker = try! NSRegularExpression(pattern:
+        #"^(?:กับ|และ|หรือ|ถึงข้อ|ของคุณ|ของสัญญา|ในสัญญา|ที่คุณ|ที่ลอง|ที่ให้|ก็ยัง|ต่างกัน|เหมือนกัน|ใช่ไหม|"#
+        + #"ไม่ใช่|ง่ายกว่า|ยากกว่า|เนี่ย|นั้น|นี่|ตอบว่า|ตอบถูก|ตอบผิด)"#)
+    private static let beforeMarker = try! NSRegularExpression(pattern:
+        #"(?:เทียบ|แต่|ส่วน|กับ|หรือ|ถึง|ใน|ของ|กว่า|ตาม|ข้าม|ตอบ|เลือก|ยกเว้น|พอถึง)$"#)
+    private static let command = try! NSRegularExpression(pattern:
+        #"^(?:เราจะ|ให้|ต้อง|ห้าม|อย่า|ช่วย|เปิด|ปิด|กด|เช็ก|เช็ค|ตรวจ|แก้|ส่ง|ทำ|กรอก|เลือก|ตั้ง|จัด|ซื้อ|จ่าย|"#
+        + #"เก็บ|เตรียม|นัด|โทร|จอง|รับ|ไป|กลับ|อ่าน|เขียน|กิน|ล้าง|เปลี่ยน|วาง|ลอง|เพิ่ม|ลด|ลบ|ย้าย|นำ|เอา|ดื่ม|"#
+        + #"เดิน|วิ่ง|เติม|อัป|อัพ|ตัด|ปอก|ใส่|รอ|กวาด|ถู|จด|ทดสอบ|หายใจ|แปรง|พิมพ์|ชำระ|อาบ|ออก|พัก|ซัก|หั่น|"#
+        + #"บันทึก|ชาร์จ|แนบ|แจ้ง|คุย|ติดต่อ|ป้อน|นอน|ปลุก|โอน|ชง|แลก|ยืด|ต่อ|ลง|ยืม|หัน|ท่อง|งด|จ้าง|ดับ|ยก|ขาย|"#
+        + #"ถ่าย|นับ|ยืนยัน|สร้าง|หา|ต้ม|ปั่น|สแกน|ปรับ|สมัคร|สั่ง|ฝึก|ติดตั้ง|แบ่ง|สรุป|ชวน|เคลียร์|แวะ|รีด|ดู|"#
+        + #"ใช้|รักษา|ยื่น|สวม|จับ|วัด|สอน|ขอ|กู้|ประชุม|ปรุง|จบ|สำรอง|คัดลอก|ดาวน์โหลด|อัปโหลด|ติดตาม|สื่อสาร|ชั่ง|ตอบกลับ)"#)
+    private static let introduction = try! NSRegularExpression(pattern:
+        #"(?:ด่วน|ดังนี้|ต่อไปนี้|ตามนี้|มี.{1,5}(?:ข้อ|เรื่อง|อย่าง|ขั้นตอน|ประเด็น)|งาน|เตรียม|วิธี|สรุป|ลิสต์|"#
+        + #"ขั้นตอน|ต้องทำ|ฝาก|รายการ|เป้าหมาย|สิ่งที่|ช่วยจด|เตือน|อยากให้|ทำแบบนี้)"#)
+
+    private static let closing = try! NSRegularExpression(pattern:
+        #"(?:จบแค่นี้|รับทราบแล้ว|มีคำถาม|ถ้ามีอะไร|ที่เหลือเดี๋ยว|ใคร(?:ไม่)?สะดวก|ไม่แน่ใจตรงไหน|โอเคไหม|"#
+        + #"เอาตามนี้|อย่าลืม|ถ้าเป็น|กลับมาจะ|แล้วค่อย|ถ้าลืม|แก้เสร็จ|ขอบคุณ(?:มาก|ครับ|ค่ะ|นะ|ทุก)|ขอบใจ|"#
+        + #"ฝากด้วย|ฝากไว้ด้วย|ทั้งหมดนี้|จบรายการ|แค่นี้|เท่านี้|หมดแล้ว|ครบแล้ว|น่าจะ(?:ครบ|หมด)|ประมาณนี้|"#
+        + #"โอเค(?:นะ|ครบ)|ตามนี้นะ|เจอกัน|เดี๋ยว(?:ผม|ฉัน|เรา|จะ|ไป|ส่ง|พรุ่งนี้)|ถ้า(?:มี|ติด|สงสัย|ยังไม่ได้|"#
+        + #"ใคร)|ใคร(?:มี|ติด|สงสัย)|รบกวน|ช่วยโหวต|สนใจ(?:ติดต่อ|ทัก)|เริ่มได้เลย|เสร็จแล้ว|มีผลตั้งแต่|เผื่อเวลา|ลองทำดู)"#)
+
+    private static func splitClosing(_ body: String) -> (String, String?) {
+        let range = NSRange(body.startIndex..., in: body)
+        for match in closing.matches(in: body, range: range) {
+            guard let index = Range(match.range, in: body)?.lowerBound else { continue }
+            let before = body[..<index].trimmingCharacters(in: .whitespaces)
+            if body[index...].hasPrefix("ขอบคุณ"), ["ข้อความ", "การ์ด", "จดหมาย"].contains(where: before.hasSuffix),
+               body[index...].contains("ให้") { continue }
+            if before.count < 4 || ["และ", "เพื่อ", "ไป", "ส่ง", "กล่าว", "คำ", "เขียน"].contains(where: before.hasSuffix) { continue }
+            return (before, String(body[index...]))
+        }
+        return (body, nil)
+    }
+
+    static func propose(_ text: String) -> Proposal? {
+        guard text.utf8.count <= 12_000, !text.contains(where: \.isNewline) else { return nil }
+        let items = sequence(text)
+        guard (2...10).contains(items.count), let first = items.first else { return nil }
+        let intro = text[..<first.range.lowerBound].trimmingCharacters(in: .whitespaces)
+        if intro.hasSuffix("ข้อ"), text[first.range].hasPrefix("ข้อ") {
+            let before = intro.dropLast("ข้อ".count).trimmingCharacters(in: .whitespaces)
+            if before.last?.isNumber != true && !(numbers + ["หลาย", "กี่"]).contains(where: before.hasSuffix) {
+                return nil
+            }
+        }
+        if ["เขียนว่า", "ยกตัวอย่างว่า", "อ้างว่า", "คำว่า"].contains(where: intro.hasSuffix) { return nil }
+        let bullet = first.ordinal == .bullet
+        var bodies: [String] = []
+        for (i, item) in items.enumerated() {
+            let stop = i + 1 < items.count ? items[i + 1].range.lowerBound : text.endIndex
+            var body = text[item.range.upperBound..<stop].trimmingCharacters(in: .whitespaces)
+            if i + 1 < items.count, let link = ["แล้วก็", "และ"].first(where: body.hasSuffix) {
+                body = body.dropLast(link.count).trimmingCharacters(in: .whitespaces)
+            }
+            if let link = ["ก็คือ", "คือ", "นะครับ", "นะคะ"].first(where: body.hasPrefix) {
+                body = body.dropFirst(link.count).trimmingCharacters(in: .whitespaces)
+            }
+            guard body.count >= 2 else { return nil }
+            bodies.append(body)
+        }
+        let joined = text.replacingOccurrences(of: " ", with: "")
+        let actions = bodies.filter { command.matches($0) }.count
+        let announced = introduction.matches(intro)
+        if first.bare && !intro.isEmpty && !announced && actions < 2 { return nil }
+        for i in items.indices where items[i].bare && !command.matches(bodies[i]) {
+            guard actions >= items.count - 1, bodies[i].count >= 4 else { return nil }
+        }
+        if bodies.allSatisfy({ ["ถูก", "ผิด", "ตอบ", "ข้าม", "ได้คะแนน"].contains(where: $0.hasPrefix) }) { return nil }
+        if bullet && items.contains(where: {
+            let left = text[..<$0.range.lowerBound].suffix(16).trimmingCharacters(in: .whitespaces)
+            return text[$0.range] == "ขีด" && (left.last?.isNumber == true || (numbers + ["ครึ่ง", "ไม้"]).contains(where: left.hasSuffix))
+        }) { return nil }
+        let (last, closing) = splitClosing(bodies[items.count - 1])
+        bodies[items.count - 1] = last
+        let linked = bodies.contains { afterMarker.matches($0) } || bodies.dropLast().contains { beforeMarker.matches($0) }
+        let flags = [
+            bullet, intro.isEmpty, announced, reference.matches(joined),
+            items.contains { $0.bare }, items.last?.ordinal == .last, items.contains { $0.ordinal == .next },
+            items.count >= 3, items.count >= 4, linked,
+            bodies.allSatisfy { $0.count >= 4 }, bodies.contains { $0.count > 40 },
+            closing != nil, actions >= 2, first.bare, items.allSatisfy { text[$0.range].hasPrefix("ข้อ") },
+            ["อ่าน", "ดู", "ตอบ", "ทำ", "และ", "กับ", "ตาม", "เทียบ", "เลือก"].contains(where: intro.hasSuffix)
+        ]
+        let features: [Double] = flags.map { $0 ? 1 : 0 } + [Double(min(3, actions)), Double(actions) / Double(items.count)]
+        var lines = intro.isEmpty ? [] : [intro]
+        for (i, body) in bodies.enumerated() {
+            lines.append((bullet ? "• " : "\(i + 1). ") + body)
+        }
+        if let closing { lines.append(closing) }
+        return Proposal(text: lines.joined(separator: "\n"), features: features)
+    }
+}
+
+private extension NSRegularExpression {
+    func matches(_ text: String) -> Bool {
+        firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+}
