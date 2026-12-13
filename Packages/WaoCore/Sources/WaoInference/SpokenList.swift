@@ -236,6 +236,45 @@ enum SpokenList {
         return result
     }
 
+    private static let hesitation = try! NSRegularExpression(pattern: #"^(?:(?:เอ่อ|เอ้อ|อ่า|อืม)\s*)*$"#)
+    private static let correction = try! NSRegularExpression(pattern:
+        #"^(?:(?:เอ่อ|เอ้อ|อ่า|อืม|เอ้ย|เอ๊ย|เอย|ไม่ใช่สิ|ขอโทษ|โทษที)\s*)+$"#)
+
+    private static func regularAnchors(_ explicit: [Marker], in text: String) -> [Marker]? {
+        func isAnchor(_ m: Marker) -> Bool { text[m.range].hasPrefix("ข้อ") }
+        guard let first = explicit.first, isAnchor(first) else { return nil }
+        var anchors: [Marker] = []
+        var stray: (marker: Marker, after: Int)?
+        for m in explicit {
+            guard isAnchor(m) else {
+                guard stray == nil else { return nil }
+                stray = (m, anchors.count)
+                continue
+            }
+            if let last = anchors.last {
+                let between = trimmed(text, last.range.upperBound, m.range.lowerBound)
+                if correction.matches(between) && !hesitation.matches(between)
+                    || last.ordinal == m.ordinal && hesitation.matches(between) {
+                    anchors[anchors.count - 1] = Marker(range: last.range.lowerBound..<m.range.upperBound,
+                                                        ordinal: m.ordinal, bare: false)
+                    continue
+                }
+            }
+            anchors.append(m)
+        }
+        guard anchors.count >= 3, anchors.count < explicit.count else { return nil }
+        for (i, anchor) in anchors.enumerated() where anchor.ordinal != .number(i + 1) {
+            guard anchor.ordinal == .last, i == anchors.count - 1 else { return nil }
+        }
+        if let (marker, position) = stray {
+            guard case .number(let n) = marker.ordinal else { return nil }
+            let numberedNext = position < anchors.count && anchors[position].ordinal != .last
+            let mention = numberedNext && (n > position + 1 || text[marker.range].hasPrefix("ตัว"))
+            guard n <= position || mention else { return nil }
+        }
+        return anchors
+    }
+
     private static func sequence(_ text: String) -> [Marker] {
         let found = markers(text)
         var explicit = found.filter { !$0.bare }
@@ -249,6 +288,7 @@ enum SpokenList {
             let series = bareSeries(found, in: text)
             return series.count >= 3 ? series : []
         }
+        if let anchors = regularAnchors(explicit, in: text) { explicit = anchors }
         let bare = found.filter(\.bare)
         let earlier = bare.filter { $0.range.upperBound < opening.range.lowerBound }
         if opening.ordinal == .number(2), explicit.count >= 2,

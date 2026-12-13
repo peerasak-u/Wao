@@ -59,6 +59,21 @@ final class SpokenListTests: XCTestCase {
         }
     }
 
+    func testReferencesAndRestartsInsideNumberedLists() {
+        XCTAssertEqual(SpokenList.format("ข้อแรกเปิดแอปข้อสองเลือกรูปตัวที่สองข้อสามกดบันทึก"),
+                       "1. เปิดแอป\n2. เลือกรูปตัวที่สอง\n3. กดบันทึก")
+        for cue in ["ข้อสองข้อสอง", "ข้อสามเอ้ยข้อสอง", "ข้อสามเอยข้อสอง"] {
+            XCTAssertEqual(SpokenList.format("ข้อแรกเปิดแอป" + cue + "เลือกรูปข้อสามกดบันทึก"),
+                           "1. เปิดแอป\n2. เลือกรูป\n3. กดบันทึก")
+        }
+        for ambiguous in [
+            "ข้อแรกเปิดแอปข้อสองเลือกรูปเอ้ยข้อสองเลือกวิดีโอข้อสามกดบันทึก",
+            "ข้อแรกเปิดแอปอย่างที่สองเลือกรูปข้อสองกดบันทึกข้อสามส่งให้แม่"
+        ] {
+            XCTAssertEqual(SpokenList.format(ambiguous), ambiguous)
+        }
+    }
+
     func testRepeatedBulletCues() {
         XCTAssertEqual(SpokenList.format("บูลเล็ดปิดหน้าต่างบุญเล็ดล็อกประตู"), "• ปิดหน้าต่าง\n• ล็อกประตู")
         XCTAssertEqual(SpokenList.format("บุลเล็ตพอยต์ซื้อนมบุลเล็ตพอยต์จ่ายค่าไฟ"), "• ซื้อนม\n• จ่ายค่าไฟ")
