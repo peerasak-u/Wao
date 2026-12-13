@@ -59,6 +59,16 @@ final class SpokenListTests: XCTestCase {
         }
     }
 
+    func testClosingQuestionsAndEmbeddedRequests() {
+        for remark in ["ติดตรงไหนโทรมาได้เลย", "ครบหรือยังครับ", "ที่เหลือไว้พรุ่งนี้"] {
+            XCTAssertEqual(SpokenList.format("ข้อแรกนัดทีมข้อสองส่งไฟล์" + remark),
+                           "1. นัดทีม\n2. ส่งไฟล์\n" + remark)
+        }
+        for body in ["นัดประชุมพรุ่งนี้บ่ายสามโมงที่บริษัทครับ", "ขอให้ช่วยทำให้หน่อยนะ", "ส่งไฟล์ให้เสร็จแล้วกลับบ้าน"] {
+            XCTAssertEqual(SpokenList.format("ข้อแรกไปตลาดข้อสอง" + body), "1. ไปตลาด\n2. " + body)
+        }
+    }
+
     func testNumbersAndAdjectivesInsideItems() {
         for body in ["สรุปสามโครงการให้หัวหน้า", "อัปโหลด 3 ไฟล์", "ซื้อชาสามครับ", "ส่งไฟล์สุดท้ายให้ลูกค้า",
                      "ส่งข้อความขอบคุณครับให้ลูกค้า", "ซื้อดอกไม้สามดอก", "ทำภาพสามมิติ", "ส่งไปสามสาขา"] {
