@@ -12,7 +12,7 @@ For example, ข้อแรกโทรหาลูกค้าสองส่�
 
 ## Reproduce the Swift detector
 
-Run from the repository root on macOS with Swift and uv. The first command evaluates the checked-in coefficients. The second retrains them and rewrites `SpokenListModel.swift`. The last three evaluate separate sets in the order they were created.
+Run from the repository root on macOS with Swift and uv. The first command evaluates the checked-in coefficients. The second retrains them and rewrites `SpokenListModel.swift`. Use `--regression` for the 728 development clips. The final command exits with an error unless the formatter gets at least 95 of the 100 new lists exactly right and leaves all 80 non-lists unchanged.
 
 ```sh
 uv run --python 3.12 tools/spoken_lists/mobile.py
@@ -20,6 +20,8 @@ uv run --python 3.12 tools/spoken_lists/mobile.py --train 5 --export
 uv run --python 3.12 tools/spoken_lists/mobile.py --blind
 uv run --python 3.12 tools/spoken_lists/mobile.py --fresh
 uv run --python 3.12 tools/spoken_lists/mobile.py --audit
+uv run --python 3.12 tools/spoken_lists/mobile.py --regression
+uv run --python 3.12 tools/spoken_lists/mobile.py --qualification --require-target
 ```
 
 `mobile.py` compiles the app's Swift source and a line-oriented test harness. Results are in `.model-cache/spoken_lists/mobile/`. Add `--compare` after running the five prototype fits below to see how often the same Swift proposals would edit text with the classifier disabled, alongside the original character model.
@@ -82,9 +84,10 @@ python3 tools/spoken_lists/transcribe.py --mixed
 python3 tools/spoken_lists/transcribe.py --blind
 python3 tools/spoken_lists/transcribe.py --fresh
 python3 tools/spoken_lists/transcribe.py --audit
+python3 tools/spoken_lists/transcribe.py --qualification
 ```
 
-The script reads 220 source prompts without labels, converts the audio to 16 kHz mono and writes `.model-cache/spoken_lists/poopey-all.tsv`. The `--mixed` command processes 48 separate prompts and writes `.model-cache/spoken_lists/poopey-mixed.tsv`. The `--blind` command processes another 80 lists and 160 ordinary or difficult non-lists and writes `.model-cache/spoken_lists/poopey-blind.tsv`. The last two commands process 100 and 120 prompts, respectively. The suffix of each clip ID is a zero-based row number in the corresponding source file. Review changed transcripts before transferring labels across macOS voice or ASR revisions.
+The script strips labels before synthesis, converts audio to 16 kHz mono and writes clip IDs and raw text under `.model-cache/spoken_lists/`. The default run writes 220 prompts to `poopey-all.tsv`. Each option writes its own file, such as `poopey-qualification.tsv`. The clip ID suffix gives the zero-based source row. Review changed transcripts before transferring labels across macOS voice or ASR revisions.
 
 ## Mixed spoken numbers
 

@@ -100,8 +100,10 @@ def report(name, cases, outputs):
     negatives = counts["false"] + counts["unchanged"]
     print(name, counts)
     if total:
-        print(f"Exact lists {counts['exact']}/{total} ({counts['exact'] / total:.1%}), "
-              f"false edits {counts['false']}/{negatives}")
+        print(f"Exact lists {counts['exact']}/{total} ({counts['exact'] / total:.1%})")
+    if negatives:
+        print(f"False edits {counts['false']}/{negatives}")
+    return counts
 
 
 def dataset(binary, split, seed, blocked):
@@ -180,7 +182,11 @@ def main():
     for name in ("blind", "fresh", "audit", "regression", "qualification"):
         evaluation.add_argument("--" + name, action="store_const", const=name, dest="dataset")
     parser.add_argument("--compare", action="store_true", help="Compare proposals and five saved experiment.py fits")
+    parser.add_argument("--require-target", action="store_true",
+                        help="Fail unless qualification has at least 95 exact lists and zero false edits")
     args = parser.parse_args()
+    if args.require_target and args.dataset != "qualification":
+        parser.error("Use --require-target with --qualification")
     if args.export and args.train != 5:
         parser.error("Use --train 5 --export to generate the app model")
     if args.dataset and (args.train or args.export):
@@ -220,7 +226,7 @@ def main():
     for name, cases in tests.items():
         results = run(binary, [t for _, t, _ in cases])
         outputs = [p["text"] for p in results]
-        report(name, cases, outputs)
+        counts = report(name, cases, outputs)
         if args.dataset == "qualification":
             for start, label in enumerate(("bare last", "bare middle", "bare after first", "explicit", "bullets")):
                 part = slice(20 * start, 20 * (start + 1))
@@ -230,6 +236,8 @@ def main():
             print("mixed subset", measure(cases[mixed], outputs[mixed]))
         if args.compare:
             compare(binary, cases)
+        if args.require_target and (counts["exact"] < 95 or counts["false"]):
+            raise SystemExit("Target missed. Require 95/100 exact lists and 0/80 false edits.")
 
 
 if __name__ == "__main__":
