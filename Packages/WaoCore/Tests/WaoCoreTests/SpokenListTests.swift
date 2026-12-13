@@ -127,6 +127,19 @@ final class SpokenListTests: XCTestCase {
         }
     }
 
+    func testAbstainOnAmbiguousRatingsFloorsAndGaps() {
+        for input in [
+            "ข้อแรกบริการดีข้อสองอาหารอร่อยสามห้องสะอาดมากโดยรวมให้สี่ดาวค่ะ",
+            "ข้อแรกไฟดับข้อสองลิฟต์เสียข้อสามกล้องวงจรปิดชั้นสี่ใช้ไม่ได้",
+            "ข้อแรกไฟดับข้อสองลิฟต์เสียข้อสามกล้องวงจรปิดชันสี่ใช้ไม่ได้",
+            "ข้อแรกแจ้งเลขคำสั่งซื้อสองแพ็คของใส่กล่องเดิมสามส่งที่ร้านรับพัสดุข้อสุดท้ายรอเงินเข้า"
+        ] {
+            XCTAssertEqual(SpokenList.format(input), input)
+        }
+        XCTAssertEqual(SpokenList.format("ข้อแรกเปิดแอปข้อสองเลือกไฟล์สามดาวน์โหลดเอกสาร"),
+                       "1. เปิดแอป\n2. เลือกไฟล์\n3. ดาวน์โหลดเอกสาร")
+    }
+
     func testBareNumbersBesideQuantities() {
         let ambiguous = "ข้อแรกเปิดไฟข้อสองอ่านหนังสือสามอ่านสามส่งรายงาน"
         XCTAssertEqual(SpokenList.format(ambiguous), ambiguous)

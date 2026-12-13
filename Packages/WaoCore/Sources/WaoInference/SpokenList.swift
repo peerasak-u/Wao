@@ -169,9 +169,12 @@ enum SpokenList {
                 continue
             }
             if let limit, limit <= expected { break }
-            guard candidate.ordinal == .number(expected),
-                  !trimmed(text, start, candidate.range.lowerBound).isEmpty,
-                  !trimmed(text, candidate.range.upperBound, stop).isEmpty else { continue }
+            guard candidate.ordinal == .number(expected) else { continue }
+            let prefix = trimmed(text, start, candidate.range.lowerBound)
+            let suffix = trimmed(text, candidate.range.upperBound, stop)
+            guard !prefix.isEmpty, !suffix.isEmpty else { continue }
+            if limit == nil, prefix.hasSuffix("ชัน") || prefix.hasSuffix("ชั้น")
+                || (suffix.hasPrefix("ดาว") && !suffix.hasPrefix("ดาวน์โหลด")) { return nil }
             if usableNumber(candidate, in: text) {
                 result.append(candidate)
                 continue
@@ -182,7 +185,7 @@ enum SpokenList {
             if following != nil || limit == expected + 1,
                possibleNumber(candidate, in: text, before: following?.range.lowerBound ?? stop) {
                 result.append(candidate)
-            } else if limit == nil, next != nil, possibleNumber(candidate, in: text, before: stop) {
+            } else if limit == nil, next != nil, following != nil || possibleNumber(candidate, in: text, before: stop) {
                 return nil
             }
         }
