@@ -9,6 +9,14 @@ final class AppModel: ObservableObject {
     /// One model for the whole process: an intent may launch the app in the background, with no scene to own it.
     static let shared = AppModel()
 
+    @Published var onboarding: OnboardingStep {
+        didSet { UserDefaults.standard.set(onboarding.rawValue, forKey: "onboardingStep") }
+    }
+
+    func refreshPermission() {
+        micPermission = AVAudioApplication.shared.recordPermission
+    }
+
     @Published private(set) var speechModel: SpeechModel
     @Published private(set) var models: [SpeechModel: ModelState]
     /// What the chosen model's files are up to.
@@ -57,8 +65,15 @@ final class AppModel: ObservableObject {
     private var testStartedAt = Date()
 
     private init() {
-        speechModel = choice.model { AppDelegate.downloaders[$0]!.store.hasDirectory }
-        models = AppDelegate.downloaders.mapValues { $0.store.state() }
+        let selected = choice.model { AppDelegate.downloaders[$0]!.store.hasDirectory }
+        speechModel = selected
+        let states = AppDelegate.downloaders.mapValues { $0.store.state() }
+        models = states
+        let saved = UserDefaults.standard.string(forKey: "onboardingStep")
+        let existing = states.values.contains(where: { $0.isReady }) || KeyboardConnection.hasConnected
+        let initial = OnboardingStep.resume(saved: saved, existing: existing, modelReady: states[selected]?.isReady == true)
+        onboarding = initial
+        if saved != initial.rawValue { UserDefaults.standard.set(initial.rawValue, forKey: "onboardingStep") }
         let length = UserDefaults.standard.string(forKey: Self.sessionLengthKey).flatMap(SessionLength.init) ?? .never
         sessionLength = length
         let bridge = try? Bridge.shared()

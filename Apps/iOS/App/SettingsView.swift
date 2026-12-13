@@ -35,6 +35,16 @@ struct SettingsScreen: View {
                 .accessibilityIdentifier("vocabulary-card")
                 Row("โมเดล", value: model.speechModel.title, route: .models, id: "settings-models")
                 Group("คีย์บอร์ด")
+                Button {
+                    Task {
+                        if model.isSessionLive { await model.endSession() }
+                        model.onboarding = .keyboard
+                    }
+                } label: {
+                    RowLabel(title: "ดูวิธีตั้งค่าเว่าอีกครั้ง", value: nil)
+                }
+                .buttonStyle(.plain)
+                .disabled(model.session.isBusy || model.isLoading)
                 Row("ติดตั้ง", value: setupValue, route: .setup, id: "settings-setup")
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
@@ -391,9 +401,8 @@ private struct SetupCard: View {
         .onChange(of: model.session) { _, _ in refreshKeyboard() }
     }
 
-    /// Only a keyboard with Full Access can write to the App Group, so any command on file proves both.
     private func refreshKeyboard() {
-        keyboardReady = ((try? Bridge.shared().readCommand()) ?? nil) != nil
+        keyboardReady = KeyboardConnection.hasConnected
     }
 
     @ViewBuilder private var modelStep: some View {
@@ -454,7 +463,7 @@ private struct SetupCard: View {
             number: 3, done: keyboardReady, title: "แป้นพิมพ์และการเข้าถึงแบบเต็ม",
             detail: keyboardReady
                 ? "แป้นพิมพ์เว่าเชื่อมต่อแล้ว"
-                : "ทั่วไป › แป้นพิมพ์ › เพิ่มแป้นพิมพ์ใหม่ › เว่า แล้วเปิดอนุญาตการเข้าถึงแบบเต็ม"
+                : GuideLanguage.preferred.manualPath
         ) {
             if !keyboardReady { PillButton(title: "เปิดการตั้งค่า", action: openSettings) }
         }
