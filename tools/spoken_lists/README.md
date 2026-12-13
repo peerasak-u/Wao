@@ -46,7 +46,9 @@ The generator, challenge prompts and transcript annotations were prepared with C
 
 Both versions got 25 lists wrong. The new version corrected three of those and got three formerly unchanged lists wrong. Of the 25 wrong outputs, 18 differed only in whitespace and five had the wrong item count. Lists with a closing remark were especially difficult at 7/35 exact, compared with 50/65 without one. Each incorrect line break counts as a failure.
 
-With the classifier bypassed, the new rules alone got 59 lists exactly right, formatted 33 incorrectly and changed four non-lists. The earlier character classifier got 29 to 31 exact across five fits. The iOS classifier stores 168 bytes of coefficients. An optimized arm64 iOS object containing the formatter and a test wrapper measured 177,536 bytes, excluding the existing Poopey recognizer.
+**After review**, `d703991` leaves three more transcripts unchanged. Two had lost a number from a star rating or floor reference, and the third had merged three items into one. Replaying the same clips yielded 57 exact, 22 wrong, 21 unchanged and 0/80 false edits. This is a regression check on examples we had seen. The 95% gate still fails. The feature remains experimental and off by default.
+
+With the classifier bypassed at `6a755bd`, the rules alone got 59 lists exactly right, formatted 33 incorrectly and changed four non-lists. The earlier character classifier got 29 to 31 exact across five fits. The iOS classifier stores 168 bytes of coefficients. An optimized arm64 iOS object containing the formatter and a test wrapper measured 178,504 bytes at `d703991`, excluding the existing Poopey recognizer.
 
 On the **728 development clips**, the same two versions went from 182 to 220 exact out of 282 lists. The latter had 10 wrong, 48 unchanged and 4 lost in transcription. Both kept 446 non-lists intact. The changes to closing remarks, quantity checks and phonetic cue variants used errors from those clips. Keep these results separate from qualification. After inspecting qualification errors, use new voices and prompts for any further independent evaluation.
 
