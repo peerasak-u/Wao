@@ -21,6 +21,8 @@ enum SettingsRoute: Hashable {
 
 struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
+    @AppStorage(DictationSession.spokenNumbersKey) private var spokenNumbers = false
+    @AppStorage(DictationSession.spokenListsKey) private var spokenLists = false
     @AppStorage(KeyHaptics.key, store: KeyHaptics.store) private var haptics = false
 
     var body: some View {
@@ -34,25 +36,19 @@ struct SettingsScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("vocabulary-card")
                 Row("โมเดล", value: model.speechModel.title, route: .models, id: "settings-models")
+                if model.speechModel == .poopey {
+                    setting("แปลงคำพูดเป็นตัวเลข (ทดลอง)",
+                            detail: "เช่น “ซื้อไข่สองแผง” เป็น “ซื้อไข่ 2 แผง” และ “ห้าสิบบาท” เป็น “50 บาท”",
+                            isOn: $spokenNumbers, id: "spoken-numbers-toggle")
+                    setting("จัดรายการจากเสียงพูด (ทดลอง)",
+                            detail: "พูด “ข้อแรก ซื้อไข่ ข้อสอง ซื้อนม” หรือพูด “ขีด” หน้าทุกข้อ",
+                            isOn: $spokenLists, id: "spoken-lists-toggle")
+                }
                 Group("คีย์บอร์ด")
                 Row("ติดตั้ง", value: setupValue, route: .setup, id: "settings-setup")
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("สั่นเมื่อแตะแป้นและคำแนะนำ").font(.ink(16))
-                            Text("ต้องเปิดการเข้าถึงแบบเต็มให้คีย์บอร์ดเว่า")
-                                .font(.ink(13))
-                                .foregroundStyle(Palette.tertiary)
-                        }
-                        Spacer()
-                        Toggle("สั่นเมื่อแตะแป้นและคำแนะนำ", isOn: $haptics)
-                            .toggleStyle(InkSwitch())
-                            .labelsHidden()
-                            .accessibilityIdentifier("haptics-toggle")
-                    }
-                    .padding(.vertical, 12)
-                    Divider().overlay(Palette.hairline)
-                }
+                setting("สั่นเมื่อแตะแป้นและคำแนะนำ",
+                        detail: "ต้องเปิดการเข้าถึงแบบเต็มให้คีย์บอร์ดเว่า",
+                        isOn: $haptics, id: "haptics-toggle")
                 Group("เกี่ยวกับ")
                 NavigationLink(value: CreditsRoute.credits) {
                     RowLabel(title: "เครดิตและสัญญาอนุญาต", value: nil)
@@ -80,6 +76,24 @@ struct SettingsScreen: View {
         .navigationTitle("ตั้งค่า")
         .pageTitleDisplayMode(.large)
         .onAppear(perform: model.refreshTrips)
+    }
+
+    private func setting(_ title: String, detail: String, isOn: Binding<Bool>, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.ink(16))
+                    Text(detail).font(.ink(13)).foregroundStyle(Palette.tertiary)
+                }
+                Spacer()
+                Toggle(title, isOn: isOn)
+                    .toggleStyle(InkSwitch())
+                    .labelsHidden()
+                    .accessibilityIdentifier(id)
+            }
+            .padding(.vertical, 12)
+            Divider().overlay(Palette.hairline)
+        }
     }
 
     private var setupValue: String {
