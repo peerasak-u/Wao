@@ -69,7 +69,16 @@ enum SpokenNumbers {
         for match in matches {
             guard let range = Range(match.range, in: text) else { continue }
             let gap = text[end..<range.lowerBound]
-            if gap.contains(where: { $0 != " " }) { flush() }
+            let connector = gap.trimmingCharacters(in: .whitespaces)
+            if connector == "ใน" || connector == "ส่วน" {
+                if read(words, identifier: false) != nil, digits[String(text[range])] != nil {
+                    words.append(connector)
+                } else {
+                    flush()
+                }
+            } else if !connector.isEmpty {
+                flush()
+            }
             if words.isEmpty { start = range.lowerBound }
             end = range.upperBound
             words.append(String(text[range]))

@@ -25,6 +25,33 @@ final class SpokenListTests: XCTestCase {
         XCTAssertEqual(SpokenList.format("บูลเล็ดปิดหน้าต่างบุญเล็ดล็อกประตู"), "• ปิดหน้าต่าง\n• ล็อกประตู")
     }
 
+    func testShortInstructionsPreserveTheRecognizerSpelling() {
+        for verb in ["ต่อ", "ตอก"] {
+            let text = "วิธีทำไข่เจียวหนึ่ง\(verb)ไข่ข้อสองตีไข่ข้อสามทอดไข่ข้อสี่กินไข่"
+            XCTAssertEqual(SpokenList.format(text), "วิธีทำไข่เจียว\n1. \(verb)ไข่\n2. ตีไข่\n3. ทอดไข่\n4. กินไข่")
+        }
+        for text in ["วิธีทำข้อสอบข้อหนึ่งยากข้อสองง่ายข้อสามพอไหว", "วิธีทำอาหารหนึ่งอย่างข้อสองข้อสาม"] {
+            XCTAssertEqual(SpokenList.format(text), text)
+        }
+    }
+
+    func testConversationWithAConditionAboutTheWholeList() {
+        var result = Transcription(
+            text: "ฟังนะจะสอนวิธีเลือกงานว่าจะอยู่หรือจะย้ายข้อแรกเลยหัวหน้าต้องดีข้อต่อมาเพื่อนร่วมงานดีไหมข้อสุดท้ายเงินดีไหมถ้ามันไม่ครบสองในสามข้อนี้ก็ย้ายซะ",
+            tokens: [], audioSeconds: 10, featureSeconds: 0, encoderSeconds: 0, decoderSeconds: 0)
+        result.formatSpokenLists()
+        let expected = """
+        ฟังนะจะสอนวิธีเลือกงานว่าจะอยู่หรือจะย้าย
+        1. หัวหน้าต้องดี
+        2. เพื่อนร่วมงานดีไหม
+        3. เงินดีไหม
+        ถ้ามันไม่ครบสองในสามข้อนี้ก็ย้ายซะ
+        """
+        XCTAssertEqual(result.text, expected)
+        result.formatSpokenNumbers()
+        XCTAssertEqual(result.text, expected)
+    }
+
     func testPutsTheClosingRemarkOnItsOwnLine() {
         XCTAssertEqual(SpokenList.format("ฝากซื้อของหน่อยข้อแรกน้ำปลาข้อสองน้ำตาลทรายข้อสามไข่ไก่ขอบคุณนะ"),
                        "ฝากซื้อของหน่อย\n1. น้ำปลา\n2. น้ำตาลทราย\n3. ไข่ไก่\nขอบคุณนะ")

@@ -18,7 +18,10 @@ def entries(path):
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
-        if path.parent.name == "phrases":
+        if path.parent.name == "dialogue":
+            kind, _, raw = line.partition("\t")
+            yield number, kind, re.sub(r"[\[\]{}|]", "", raw), raw
+        elif path.parent.name == "phrases":
             kind, _, phrase = line.partition("\t")
             yield number, kind, phrase, phrase
         elif path.parent.name == "kits":
@@ -54,7 +57,14 @@ def check(path, seen):
             problems.append(f"{where}: remove {' '.join(map(repr, bad))}")
         if len(text) < 2:
             problems.append(f"{where}: empty or too short")
-        if path.parent.name == "spoken":
+        if path.parent.name == "dialogue":
+            if kind == "hard" and raw != text:
+                problems.append(f"{where}: non-list must have no markers")
+            if kind not in {"explicit", "mixed", "bare", "bullet", "hard"}:
+                problems.append(f"{where}: unknown dialogue kind")
+            if (kind == "bullet") != ("{" in raw):
+                problems.append(f"{where}: bullet markers and kind disagree")
+        if path.parent.name == "spoken" or (path.parent.name == "dialogue" and kind != "hard"):
             if not re.fullmatch(r"[^\[\]{}|]*(?:(?:\[[^\[\]{}|]*\]|\{[^\[\]{}|]*\})[^\[\]{}|]+){2,}(?:\|[^\[\]{}|]+)?", raw):
                 problems.append(f"{where}: needs two or more marked items, then at most one | before the ending")
             elif "[" in raw and "{" in raw:
@@ -66,13 +76,13 @@ def check(path, seen):
         openings[kind, text[:5]] += 1
     close_kit()
     for (kind, start), n in openings.most_common():
-        if n > max(6, counts[kind] * 0.04) and kind not in {"spoken", "tail", "end"}:
+        if n > max(6, counts[kind] * 0.04) and path.parent.name in {"kits", "plain"}:
             problems.append(f"{path.name}: {n} lines of kind {kind!r} start with {start!r}, vary them")
     return counts, problems
 
 
 def main():
-    paths = [Path(p).resolve() for p in sys.argv[1:]] or sorted([*HERE.glob("*/*.txt"), *HERE.glob("phrases/*.tsv")])
+    paths = [Path(p).resolve() for p in sys.argv[1:]] or sorted([*HERE.glob("*/*.txt"), *HERE.glob("phrases/*.tsv"), *HERE.glob("dialogue/*.tsv")])
     seen, failed, total = {}, False, Counter()
     for path in paths:
         counts, problems = check(path, seen)

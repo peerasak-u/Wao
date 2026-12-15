@@ -94,3 +94,15 @@ Use `tail` when the words qualify an item, such as a quantity or a time for that
 Use `end` when the speaker leaves the list to address the listener or comment on the whole list.
 The training generator attaches a tail inside an item and can append several clauses to one ending.
 Validation uses the original dictations without this augmentation.
+
+## Connected dictations
+
+The files under `dialogue/` are training data. Each row has a label, one tab and a complete Thai utterance,
+normally without spaces between words. Use `explicit` when every item has a noun in the cue, `bare` when
+all items use just a number, `mixed` for combinations, and `bullet` for spoken bullet cues.
+Use the same brackets and closing bar as in `spoken/`. Label a non-list `hard` and leave it unmarked.
+
+Keep the final item and any remark that follows it in context. For example, in
+`[ข้อแรก]หยิบผ้า[สอง]เก็บเก้าอี้ก่อนฝนตก|เสร็จแล้วโทรมานะ`, the deadline qualifies the second item
+and the callback is a separate request. The generator can change the cues or omit the closing.
+It never swaps in another speaker's ending for these rows.

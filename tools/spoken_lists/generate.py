@@ -17,6 +17,7 @@ An example is put together from three kinds of material:
 - the grammar in this file: how people count aloud (ข้อแรก ... สอง ... ข้อสุดท้าย), and how Poopey misspells it. The
   misspelling rates were measured on 931 sentences whose spoken text was known.
 """
+import conversation
 import hashlib
 import json
 import random
@@ -237,8 +238,15 @@ class Bank:
             for raw in path.read_text(encoding="utf-8").splitlines():
                 if self.mine(raw) and len(MENTION.findall(raw)) < 2 and (line := spoken_form(raw)):
                     self.prose.append(line)
-        self.web = []
+        self.web, self.dialogues, self.references = [], [], []
         if not self.held:
+            for path in sorted((HERE / "corpus/dialogue").glob("*.tsv")):
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    label, text = line.split("\t")
+                    if label == "hard":
+                        self.references.append(text)
+                    else:
+                        self.dialogues.append(self.parse_list(text))
             self.remarks, self.modifiers = [], []
             for path in sorted((HERE / "corpus/phrases").glob("*.tsv")):
                 for line in path.read_text(encoding="utf-8").splitlines():
@@ -267,10 +275,13 @@ class Bank:
         self.near += filter(self.mine, lines)
 
     def _spoken(self, lines):
-        for line in filter(self.mine, lines):
-            body, _, ending = line.partition("|")
-            parts = re.split(r"[\[{]([^\]}]*)[\]}]", body)
-            self.spoken.append((parts[0].strip(), parts[1::2], [p.strip() for p in parts[2::2]], ending.strip(), "{" in body))
+        self.spoken.extend(self.parse_list(line) for line in filter(self.mine, lines))
+
+    @staticmethod
+    def parse_list(line):
+        body, _, ending = line.partition("|")
+        parts = re.split(r"[\[{]([^\]}]*)[\]}]", body)
+        return parts[0].strip(), parts[1::2], [p.strip() for p in parts[2::2]], ending.strip(), "{" in body
 
 
 class Composer:
@@ -579,10 +590,26 @@ class Composer:
         marked = [piece for marker, item in zip(markers, items) for piece in ((marker, BULLET if bullet else NUMBER), (item, ITEM))]
         return [(opening, OUT), *marked, (ending, ENDING)]
 
+    def dialogue(self):
+        """Vary the spoken cues while keeping the final item and its own follow-up together."""
+        opening, markers, items, ending, bullet = self.one(self.bank.dialogues)
+        if self.chance(.50):
+            bullet = self.chance(.20)
+            markers = self.bullets(len(items)) if bullet else self.numbers(len(items))
+        if ending and self.chance(.25):
+            ending = ""
+        return self.pieces(opening, markers, items, ending, bullet)
+
     def example(self, kind=None):
         """Text, tags and word starts (2 after a pause). `kind` is "list", a name in PLAIN, or None for the training mix."""
         while True:
-            if kind == "list" or kind is None and self.chance(.56):
+            if kind is None and self.bank.dialogues and self.chance(.09):
+                pieces = conversation.scenario(self)
+            elif kind is None and self.bank.dialogues and self.chance(.18):
+                pieces = self.dialogue()
+            elif kind is None and self.bank.references and self.chance(.06):
+                pieces = [(self.one(self.bank.references), OUT)]
+            elif kind == "list" or kind is None and self.chance(.56):
                 source = self.list_from_web if self.bank.web and self.chance(.25) else self.list_from_dictation if self.chance(.45) else self.list_from_kit
                 row = source()
                 if not self.bank.held and self.chance(.7):

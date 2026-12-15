@@ -10,9 +10,55 @@ For example, ข้อแรกโทรหาลูกค้าสองส่�
 3. เก็บของ
 ```
 
-## Reproduce the Swift detector
+## Evaluate a neural checkpoint locally
 
-Run from the repository root on macOS with Swift and uv. The first command evaluates the checked-in coefficients. The second retrains them and rewrites `SpokenListModel.swift`. Use `--regression` for the 728 development clips. The final command exits with an error unless the formatter gets at least 95 of the 100 new lists exactly right and leaves all 80 non-lists unchanged.
+The text training mix includes whole utterances in `corpus/dialogue`. Related examples can differ by
+a single cue, quantity or clause. Keep these files together on the training side. Run
+`python3 tools/spoken_lists/corpus/check.py` before training. The corpus guide describes the labels.
+
+The trial CLI compiles the same Swift decoder and model reader as the app in a temporary directory.
+It loads a local checkpoint from `.model-cache/spoken_lists/runs/<run>/`, quantizes the weights and
+checks that the binary is below 2,000,000 bytes. The CLI leaves the bundled weights untouched.
+Build 29 uses `hour-balanced` with thresholds 5, 0 and 7 for pairs, longer lists and bullets.
+The model file is 1,819,412 bytes. It scored 161/200 exact on independently written text and
+changed 1/200 non-lists. The feature stays opt-in. This score excludes recognition quality.
+Regenerate the bundled model and the Swift parity fixture with
+`uv run --python 3.12 tools/spoken_lists/ship.py hour-balanced --threshold 0`.
+
+```sh
+uv run --python 3.12 tools/spoken_lists/trial/evaluate.py hour-balanced --thresholds 5 0 7
+uv run --python 3.12 tools/spoken_lists/trial/evaluate.py hour-balanced --thresholds 5 0 7 --data tools/spoken_lists/trial/regression.tsv
+```
+
+The first command uses previously examined Poopey transcripts with visible markers. The second checks
+specific regressions, including ข้อแรก … สอง … ข้อสุดท้าย and ขีด as a unit of weight. Both are development
+checks. For a new evaluation, freeze the run, thresholds and decoder before reading an independent TSV.
+Report `exact / lists` including unchanged lists as misses, and `false / ordinary` separately.
+An exact result preserves the recognized text apart from cue replacement, surrounding whitespace and
+line breaks specified by the annotations. Speech recognition errors can remain.
+
+## Check everyday speech before replacing a model
+
+Keep the two user examples and the nearby counterexamples in `trial/everyday.tsv` out of training.
+`conversation.py` supplies different scenarios to the generator. Include questions with conditions
+inside an item as well as questions followed by a conclusion about the whole list.
+
+Save a baseline with the previous executable and decoder before editing either. Keep the resulting
+file unchanged and use exactly the same inputs, in order, for the candidate.
+
+```sh
+uv run --python 3.12 tools/spoken_lists/trial/evaluate.py hour-balanced --thresholds 5 0 7 --data tools/spoken_lists/trial/everyday.tsv --save /tmp/wao-before.jsonl
+uv run --python 3.12 tools/spoken_lists/trial/evaluate.py conversation-1 --thresholds 5 0 7 --data tools/spoken_lists/trial/everyday.tsv --baseline /tmp/wao-before.jsonl --gate
+```
+
+The report gives one-based row numbers for gains, losses and ordinary text edits. The optional
+gate rejects any lost list, any ordinary edit, a missing positive or negative class, or an exact
+rate below 95%. Also run a separate blind evaluation. Regression examples alone cannot justify
+deployment. Check combined number formatting in `SpokenListTests` and `SpokenNumbersTests`.
+
+## Historical linear classifier
+
+Run from the repository root on macOS with Swift and uv. These commands refer to the older classifier revision. Its export overwrites `SpokenListModel.swift` and is incompatible with the neural reader. Use `--regression` for the 728 development clips. The final command exits with an error unless the formatter gets at least 95 of the 100 new lists exactly right and leaves all 80 non-lists unchanged.
 
 ```sh
 uv run --python 3.12 tools/spoken_lists/mobile.py

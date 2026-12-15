@@ -28,6 +28,14 @@ final class SpokenNumbersTests: XCTestCase {
         }
     }
 
+    func testRatioStaysTogether() {
+        for text in ["ถ้ามันไม่ครบสองในสามข้อนี้ก็ย้ายซะ", "หนึ่งในห้าคน", "ผ่านสาม ใน สี่ ข้อ", "สองส่วนสามแก้ว"] {
+            XCTAssertEqual(SpokenNumbers.format(text), text)
+        }
+        XCTAssertEqual(SpokenNumbers.format("ผ่านสองในสามข้อได้เงินห้าร้อยบาท"), "ผ่านสองในสามข้อได้เงิน 500 บาท")
+        XCTAssertEqual(SpokenNumbers.format("ส่งงานในสามวัน"), "ส่งงานใน 3 วัน")
+    }
+
     func testAmbiguity() {
         for text in [
             "ข้อหนึ่งข้อสองข้อสาม", "ข้อที่หนึ่งข้อที่สองข้อที่สาม", "ร้อยเอ็ด", "สิบล้านล้านบาท",
