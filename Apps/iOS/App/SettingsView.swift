@@ -21,6 +21,7 @@ enum SettingsRoute: Hashable {
 
 struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
+    @AppStorage(DictationSession.spokenNumbersKey) private var spokenNumbers = false
     @AppStorage(DictationSession.spokenListsKey) private var spokenLists = false
     @AppStorage(KeyHaptics.key, store: KeyHaptics.store) private var haptics = false
 
@@ -36,6 +37,9 @@ struct SettingsScreen: View {
                 .accessibilityIdentifier("vocabulary-card")
                 Row("โมเดล", value: model.speechModel.title, route: .models, id: "settings-models")
                 if model.speechModel == .poopey {
+                    setting("แปลงคำพูดเป็นตัวเลข (ทดลอง)",
+                            detail: "เช่น “ซื้อไข่สองแผง” เป็น “ซื้อไข่ 2 แผง” และ “ห้าสิบบาท” เป็น “50 บาท”",
+                            isOn: $spokenNumbers, id: "spoken-numbers-toggle")
                     setting("จัดรายการจากเสียงพูด (ทดลอง)",
                             detail: "พูด “ข้อแรก ซื้อไข่ ข้อสอง ซื้อนม” หรือพูด “ขีด” หน้าทุกข้อ",
                             isOn: $spokenLists, id: "spoken-lists-toggle")

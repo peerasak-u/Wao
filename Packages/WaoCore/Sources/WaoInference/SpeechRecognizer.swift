@@ -15,6 +15,10 @@ public struct Transcription: Equatable, Sendable {
         text = SpokenList.format(text)
     }
 
+    public mutating func formatSpokenNumbers() {
+        text = SpokenNumbers.format(text)
+    }
+
     public var totalSeconds: Double { featureSeconds + encoderSeconds + decoderSeconds }
 }
 

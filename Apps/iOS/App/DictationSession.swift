@@ -4,6 +4,7 @@ import WaoInference
 
 /// Drives `SessionMachine` and applies its effects. The only writer of `state.json` and `level`.
 actor DictationSession {
+    static let spokenNumbersKey = "poopeySpokenNumbers"
     static let spokenListsKey = "poopeySpokenLists"
     static let previewEvery: Duration = .milliseconds(700)
     /// Previews transcribe only the end of the utterance: the keyboard shows two or three lines, and a whole
@@ -193,8 +194,9 @@ actor DictationSession {
                 do {
                     let recognizer = try await model()
                     var result = try recognizer.transcribe(audio, language: language, decoding: .beam)
-                    if recognizer is PoopeyTranscriber && UserDefaults.standard.bool(forKey: Self.spokenListsKey) {
-                        result.formatSpokenLists()
+                    if recognizer is PoopeyTranscriber {
+                        if UserDefaults.standard.bool(forKey: Self.spokenListsKey) { result.formatSpokenLists() }
+                        if UserDefaults.standard.bool(forKey: Self.spokenNumbersKey) { result.formatSpokenNumbers() }
                     }
                     await record(result)
                     event = .transcribed(id: id, text: result.text, now: Date())
