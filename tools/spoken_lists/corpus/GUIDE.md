@@ -86,3 +86,11 @@ choose the markers, because people are more inventive than a generator.
 
 A dictation is a list when the speaker walks through things one by one and marks each of them aloud. It is not a list
 when someone only talks about numbered things that already exist (ข้อแรกถูก ข้อสองผิด).
+
+## Phrases at the end of a dictation
+
+Each UTF-8 line of `phrases/*.tsv` contains a role, a tab and Thai text.
+Use `tail` when the words qualify an item, such as a quantity or a time for that task.
+Use `end` when the speaker leaves the list to address the listener or comment on the whole list.
+The training generator attaches a tail inside an item and can append several clauses to one ending.
+Validation uses the original dictations without this augmentation.

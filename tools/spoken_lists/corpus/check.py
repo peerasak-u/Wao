@@ -18,7 +18,10 @@ def entries(path):
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
-        if path.parent.name == "kits":
+        if path.parent.name == "phrases":
+            kind, _, phrase = line.partition("\t")
+            yield number, kind, phrase, phrase
+        elif path.parent.name == "kits":
             kind, raw = line[:1], line[1:].strip()
             yield number, kind, raw.replace("{n}", ""), raw
         else:
@@ -37,6 +40,8 @@ def check(path, seen):
     for number, kind, text, raw in entries(path):
         where = f"{path.name}:{number}"
         counts[kind] += 1
+        if path.parent.name == "phrases" and kind not in {"tail", "end"}:
+            problems.append(f"{where}: expected tail or end and a tab")
         if kind == "#":
             close_kit()
             kit, shape = where, Counter()
@@ -61,13 +66,13 @@ def check(path, seen):
         openings[kind, text[:5]] += 1
     close_kit()
     for (kind, start), n in openings.most_common():
-        if n > max(6, counts[kind] * 0.04) and kind != "spoken":
+        if n > max(6, counts[kind] * 0.04) and kind not in {"spoken", "tail", "end"}:
             problems.append(f"{path.name}: {n} lines of kind {kind!r} start with {start!r}, vary them")
     return counts, problems
 
 
 def main():
-    paths = [Path(p).resolve() for p in sys.argv[1:]] or sorted(HERE.glob("*/*.txt"))
+    paths = [Path(p).resolve() for p in sys.argv[1:]] or sorted([*HERE.glob("*/*.txt"), *HERE.glob("phrases/*.tsv")])
     seen, failed, total = {}, False, Counter()
     for path in paths:
         counts, problems = check(path, seen)

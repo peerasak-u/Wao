@@ -12,7 +12,7 @@
 An example is put together from three kinds of material:
 
 - `corpus/`, written for this model: situations with openings, items and endings (`kits`), sentences that only look
-  like lists (`plain`), and whole dictations with the structure marked (`spoken`). `corpus/GUIDE.md` says how.
+  like lists (`plain`), and whole dictations with the structure marked (`spoken`), and pairs of roles for final clauses (`phrases`). `corpus/GUIDE.md` says how.
 - everyday Thai sentences from the two CC0 corpora that tools/build_typing_model.py pins.
 - the grammar in this file: how people count aloud (ข้อแรก ... สอง ... ข้อสุดท้าย), and how Poopey misspells it. The
   misspelling rates were measured on 931 sentences whose spoken text was known.
@@ -239,6 +239,13 @@ class Bank:
                     self.prose.append(line)
         self.web = []
         if not self.held:
+            self.remarks, self.modifiers = [], []
+            for path in sorted((HERE / "corpus/phrases").glob("*.tsv")):
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    kind, phrase = line.split("\t")
+                    {"end": self.remarks, "tail": self.modifiers}[kind].append(phrase)
+            if not self.remarks or not self.modifiers:
+                raise ValueError("Expected both end and tail rows in corpus/phrases")
             self.web = [json.loads(line) for line in (WEB / "lists.jsonl").open(encoding="utf-8")]
             self.prose += (WEB / "talk.txt").read_text(encoding="utf-8").splitlines()
         self.telling = [line for line in self.prose if TELLING.search(line)]
@@ -445,6 +452,23 @@ class Composer:
             ending = "" if ending and self.chance(.4) else another
         return opening, markers, items, ending, bullet
 
+    def vary_boundary(self, opening, markers, items, ending, bullet):
+        """A modifier stays with its item. A follow-up may run for several clauses."""
+        items = list(items)
+        if self.chance(.32):
+            at = -1 if self.chance(.65) else self.r.randrange(len(items) - 1)
+            items[at] += " " + self.one(self.bank.modifiers)
+        draw = self.r.random()
+        if draw < .22:
+            ending = self.one(self.bank.remarks)
+        elif draw < .32:
+            ending = self.one(self.bank.prose)
+        elif draw < .43:
+            ending = ""
+        if ending and self.chance(.38):
+            ending += " " + (self.one(self.bank.remarks) if self.chance(.55) else self.one(self.bank.prose))
+        return opening, markers, items, ending, bullet
+
     def list_from_web(self):
         opening, items, ending = self.one(self.bank.web)
         items = items[-self.r.randrange(2, 8):]
@@ -560,7 +584,10 @@ class Composer:
         while True:
             if kind == "list" or kind is None and self.chance(.56):
                 source = self.list_from_web if self.bank.web and self.chance(.25) else self.list_from_dictation if self.chance(.45) else self.list_from_kit
-                pieces = self.pieces(*source())
+                row = source()
+                if not self.bank.held and self.chance(.7):
+                    row = self.vary_boundary(*row)
+                pieces = self.pieces(*row)
             else:
                 pieces = [(getattr(self, kind or self.pick(self.PLAIN))(), OUT)]
             text, tags, words = self.write(pieces)

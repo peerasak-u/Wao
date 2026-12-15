@@ -393,7 +393,9 @@ def main():
     def step(ids, marks, keep):
         value, grads = mx.value_and_grad(loss)(state["params"], ids, marks)
         grads, _ = optim.clip_grad_norm(grads, 1.0)
-        state["params"] = optimizer.apply_gradients(grads, state["params"])
+        # MultiOptimizer merges dictionaries by optimizer. Keep the compiled input order across batch widths.
+        updated = optimizer.apply_gradients(grads, state["params"])
+        state["params"] = tree_map(lambda _, new: new, state["params"], updated)
         state["average"] = tree_map(lambda old, new: old * keep + new * (1 - keep), state["average"], state["params"])
         return value
 
