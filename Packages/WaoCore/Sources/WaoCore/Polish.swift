@@ -4,6 +4,7 @@ import Foundation
 public struct PolishSettings: Codable, Equatable, Sendable {
     /// nil until the user picks one; the polish key then pastes as heard, with the setup notice.
     public var provider: PolishProvider?
+    public var codexEfforts: [String: String] = [:]
     /// Only the models the user changed; the rest come from the table, so a new default reaches everyone.
     public var models: [PolishProvider: String]
     /// เรียบเรียงทุกครั้ง: the main key polishes and the second key pastes as heard.
@@ -30,6 +31,7 @@ public struct PolishSettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         provider = try container.decodeIfPresent(PolishProvider.self, forKey: .provider)
+        codexEfforts = try container.decodeIfPresent([String: String].self, forKey: .codexEfforts) ?? [:]
         models = try container.decodeIfPresent([PolishProvider: String].self, forKey: .models) ?? [:]
         alwaysPolish = try container.decodeIfPresent(Bool.self, forKey: .alwaysPolish) ?? false
         programs = try container.decodeIfPresent([CLITool: String].self, forKey: .programs) ?? [:]

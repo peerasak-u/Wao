@@ -509,3 +509,31 @@ actor FakeCLI: CLITransport {
         return "/usr/local/bin/\(tool.binary)"
     }
 }
+
+final class CodexModelTests: XCTestCase {
+    func testMenuAndEffortSurviveModelChangesAndRestart() throws {
+        let models = CodexModel.catalog("""
+        {"models":[
+          {"slug":"a","visibility":"list","supported_reasoning_levels":[{"effort":"high"},{"effort":"low"}]},
+          {"slug":"hidden","visibility":"hide"},
+          {"slug":"b","visibility":"list","supported_reasoning_levels":[{"effort":"medium"}]},
+          {"slug":"c","visibility":"list","supported_reasoning_levels":[]}
+        ]}
+        """)
+        XCTAssertEqual(models.map(\.id), ["a", "b", "c"])
+        var settings = try JSONDecoder().decode(PolishSettings.self, from: Data("{}".utf8))
+        settings.setModel("a", for: .codex)
+        XCTAssertEqual(settings.codexEffort(in: models), "low")
+        settings.codexEfforts["a"] = "high"
+        settings.setModel("b", for: .codex)
+        XCTAssertEqual(settings.codexEffort(in: models), "medium")
+        settings.setModel("c", for: .codex)
+        XCTAssertNil(settings.codexEffort(in: models))
+        settings = try JSONDecoder().decode(PolishSettings.self, from: JSONEncoder().encode(settings))
+        settings.setModel("a", for: .codex)
+        let call = CLITool.codex.invocation(model: "a", prompt: PolishPrompt(text: "ก", words: []),
+                                            codexEffort: settings.codexEffort(in: models))
+        XCTAssertTrue(call.arguments.contains(.text(#"model_reasoning_effort="high""#)))
+        XCTAssertEqual(settings.codexEffort(in: CodexModel.catalog("invalid")), "high")
+    }
+}

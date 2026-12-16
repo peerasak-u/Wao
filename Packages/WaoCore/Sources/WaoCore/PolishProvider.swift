@@ -143,7 +143,7 @@ public enum CLITool: String, Codable, CodingKeyRepresentable, Sendable {
     public var binary: String { rawValue }
 
     /// Each CLI answers once and does nothing else: no tools, no session kept, none of the user's own config.
-    public func invocation(model: String, prompt: PolishPrompt) -> CLIInvocation {
+    public func invocation(model: String, prompt: PolishPrompt, codexEffort: String? = "low") -> CLIInvocation {
         switch self {
         case .claude:
             CLIInvocation(arguments: [
@@ -151,8 +151,9 @@ public enum CLITool: String, Codable, CodingKeyRepresentable, Sendable {
                 "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
             ].map(CLIArg.text), stdin: prompt.user)
         case .codex:
-            CLIInvocation(arguments: [
-                .text("exec"), .text("-m"), .text(model), .text("-c"), .text(#"model_reasoning_effort="low""#),
+            CLIInvocation(arguments: [.text("exec"), .text("-m"), .text(model)] + (codexEffort.map {
+                [CLIArg.text("-c"), .text("model_reasoning_effort=\(Self.tomlString($0))")]
+            } ?? []) + [
                 .text("-c"), .text("developer_instructions=\(Self.tomlString(prompt.system))"),
                 .text("--skip-git-repo-check"), .text("--ephemeral"), .text("--ignore-user-config"), .text("--ignore-rules"),
                 .text("-s"), .text("read-only"), .text("-o"), .outputFile, .text("-"),
