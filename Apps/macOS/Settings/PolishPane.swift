@@ -244,6 +244,18 @@ private struct ServiceDetail: View {
                 ModelChoice(provider: provider)
             }
 
+            if provider == .codex, let model = polisher.codexModels.first(where: { $0.id == polisher.settings.model(for: .codex) }),
+               let effort = polisher.settings.codexEffort(in: polisher.codexModels) {
+                DetailField(title: "Thinking Effort", detail: "จำระดับแยกตามโมเดล ระดับสูงอาจใช้เวลานานขึ้น") {
+                    Picker("Thinking Effort", selection: Binding(get: { effort }, set: {
+                        polisher.settings.codexEfforts[model.id] = $0
+                    })) {
+                        ForEach(model.efforts, id: \.self) { Text($0.capitalized).tag($0) }
+                    }
+                    .labelsHidden()
+                }
+            }
+
             DetailField(title: "prompt", detail: "แต่ละโมเดลเลือก prompt ของตัวเองได้ คำของฉันยังต่อท้ายทุก prompt และถ้าคำตอบย้าย ตัด หรือเพิ่มคำ เว่าจะวางข้อความเดิมแทน") {
                 PromptChoice(provider: provider)
             }
@@ -369,14 +381,32 @@ private struct ModelChoice: View {
         let chosen = polisher.settings.model(for: provider)
         let suggested = provider.spec.models
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(suggested) { model in
-                ModelRow(title: model.title, id: model.id, note: model.note, selected: chosen == model.id) {
+            if provider == .codex, !polisher.codexModels.isEmpty {
+                Picker("โมเดล", selection: Binding(get: { chosen }, set: {
                     typing = false
-                    polisher.settings.setModel(model.id, for: provider)
+                    polisher.settings.setModel($0, for: provider)
+                })) {
+                    if !polisher.codexModels.contains(where: { $0.id == chosen }) {
+                        Text(chosen).tag(chosen)
+                    }
+                    ForEach(polisher.codexModels) { Text($0.title).tag($0.id) }
                 }
-            }
-            if !suggested.contains(where: { $0.id == chosen }) {
-                ModelRow(title: chosen, id: nil, note: "ใส่เอง", selected: true) { typing = true }
+                .labelsHidden()
+            } else {
+                ForEach(suggested) { model in
+                    ModelRow(title: model.title, id: model.id, note: model.note, selected: chosen == model.id) {
+                        typing = false
+                        polisher.settings.setModel(model.id, for: provider)
+                    }
+                }
+                if !suggested.contains(where: { $0.id == chosen }) {
+                    ModelRow(title: chosen, id: nil, note: "ใส่เอง", selected: true) { typing = true }
+                }
+                if provider == .codex && !polisher.isChecking {
+                    Text("โหลดรายการจาก Codex ไม่ได้ เลือกโมเดลแนะนำหรือใส่ชื่อเองได้")
+                        .font(.ink(12))
+                        .foregroundStyle(Palette.secondary)
+                }
             }
             if typing {
                 CommitField(placeholder: "ชื่อโมเดล เช่น \(provider.spec.defaultModel)", saved: custom(chosen)) {

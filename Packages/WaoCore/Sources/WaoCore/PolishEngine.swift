@@ -30,13 +30,15 @@ public struct URLSessionChatTransport: ChatTransport {
 /// judged. Never throws, so whoever calls it always has text to paste.
 public struct PolishEngine: Sendable {
     let provider: PolishProvider
+    let codexEffort: String?
     let model: String
     let apiKey: String?
     let chat: any ChatTransport
     let cli: any CLITransport
     var timeout: Duration
 
-    public init(provider: PolishProvider, model: String, apiKey: String?, chat: any ChatTransport, cli: any CLITransport) {
+    public init(provider: PolishProvider, model: String, apiKey: String?, chat: any ChatTransport, cli: any CLITransport, codexEffort: String? = "low") {
+        self.codexEffort = codexEffort
         self.provider = provider
         self.model = model
         self.apiKey = apiKey
@@ -92,7 +94,7 @@ public struct PolishEngine: Sendable {
 
     private func askCLI(_ tool: CLITool, prompt: PolishPrompt) async -> Result<String, PolishFailure> {
         do {
-            let result = try await cli.run(tool.invocation(model: model, prompt: prompt), tool: tool)
+            let result = try await cli.run(tool.invocation(model: model, prompt: prompt, codexEffort: codexEffort), tool: tool)
             return result.exitCode == 0 ? .success(tool.reply(result)) : .failure(tool.failure(result))
         } catch {
             return .failure(error)

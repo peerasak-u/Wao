@@ -21,13 +21,15 @@ final class Polisher {
             guard settings != oldValue else { return }
             if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
             onAlwaysPolishChange(settings.alwaysPolish)
-            if settings.provider != oldValue.provider || settings.programs != oldValue.programs
+            if settings.models != oldValue.models || settings.codexEfforts != oldValue.codexEfforts
+                || settings.provider != oldValue.provider || settings.programs != oldValue.programs
                 || settings.presets != oldValue.presets || settings.prompts != oldValue.prompts { trial = nil }
         }
     }
 
     /// What the last check found, per service; missing until the first check answers.
     private(set) var statuses: [PolishProvider: ServiceStatus] = [:]
+    private(set) var codexModels: [CodexModel] = []
     private(set) var checkedAt: Date?
     private(set) var isChecking = false
     private(set) var trial: Trial?
@@ -82,7 +84,8 @@ final class Polisher {
     func polish(_ raw: String) async -> PolishOutcome {
         guard isReady, let provider = settings.provider else { return .fellBack(.notConfigured) }
         let engine = PolishEngine(provider: provider, model: settings.model(for: provider), apiKey: keys[provider],
-                                  chat: URLSessionChatTransport(), cli: cli)
+                                  chat: URLSessionChatTransport(), cli: cli,
+                                  codexEffort: settings.codexEffort(in: codexModels))
         return await engine.polish(PolishPrompt(text: raw, words: words(),
                                                  instructions: settings.preset(for: provider).text))
     }
@@ -104,6 +107,7 @@ final class Polisher {
         let round = round
         isChecking = true
         await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.loadCodexModels(round: round) }
             for provider in PolishProvider.allCases {
                 group.addTask { await self.check(provider, round: round) }
             }
@@ -111,6 +115,13 @@ final class Polisher {
         guard round == self.round else { return }
         checkedAt = .now
         isChecking = false
+    }
+
+    private func loadCodexModels(round: Int) async {
+        let call = CLIInvocation(arguments: [.text("debug"), .text("models")], stdin: nil)
+        let result = try? await cli.run(call, tool: .codex)
+        guard round == self.round else { return }
+        codexModels = result?.exitCode == 0 ? CodexModel.catalog(result?.stdout ?? "") : []
     }
 
     /// A check that a newer round overtook, say one begun before the user typed a path, is dropped.
