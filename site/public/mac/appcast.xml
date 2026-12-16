@@ -6,6 +6,14 @@
     <description>Updates to Wao, the Thai dictation app for the Mac menu bar.</description>
     <language>th</language>
     <item>
+      <title>0.4.0</title>
+      <pubDate>Wed, 16 Dec 2026 06:43:03 GMT</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/peerasak-u/Wao/releases/download/mac-v0.4.0/Wao-0.4.0.dmg" length="25674773" type="application/octet-stream" sparkle:edSignature="4ir7aGBsLNG1ky9a35Z8ZvvzjfCPJg3yRbh2IaH6nBYhlre7dyKkQrMZFlDE/OJAxAPj4GTAl7eRC8nIPPk2DA=="/>
+    </item>
+    <item>
       <title>0.3.1</title>
       <pubDate>Sat, 12 Dec 2026 14:40:18 GMT</pubDate>
       <sparkle:version>6</sparkle:version>
